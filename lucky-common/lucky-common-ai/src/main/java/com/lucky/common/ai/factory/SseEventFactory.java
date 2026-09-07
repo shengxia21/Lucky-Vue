@@ -2,7 +2,6 @@ package com.lucky.common.ai.factory;
 
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
-import com.lucky.common.ai.enums.MessageRole;
 import com.lucky.common.ai.enums.SseEventType;
 import com.lucky.common.ai.event.ContentEvent;
 import com.lucky.common.ai.event.DoneEvent;
@@ -11,6 +10,7 @@ import com.lucky.common.ai.event.UpdateEvent;
 import com.lucky.common.ai.service.chat.ChatProvider;
 import com.lucky.common.core.utils.JsonUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.http.codec.ServerSentEvent;
 
@@ -81,11 +81,11 @@ public final class SseEventFactory {
     /**
      * 构造消息更新 SSE 事件（event=update）
      *
-     * @param role 消息角色（user / assistant）
+     * @param role 消息类型（user / assistant）
      * @param meta 消息元数据（为 null 时返回 null，调用方跳过推送）
      * @return update SSE 事件
      */
-    public static ServerSentEvent<String> updateEvent(MessageRole role, ChatMessageUpdateDTO meta) {
+    public static ServerSentEvent<String> updateEvent(MessageType role, ChatMessageUpdateDTO meta) {
         if (meta == null) {
             return null;
         }

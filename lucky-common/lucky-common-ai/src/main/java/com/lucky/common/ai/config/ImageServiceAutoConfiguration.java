@@ -1,8 +1,8 @@
 package com.lucky.common.ai.config;
 
 import com.lucky.common.ai.factory.ImageProviderFactory;
-import com.lucky.common.ai.service.image.ImagePersistenceHandler;
 import com.lucky.common.ai.service.image.ImageService;
+import com.lucky.common.ai.service.image.ResultStore;
 import com.lucky.common.ai.service.image.impl.DefaultImageService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -26,7 +26,7 @@ public class ImageServiceAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnBean(ImagePersistenceHandler.class)
+    @ConditionalOnBean(ResultStore.class)
     ImageService imageService() {
         return new DefaultImageService();
     }

@@ -1,9 +1,9 @@
 package com.lucky.common.ai.chat.emitter;
 
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
-import com.lucky.common.ai.enums.MessageRole;
 import com.lucky.common.ai.factory.SseEventFactory;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.http.codec.ServerSentEvent;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
@@ -24,7 +24,7 @@ public class ChatMessageUpdateEmitter {
      * @param role 消息角色（user / assistant）
      * @param meta 消息元数据（为 null 时跳过推送）
      */
-    public void onMessageSaved(MessageRole role, ChatMessageUpdateDTO meta) {
+    public void onMessageSaved(MessageType role, ChatMessageUpdateDTO meta) {
         this.emit(role, SseEventFactory.updateEvent(role, meta));
     }
 
@@ -47,10 +47,10 @@ public class ChatMessageUpdateEmitter {
     /**
      * 推送消息更新事件
      *
-     * @param role  消息角色（仅用于日志）
+     * @param role  消息类型（仅用于日志）
      * @param event 更新事件（元信息为 null 时工厂返回 null，直接跳过）
      */
-    private void emit(MessageRole role, ServerSentEvent<String> event) {
+    private void emit(MessageType role, ServerSentEvent<String> event) {
         if (event == null) {
             return;
         }

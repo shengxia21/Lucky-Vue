@@ -6,7 +6,6 @@ import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.enums.MessageRole;
 import com.lucky.common.ai.service.chat.ResponseContentExtractor;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
@@ -15,6 +14,7 @@ import org.springframework.ai.chat.client.advisor.api.AdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.BaseAdvisor;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.util.Assert;
 import reactor.core.publisher.Flux;
@@ -87,7 +87,7 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
         // 保存用户消息：t0 立即回调发射器下发 update 事件
         ChatMessageUpdateDTO userMessageMeta = this.chatMemory.addUserMessage(request, userMessage);
         if (this.updateEmitter != null) {
-            this.updateEmitter.onMessageSaved(MessageRole.USER, userMessageMeta);
+            this.updateEmitter.onMessageSaved(MessageType.USER, userMessageMeta);
         }
         return processedChatClientRequest;
     }
@@ -104,7 +104,7 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
         // 保存助手消息：tN 回调发射器下发 update 事件
         ChatMessageUpdateDTO assistantMessageMeta = this.chatMemory.addAssistantMessage(this.getRequest(chatClientResponse.context()), usage, assistantMessages);
         if (this.updateEmitter != null) {
-            this.updateEmitter.onMessageSaved(MessageRole.ASSISTANT, assistantMessageMeta);
+            this.updateEmitter.onMessageSaved(MessageType.ASSISTANT, assistantMessageMeta);
         }
         return chatClientResponse;
     }

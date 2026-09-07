@@ -1,7 +1,7 @@
 package com.lucky.common.ai.event;
 
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
-import com.lucky.common.ai.enums.MessageRole;
+import org.springframework.ai.chat.messages.MessageType;
 
 import java.time.LocalDateTime;
 
@@ -30,13 +30,13 @@ public record UpdateEvent(
 ) {
 
     /**
-     * 依据消息元数据与角色构造事件负载
+     * 依据消息元数据与消息类型构造事件负载
      *
-     * @param role 消息角色
+     * @param role 消息类型
      * @param meta 消息元数据
      * @return 消息更新事件负载
      */
-    public static UpdateEvent from(MessageRole role, ChatMessageUpdateDTO meta) {
+    public static UpdateEvent from(MessageType role, ChatMessageUpdateDTO meta) {
         return new UpdateEvent(
                 role.getValue(),
                 meta.getId(),

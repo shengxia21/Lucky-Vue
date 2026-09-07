@@ -3,9 +3,9 @@ package com.lucky.common.ai.service.image.impl;
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.domain.request.ImageRequest;
 import com.lucky.common.ai.factory.ImageProviderFactory;
-import com.lucky.common.ai.service.image.ImagePersistenceHandler;
 import com.lucky.common.ai.service.image.ImageProvider;
 import com.lucky.common.ai.service.image.ImageService;
+import com.lucky.common.ai.service.image.ResultStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.image.ImageModel;
@@ -26,7 +26,7 @@ public class DefaultImageService implements ImageService {
     private ImageProviderFactory imageFactory;
 
     @Resource
-    private ImagePersistenceHandler persistenceHandler;
+    private ResultStore resultStore;
 
     @Async
     @Override
@@ -49,11 +49,11 @@ public class DefaultImageService implements ImageService {
             // 上传到文件服务
             String filePath = uploadImage(response);
             // 持久化成功结果
-            persistenceHandler.onSuccess(imageRequest.getImageId(), filePath);
+            resultStore.onSuccess(imageRequest.getImageId(), filePath);
         } catch (Exception ex) {
             log.error("执行异步绘制图片失败, imageId={}, model={}, error={}", imageRequest.getImageId(), imageRequest.getModel(), ex.getMessage());
             // 持久化失败结果
-            persistenceHandler.onFailure(imageRequest.getImageId(), ex.getMessage());
+            resultStore.onFailure(imageRequest.getImageId(), ex.getMessage());
         }
     }
 
