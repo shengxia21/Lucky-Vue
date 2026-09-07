@@ -77,8 +77,7 @@ public class ChatStreamContext {
         Sinks.EmitResult emitResult = eventSink.tryEmitNext(event);
         // 客户端已断开或流已终结时推送失败：仅记录日志，不影响责任链继续执行
         if (emitResult.isFailure()) {
-            /// TODO 推送失败终结后续执行操作，并断开连接
-            log.debug("流事件推送失败[{}]: event={}", emitResult, event.event());
+            log.warn("流事件推送失败[{}]: event={}", emitResult, event.event());
         }
     }
 

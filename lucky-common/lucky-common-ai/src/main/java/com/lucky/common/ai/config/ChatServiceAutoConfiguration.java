@@ -2,7 +2,7 @@ package com.lucky.common.ai.config;
 
 import com.lucky.common.ai.cache.ChatModelCache;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
-import com.lucky.common.ai.factory.ChatServiceFactory;
+import com.lucky.common.ai.factory.ChatProviderFactory;
 import com.lucky.common.ai.service.chat.ChatService;
 import com.lucky.common.ai.service.chat.impl.DefaultChatService;
 import com.lucky.common.ai.service.chat.stream.ChatStreamAssembler;
@@ -22,8 +22,8 @@ import org.springframework.context.annotation.Bean;
 public class ChatServiceAutoConfiguration {
 
     @Bean
-    ChatServiceFactory chatServiceFactory() {
-        return new ChatServiceFactory();
+    ChatProviderFactory chatProviderFactory() {
+        return new ChatProviderFactory();
     }
 
     @Bean

@@ -8,7 +8,7 @@ import com.lucky.common.ai.event.ContentEvent;
 import com.lucky.common.ai.event.DoneEvent;
 import com.lucky.common.ai.event.ErrorEvent;
 import com.lucky.common.ai.event.UpdateEvent;
-import com.lucky.common.ai.service.chat.AbstractChatService;
+import com.lucky.common.ai.service.chat.ChatProvider;
 import com.lucky.common.core.utils.JsonUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -39,19 +39,19 @@ public final class SseEventFactory {
      * 将单个 ChatResponse chunk 转为 SSE 命名事件列表
      *
      * @param response ChatResponse 流式响应
-     * @param service  当前提供商的聊天服务（用于提取正文、思考内容）
+     * @param provider 当前提供商策略（用于提取正文、思考内容）
      * @return SSE 事件列表（可能为空）
      */
-    public static List<ServerSentEvent<String>> toEvents(ChatResponse response, AbstractChatService service) {
+    public static List<ServerSentEvent<String>> toEvents(ChatResponse response, ChatProvider provider) {
         List<ServerSentEvent<String>> events = new ArrayList<>();
         AssistantMessage output = response.getResult().getOutput();
         // 思考内容 → thinking 事件
-        String reasoning = service.extractReasoningContent(output);
+        String reasoning = provider.extractReasoningContent(output);
         if (StrUtil.isNotEmpty(reasoning)) {
             events.add(thinkingEvent(reasoning));
         }
         // 正文 → text 事件
-        String text = service.extractTextContent(output);
+        String text = provider.extractTextContent(output);
         if (StrUtil.isNotEmpty(text)) {
             events.add(textEvent(text));
         }

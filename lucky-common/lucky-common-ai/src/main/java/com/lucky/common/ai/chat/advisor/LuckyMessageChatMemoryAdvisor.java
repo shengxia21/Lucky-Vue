@@ -20,7 +20,6 @@ import org.springframework.util.Assert;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
-import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -125,7 +124,7 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
     public static final class Builder {
 
         private int order = Advisor.DEFAULT_CHAT_MEMORY_PRECEDENCE_ORDER;
-        private Scheduler scheduler = Schedulers.boundedElastic();
+        private Scheduler scheduler;
         private final LuckyChatMemory chatMemory;
         private final ResponseContentExtractor extractor;
         private ChatMessageUpdateEmitter updateEmitter;
@@ -135,6 +134,7 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
             Assert.notNull(extractor, "extractor cannot be null");
             this.chatMemory = chatMemory;
             this.extractor = extractor;
+            this.scheduler = BaseAdvisor.DEFAULT_SCHEDULER;
         }
 
         public Builder order(int order) {

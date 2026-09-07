@@ -2,52 +2,51 @@ package com.lucky.common.ai.service.chat.impl.provider;
 
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.enums.Provider;
-import com.lucky.common.ai.service.chat.AbstractChatService;
+import com.lucky.common.ai.service.chat.ChatProvider;
 import com.lucky.common.core.utils.StringUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
-import org.springframework.ai.deepseek.DeepSeekChatModel;
-import org.springframework.ai.deepseek.DeepSeekChatOptions;
-import org.springframework.ai.deepseek.api.DeepSeekApi;
+import org.springframework.ai.zhipuai.ZhiPuAiAssistantMessage;
+import org.springframework.ai.zhipuai.ZhiPuAiChatModel;
+import org.springframework.ai.zhipuai.ZhiPuAiChatOptions;
+import org.springframework.ai.zhipuai.api.ZhiPuAiApi;
 import org.springframework.stereotype.Component;
 
 /**
- * DeepSeek策略
+ * 智普策略
  *
  * @author lucky
  */
 @Component
-public class DeepSeekServiceImpl implements AbstractChatService {
+public class ZhiPuProviderImpl implements ChatProvider {
 
     @Override
     public ChatModel buildChatModel(String baseUrl, String apiKey) {
-        DeepSeekApi.Builder builder = DeepSeekApi.builder().apiKey(apiKey);
+        ZhiPuAiApi.Builder builder = ZhiPuAiApi.builder().apiKey(apiKey);
         if (StringUtils.isNotBlank(baseUrl)) {
             builder.baseUrl(baseUrl);
         }
-        DeepSeekApi deepSeekApi = builder.build();
-        return DeepSeekChatModel.builder()
-                .deepSeekApi(deepSeekApi)
-                .build();
+        ZhiPuAiApi zhiPuApi = builder.build();
+        return new ZhiPuAiChatModel(zhiPuApi);
     }
 
     @Override
     public ChatOptions buildChatOptions(ChatRequest chatRequest) {
-        return DeepSeekChatOptions.builder()
+        return ZhiPuAiChatOptions.builder()
                 .model(chatRequest.getModel())
+                .thinking(chatRequest.getEnableThinking() ? ZhiPuAiApi.ChatCompletionRequest.Thinking.enabled() : ZhiPuAiApi.ChatCompletionRequest.Thinking.disabled())
                 .build();
     }
 
     @Override
     public String extractReasoningContent(AssistantMessage assistantMessage) {
-        return ((DeepSeekAssistantMessage) assistantMessage).getReasoningContent();
+        return ((ZhiPuAiAssistantMessage) assistantMessage).getReasoningContent();
     }
 
     @Override
     public String getProviderName() {
-        return Provider.DEEP_SEEK.getCode();
+        return Provider.ZHI_PU.getCode();
     }
 
 }

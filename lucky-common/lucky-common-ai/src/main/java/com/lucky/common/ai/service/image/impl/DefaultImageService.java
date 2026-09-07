@@ -2,9 +2,9 @@ package com.lucky.common.ai.service.image.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.domain.request.ImageRequest;
-import com.lucky.common.ai.factory.ImageServiceFactory;
-import com.lucky.common.ai.service.image.AbstractImageService;
+import com.lucky.common.ai.factory.ImageProviderFactory;
 import com.lucky.common.ai.service.image.ImagePersistenceHandler;
+import com.lucky.common.ai.service.image.ImageProvider;
 import com.lucky.common.ai.service.image.ImageService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
@@ -23,7 +23,7 @@ import org.springframework.scheduling.annotation.Async;
 public class DefaultImageService implements ImageService {
 
     @Resource
-    private ImageServiceFactory imageFactory;
+    private ImageProviderFactory imageFactory;
 
     @Resource
     private ImagePersistenceHandler persistenceHandler;
@@ -35,12 +35,12 @@ public class DefaultImageService implements ImageService {
         // 参数校验（options、url 允许为 null/空）
         this.validateImageRequest(imageRequest);
         try {
-            // 获取图片模型策略
-            AbstractImageService service = imageFactory.getOriginalService(imageRequest.getProvider());
+            // 获取图片提供商策略
+            ImageProvider provider = imageFactory.getOriginalProvider(imageRequest.getProvider());
             // 构建请求选项
-            ImageOptions imageOptions = service.buildImageOptions(imageRequest);
+            ImageOptions imageOptions = provider.buildImageOptions(imageRequest);
             // 构建 ImageModel
-            ImageModel imageModel = service.buildImageModel(imageRequest.getUrl(), imageRequest.getApiKey());
+            ImageModel imageModel = provider.buildImageModel(imageRequest.getUrl(), imageRequest.getApiKey());
             // 构建 Prompt
             ImagePrompt prompt = new ImagePrompt(imageRequest.getPrompt(), imageOptions);
             // 执行请求

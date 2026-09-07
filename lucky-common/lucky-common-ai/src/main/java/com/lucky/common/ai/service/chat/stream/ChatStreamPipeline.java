@@ -4,7 +4,7 @@ import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.factory.SseEventFactory;
-import com.lucky.common.ai.service.chat.AbstractChatService;
+import com.lucky.common.ai.service.chat.ChatProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.http.codec.ServerSentEvent;
@@ -37,11 +37,11 @@ public class ChatStreamPipeline {
      *
      * @param chatClient     装配完成的 ChatClient
      * @param chatRequest    聊天请求
-     * @param service        当前提供商的聊天服务（用于提取思考 / 正文内容）
+     * @param provider       当前提供商策略（用于提取思考 / 正文内容）
      * @param updateEmitter  请求作用域的消息元数据收集器
      * @return 编排后的 SSE 事件流
      */
-    public Flux<ServerSentEvent<String>> stream(ChatClient chatClient, ChatRequest chatRequest, AbstractChatService service, ChatMessageUpdateEmitter updateEmitter) {
+    public Flux<ServerSentEvent<String>> stream(ChatClient chatClient, ChatRequest chatRequest, ChatProvider provider, ChatMessageUpdateEmitter updateEmitter) {
         // defer：每次订阅都重新执行编排，保证返回的流可重复订阅
         return Flux.defer(() -> {
             // 调用 LLM 大模型流式请求
@@ -55,7 +55,7 @@ public class ChatStreamPipeline {
                     // 客户端取消时记录日志（下游模型 HTTP 调用由 Reactor 自动取消）
                     .doOnCancel(() -> log.warn("AI 流式聊天被客户端取消: conversationId={}", chatRequest.getConversationId()))
                     // 将每个 ChatResponse chunk 转为 SSE 命名事件（思考内容 → thinking、正文 → text）
-                    .concatMapIterable(response -> SseEventFactory.toEvents(response, service))
+                    .concatMapIterable(response -> SseEventFactory.toEvents(response, provider))
                     // 流式请求异常兜底：直接向 SSE 推送 error 事件，前端可识别并提示用户
                     .onErrorResume(error -> {
                         log.error("AI 流式聊天异常: conversationId={}, error={}", chatRequest.getConversationId(), error.getMessage());

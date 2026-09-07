@@ -3,9 +3,9 @@ package com.lucky.common.ai.service.chat.impl;
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.factory.ChatServiceFactory;
+import com.lucky.common.ai.factory.ChatProviderFactory;
 import com.lucky.common.ai.factory.SseEventFactory;
-import com.lucky.common.ai.service.chat.AbstractChatService;
+import com.lucky.common.ai.service.chat.ChatProvider;
 import com.lucky.common.ai.service.chat.ChatService;
 import com.lucky.common.ai.service.chat.stream.ChatStreamAssembler;
 import com.lucky.common.ai.service.chat.stream.ChatStreamPipeline;
@@ -24,7 +24,7 @@ import reactor.core.publisher.Flux;
 public class DefaultChatService implements ChatService {
 
     @Resource
-    private ChatServiceFactory chatFactory;
+    private ChatProviderFactory chatFactory;
 
     @Resource
     private ChatStreamAssembler chatStreamAssembler;
@@ -34,12 +34,12 @@ public class DefaultChatService implements ChatService {
 
     @Override
     public Flux<ServerSentEvent<String>> chat(ChatRequest chatRequest) {
-        AbstractChatService service;
+        ChatProvider provider;
         try {
             // 参数校验（attachmentUrls、persona、url 允许为 null/空）
             this.validateChatRequest(chatRequest);
-            // 获取聊天服务
-            service = chatFactory.getOriginalService(chatRequest.getProvider());
+            // 获取聊天提供商
+            provider = chatFactory.getOriginalProvider(chatRequest.getProvider());
         } catch (Exception e) {
             // 前置逻辑异常：直接返回 error + done 事件
             log.error("AI 流式聊天前置逻辑异常: error={}", e.getMessage());
@@ -51,9 +51,9 @@ public class DefaultChatService implements ChatService {
             // 元数据收集器（按请求创建）：记忆顾问落库后回调，元数据作为 update 事件显式流出
             ChatMessageUpdateEmitter updateEmitter = new ChatMessageUpdateEmitter();
             // 装配 ChatClient（含记忆顾问）
-            ChatClient chatClient = chatStreamAssembler.assemble(chatRequest, service, updateEmitter);
+            ChatClient chatClient = chatStreamAssembler.assemble(chatRequest, provider, updateEmitter);
             // 编排最终 SSE 事件流
-            return chatStreamPipeline.stream(chatClient, chatRequest, service, updateEmitter);
+            return chatStreamPipeline.stream(chatClient, chatRequest, provider, updateEmitter);
         });
     }
 

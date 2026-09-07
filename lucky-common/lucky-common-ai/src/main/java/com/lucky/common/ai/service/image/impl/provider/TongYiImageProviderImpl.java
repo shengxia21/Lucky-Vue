@@ -5,7 +5,7 @@ import com.alibaba.cloud.ai.dashscope.image.DashScopeImageModel;
 import com.alibaba.cloud.ai.dashscope.image.DashScopeImageOptions;
 import com.lucky.common.ai.domain.request.ImageRequest;
 import com.lucky.common.ai.enums.Provider;
-import com.lucky.common.ai.service.image.AbstractImageService;
+import com.lucky.common.ai.service.image.ImageProvider;
 import com.lucky.common.core.utils.StringUtils;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.image.ImageOptions;
@@ -19,7 +19,7 @@ import java.util.Map;
  * @author lucky
  */
 @Component
-public class TongYiImageServiceImpl implements AbstractImageService {
+public class TongYiImageProviderImpl implements ImageProvider {
 
     @Override
     public ImageModel buildImageModel(String baseUrl, String apiKey) {

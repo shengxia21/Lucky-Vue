@@ -2,7 +2,7 @@ package com.lucky.common.ai.service.image.impl.provider;
 
 import com.lucky.common.ai.domain.request.ImageRequest;
 import com.lucky.common.ai.enums.Provider;
-import com.lucky.common.ai.service.image.AbstractImageService;
+import com.lucky.common.ai.service.image.ImageProvider;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.image.ImageOptions;
 import org.springframework.ai.zhipuai.ZhiPuAiImageModel;
@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * @author lucky
  */
 @Component
-public class ZhiPuImageServiceImpl implements AbstractImageService {
+public class ZhiPuImageProviderImpl implements ImageProvider {
 
     @Override
     public ImageModel buildImageModel(String baseUrl, String apiKey) {

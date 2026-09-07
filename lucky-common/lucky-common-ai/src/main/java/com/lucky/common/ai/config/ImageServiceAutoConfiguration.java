@@ -1,6 +1,6 @@
 package com.lucky.common.ai.config;
 
-import com.lucky.common.ai.factory.ImageServiceFactory;
+import com.lucky.common.ai.factory.ImageProviderFactory;
 import com.lucky.common.ai.service.image.ImagePersistenceHandler;
 import com.lucky.common.ai.service.image.ImageService;
 import com.lucky.common.ai.service.image.impl.DefaultImageService;
@@ -20,8 +20,8 @@ import org.springframework.context.annotation.Bean;
 public class ImageServiceAutoConfiguration {
 
     @Bean
-    ImageServiceFactory imageServiceFactory() {
-        return new ImageServiceFactory();
+    ImageProviderFactory imageProviderFactory() {
+        return new ImageProviderFactory();
     }
 
     @Bean

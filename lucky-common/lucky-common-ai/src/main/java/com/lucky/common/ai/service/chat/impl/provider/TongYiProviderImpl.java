@@ -5,7 +5,7 @@ import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatModel;
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.enums.Provider;
-import com.lucky.common.ai.service.chat.AbstractChatService;
+import com.lucky.common.ai.service.chat.ChatProvider;
 import com.lucky.common.core.utils.StringUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * @author lucky
  */
 @Component
-public class TongYiServiceImpl implements AbstractChatService {
+public class TongYiProviderImpl implements ChatProvider {
 
     @Override
     public ChatModel buildChatModel(String baseUrl, String apiKey) {

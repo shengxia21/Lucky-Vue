@@ -5,11 +5,11 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 
 /**
- * 抽象聊天服务接口（策略）
+ * 聊天提供商接口（策略）
  *
  * @author lucky
  */
-public interface AbstractChatService extends ResponseContentExtractor {
+public interface ChatProvider extends ResponseContentExtractor {
 
     /**
      * 构建聊天模型

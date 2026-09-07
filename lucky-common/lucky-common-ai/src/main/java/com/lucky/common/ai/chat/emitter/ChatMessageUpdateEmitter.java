@@ -11,9 +11,6 @@ import reactor.core.publisher.Sinks;
 /**
  * 聊天消息更新事件发射器（请求作用域）
  *
- * <p>底层为 unicast + 背压缓冲的单订阅者 sink：发射器尚未被订阅时（如流水线上游先落库）
- * 事件先缓冲，订阅后回放，不会丢失。</p>
- *
  * @author lucky
  */
 @Slf4j
@@ -22,8 +19,7 @@ public class ChatMessageUpdateEmitter {
     private final Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().unicast().onBackpressureBuffer();
 
     /**
-     * 消息落库完成回调：经 {@code update} SSE 事件显式流出（以 role 区分用户/助手消息），
-     * 前端即时获取真实编号与创建时间，流中途断连 / 超时 / 报错也不会丢失。
+     * 消息落库完成回调
      *
      * @param role 消息角色（user / assistant）
      * @param meta 消息元数据（为 null 时跳过推送）

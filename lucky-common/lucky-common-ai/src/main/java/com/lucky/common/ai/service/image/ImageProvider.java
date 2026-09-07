@@ -5,11 +5,11 @@ import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.image.ImageOptions;
 
 /**
- * 抽象图片服务接口（策略）
+ * 图片提供商接口（策略）
  *
  * @author lucky
  */
-public interface AbstractImageService {
+public interface ImageProvider {
 
     /**
      * 构建图片模型
