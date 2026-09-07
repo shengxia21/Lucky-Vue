@@ -1,4 +1,4 @@
-package com.lucky.common.ai.enums;
+package com.lucky.common.ai.sse.enums;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

@@ -1,4 +1,4 @@
-package com.lucky.common.ai.event;
+package com.lucky.common.ai.sse.event;
 
 /**
  * 错误事件负载（event=error）

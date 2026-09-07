@@ -1,13 +1,13 @@
-package com.lucky.common.ai.factory;
+package com.lucky.common.ai.sse;
 
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
-import com.lucky.common.ai.enums.SseEventType;
-import com.lucky.common.ai.event.ContentEvent;
-import com.lucky.common.ai.event.DoneEvent;
-import com.lucky.common.ai.event.ErrorEvent;
-import com.lucky.common.ai.event.UpdateEvent;
 import com.lucky.common.ai.service.chat.ChatProvider;
+import com.lucky.common.ai.sse.enums.SseEventType;
+import com.lucky.common.ai.sse.event.ContentEvent;
+import com.lucky.common.ai.sse.event.DoneEvent;
+import com.lucky.common.ai.sse.event.ErrorEvent;
+import com.lucky.common.ai.sse.event.UpdateEvent;
 import com.lucky.common.core.utils.JsonUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.MessageType;

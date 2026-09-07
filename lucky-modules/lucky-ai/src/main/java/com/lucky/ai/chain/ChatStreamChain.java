@@ -3,7 +3,7 @@ package com.lucky.ai.chain;
 import com.lucky.ai.chain.context.ChatStreamContext;
 import com.lucky.ai.chain.handler.ChatStreamHandler;
 import com.lucky.ai.domain.query.chat.ChatQuery;
-import com.lucky.common.ai.factory.SseEventFactory;
+import com.lucky.common.ai.sse.SseEventFactory;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.codec.ServerSentEvent;

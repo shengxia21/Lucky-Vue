@@ -1,4 +1,4 @@
-package com.lucky.common.ai.event;
+package com.lucky.common.ai.sse.event;
 
 /**
  * 内容增量事件负载（thinking / text 复用）

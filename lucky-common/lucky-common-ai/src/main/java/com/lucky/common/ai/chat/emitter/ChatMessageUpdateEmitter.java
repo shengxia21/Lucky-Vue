@@ -1,7 +1,7 @@
 package com.lucky.common.ai.chat.emitter;
 
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
-import com.lucky.common.ai.factory.SseEventFactory;
+import com.lucky.common.ai.sse.SseEventFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.http.codec.ServerSentEvent;

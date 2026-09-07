@@ -1,4 +1,4 @@
-package com.lucky.common.ai.event;
+package com.lucky.common.ai.sse.event;
 
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
 import org.springframework.ai.chat.messages.MessageType;
