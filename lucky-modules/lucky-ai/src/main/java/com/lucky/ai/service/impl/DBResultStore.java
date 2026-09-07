@@ -3,7 +3,7 @@ package com.lucky.ai.service.impl;
 import com.lucky.ai.domain.AiImage;
 import com.lucky.ai.enums.GenerateStatus;
 import com.lucky.ai.mapper.AiImageMapper;
-import com.lucky.common.ai.service.image.ResultStore;
+import com.lucky.common.ai.llm.image.service.ResultStore;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 

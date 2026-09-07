@@ -1,13 +1,13 @@
-package com.lucky.common.ai.service.chat.impl;
+package com.lucky.common.ai.llm.chat.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.factory.ChatProviderFactory;
-import com.lucky.common.ai.service.chat.ChatProvider;
-import com.lucky.common.ai.service.chat.ChatService;
-import com.lucky.common.ai.service.chat.stream.ChatStreamAssembler;
-import com.lucky.common.ai.service.chat.stream.ChatStreamPipeline;
+import com.lucky.common.ai.llm.chat.provider.ChatProvider;
+import com.lucky.common.ai.llm.chat.service.ChatService;
+import com.lucky.common.ai.llm.chat.service.stream.ChatStreamAssembler;
+import com.lucky.common.ai.llm.chat.service.stream.ChatStreamPipeline;
 import com.lucky.common.ai.sse.SseEventFactory;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;

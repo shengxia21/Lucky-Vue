@@ -1,4 +1,4 @@
-package com.lucky.common.ai.service.chat;
+package com.lucky.common.ai.llm.chat.service;
 
 import com.lucky.common.ai.domain.request.ChatRequest;
 import org.springframework.http.codec.ServerSentEvent;

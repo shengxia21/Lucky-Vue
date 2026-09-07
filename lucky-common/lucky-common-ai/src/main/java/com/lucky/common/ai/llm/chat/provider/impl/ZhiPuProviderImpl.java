@@ -1,8 +1,8 @@
-package com.lucky.common.ai.service.chat.impl.provider;
+package com.lucky.common.ai.llm.chat.provider.impl;
 
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.enums.Provider;
-import com.lucky.common.ai.service.chat.ChatProvider;
+import com.lucky.common.ai.llm.chat.provider.ChatProvider;
 import com.lucky.common.core.utils.StringUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;

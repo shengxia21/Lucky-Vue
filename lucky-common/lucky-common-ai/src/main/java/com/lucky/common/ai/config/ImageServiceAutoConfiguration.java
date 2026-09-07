@@ -1,9 +1,9 @@
 package com.lucky.common.ai.config;
 
 import com.lucky.common.ai.factory.ImageProviderFactory;
-import com.lucky.common.ai.service.image.ImageService;
-import com.lucky.common.ai.service.image.ResultStore;
-import com.lucky.common.ai.service.image.impl.DefaultImageService;
+import com.lucky.common.ai.llm.image.service.ImageService;
+import com.lucky.common.ai.llm.image.service.ResultStore;
+import com.lucky.common.ai.llm.image.service.impl.DefaultImageService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;

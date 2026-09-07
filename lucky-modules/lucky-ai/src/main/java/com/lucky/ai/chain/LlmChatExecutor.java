@@ -2,7 +2,7 @@ package com.lucky.ai.chain;
 
 import com.lucky.ai.chain.context.ChatStreamContext;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.service.chat.ChatService;
+import com.lucky.common.ai.llm.chat.service.ChatService;
 import com.lucky.common.security.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import org.springframework.http.codec.ServerSentEvent;

@@ -1,11 +1,11 @@
-package com.lucky.common.ai.service.image.impl;
+package com.lucky.common.ai.llm.image.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.domain.request.ImageRequest;
 import com.lucky.common.ai.factory.ImageProviderFactory;
-import com.lucky.common.ai.service.image.ImageProvider;
-import com.lucky.common.ai.service.image.ImageService;
-import com.lucky.common.ai.service.image.ResultStore;
+import com.lucky.common.ai.llm.image.provider.ImageProvider;
+import com.lucky.common.ai.llm.image.service.ImageService;
+import com.lucky.common.ai.llm.image.service.ResultStore;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.image.ImageModel;

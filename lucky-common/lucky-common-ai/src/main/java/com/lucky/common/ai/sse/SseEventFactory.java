@@ -2,7 +2,7 @@ package com.lucky.common.ai.sse;
 
 import cn.hutool.core.util.StrUtil;
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
-import com.lucky.common.ai.service.chat.ChatProvider;
+import com.lucky.common.ai.llm.chat.provider.ChatProvider;
 import com.lucky.common.ai.sse.enums.SseEventType;
 import com.lucky.common.ai.sse.event.ContentEvent;
 import com.lucky.common.ai.sse.event.DoneEvent;

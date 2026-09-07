@@ -6,7 +6,7 @@ import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.service.chat.ResponseContentExtractor;
+import com.lucky.common.ai.llm.chat.provider.ResponseContentExtractor;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.Advisor;

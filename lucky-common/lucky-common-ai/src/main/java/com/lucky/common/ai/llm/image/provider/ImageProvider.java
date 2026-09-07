@@ -1,4 +1,4 @@
-package com.lucky.common.ai.service.image;
+package com.lucky.common.ai.llm.image.provider;
 
 import com.lucky.common.ai.domain.request.ImageRequest;
 import org.springframework.ai.image.ImageModel;

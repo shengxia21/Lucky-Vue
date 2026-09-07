@@ -1,4 +1,4 @@
-package com.lucky.common.ai.service.image;
+package com.lucky.common.ai.llm.image.service;
 
 /**
  * 结果存储器

@@ -1,6 +1,6 @@
 package com.lucky.common.ai.chat.aggregator;
 
-import com.lucky.common.ai.service.chat.ResponseContentExtractor;
+import com.lucky.common.ai.llm.chat.provider.ResponseContentExtractor;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import reactor.core.publisher.Flux;
 

@@ -1,9 +1,9 @@
-package com.lucky.common.ai.service.chat.stream;
+package com.lucky.common.ai.llm.chat.service.stream;
 
 import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.service.chat.ChatProvider;
+import com.lucky.common.ai.llm.chat.provider.ChatProvider;
 import com.lucky.common.ai.sse.SseEventFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;

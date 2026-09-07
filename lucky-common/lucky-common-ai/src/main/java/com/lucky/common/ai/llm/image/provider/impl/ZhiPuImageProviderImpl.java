@@ -1,8 +1,8 @@
-package com.lucky.common.ai.service.image.impl.provider;
+package com.lucky.common.ai.llm.image.provider.impl;
 
 import com.lucky.common.ai.domain.request.ImageRequest;
 import com.lucky.common.ai.enums.Provider;
-import com.lucky.common.ai.service.image.ImageProvider;
+import com.lucky.common.ai.llm.image.provider.ImageProvider;
 import org.springframework.ai.image.ImageModel;
 import org.springframework.ai.image.ImageOptions;
 import org.springframework.ai.zhipuai.ZhiPuAiImageModel;

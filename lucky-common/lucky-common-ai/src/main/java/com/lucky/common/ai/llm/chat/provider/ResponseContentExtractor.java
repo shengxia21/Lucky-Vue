@@ -1,4 +1,4 @@
-package com.lucky.common.ai.service.chat;
+package com.lucky.common.ai.llm.chat.provider;
 
 import org.springframework.ai.chat.messages.AssistantMessage;
 

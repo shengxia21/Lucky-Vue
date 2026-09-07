@@ -1,11 +1,11 @@
-package com.lucky.common.ai.service.chat.stream;
+package com.lucky.common.ai.llm.chat.service.stream;
 
 import com.lucky.common.ai.cache.ChatModelCache;
 import com.lucky.common.ai.chat.advisor.LuckyMessageChatMemoryAdvisor;
 import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.service.chat.ChatProvider;
+import com.lucky.common.ai.llm.chat.provider.ChatProvider;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;

@@ -10,7 +10,7 @@ import com.lucky.ai.service.IAiApiKeyService;
 import com.lucky.ai.service.IAiImageGenerateService;
 import com.lucky.ai.service.IAiModelService;
 import com.lucky.common.ai.domain.request.ImageRequest;
-import com.lucky.common.ai.service.image.ImageService;
+import com.lucky.common.ai.llm.image.service.ImageService;
 import com.lucky.common.core.enums.YesNo;
 import com.lucky.common.core.utils.MapstructUtils;
 import com.lucky.common.security.utils.SecurityUtils;
