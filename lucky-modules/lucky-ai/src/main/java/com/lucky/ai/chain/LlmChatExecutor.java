@@ -28,21 +28,22 @@ public class LlmChatExecutor {
      */
     public Flux<ServerSentEvent<String>> chat(ChatStreamContext context) {
         // 构建聊天请求
-        ChatRequest chatRequest = new ChatRequest();
-        chatRequest.setEnableThinking(context.getQuery().getEnableThinking());
-        chatRequest.setEnableSearch(context.getQuery().getEnableSearch());
-        chatRequest.setAttachmentUrls(context.getQuery().getAttachmentUrls());
-        chatRequest.setConversationId(context.getConversation().getId());
-        chatRequest.setHistoryMessageCount(context.getConversation().getHistoryMessageCount());
-        chatRequest.setPersona(context.getRole().getPersona());
-        chatRequest.setProvider(context.getModel().getProvider());
-        chatRequest.setModel(context.getModel().getModel());
-        chatRequest.setApiKey(context.getApiKey().getApiKey());
-        chatRequest.setUrl(context.getApiKey().getUrl());
-        chatRequest.setMessages(context.getMessages());
-        chatRequest.setUserId(SecurityUtils.getUserId());
-        chatRequest.setUserName(SecurityUtils.getUserName());
-        chatRequest.setDeptId(SecurityUtils.getDeptId());
+        ChatRequest chatRequest = ChatRequest.builder()
+                .enableThinking(context.getQuery().getEnableThinking())
+                .enableSearch(context.getQuery().getEnableSearch())
+                .attachmentUrls(context.getQuery().getAttachmentUrls())
+                .conversationId(context.getConversation().getId())
+                .historyMessageCount(context.getConversation().getHistoryMessageCount())
+                .persona(context.getRole().getPersona())
+                .provider(context.getModel().getProvider())
+                .model(context.getModel().getModel())
+                .apiKey(context.getApiKey().getApiKey())
+                .url(context.getApiKey().getUrl())
+                .messages(context.getMessages())
+                .userId(SecurityUtils.getUserId())
+                .userName(SecurityUtils.getUserName())
+                .deptId(SecurityUtils.getDeptId())
+                .build();
         // 返回流式聊天结果流
         return chatService.chat(chatRequest);
     }

@@ -53,16 +53,17 @@ public class AiImageGenerateServiceImpl implements IAiImageGenerateService {
         imageMapper.insert(image);
 
         // 构建图片请求
-        ImageRequest imageRequest = new ImageRequest();
-        imageRequest.setPrompt(query.getPrompt());
-        imageRequest.setWidth(query.getWidth());
-        imageRequest.setHeight(query.getHeight());
-        imageRequest.setOptions(query.getOptions());
-        imageRequest.setImageId(image.getId());
-        imageRequest.setProvider(model.getProvider());
-        imageRequest.setModel(model.getModel());
-        imageRequest.setApiKey(apiKey.getApiKey());
-        imageRequest.setUrl(apiKey.getUrl());
+        ImageRequest imageRequest = ImageRequest.builder()
+                .prompt(query.getPrompt())
+                .width(query.getWidth())
+                .height(query.getHeight())
+                .options(query.getOptions())
+                .imageId(image.getId())
+                .provider(model.getProvider())
+                .model(model.getModel())
+                .apiKey(apiKey.getApiKey())
+                .url(apiKey.getUrl())
+                .build();
         // 调用图片生成服务
         imageService.generateImage(imageRequest);
         return true;

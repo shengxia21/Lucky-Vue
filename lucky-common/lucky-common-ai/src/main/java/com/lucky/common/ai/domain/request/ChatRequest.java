@@ -1,5 +1,6 @@
 package com.lucky.common.ai.domain.request;
 
+import lombok.Builder;
 import lombok.Data;
 import org.springframework.ai.chat.messages.Message;
 
@@ -12,6 +13,7 @@ import java.util.List;
  * @author lucky
  */
 @Data
+@Builder
 public class ChatRequest {
 
     // =======原始请求参数相关=======

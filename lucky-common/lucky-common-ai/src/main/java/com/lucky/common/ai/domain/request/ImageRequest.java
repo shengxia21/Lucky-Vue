@@ -1,8 +1,8 @@
 package com.lucky.common.ai.domain.request;
 
+import lombok.Builder;
 import lombok.Data;
 
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -12,6 +12,7 @@ import java.util.Map;
  * @author lucky
  */
 @Data
+@Builder
 public class ImageRequest {
 
     // =======请求参数相关=======
@@ -35,13 +36,6 @@ public class ImageRequest {
      * 绘制参数，不同 provider 的不同参数
      */
     private Map<String, String> options;
-
-    public Map<String, String> getOptions() {
-        if (options == null) {
-            options = new HashMap<>();
-        }
-        return options;
-    }
 
     // =======图片信息相关=======
 
