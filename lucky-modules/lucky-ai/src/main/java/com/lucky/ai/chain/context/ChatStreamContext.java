@@ -5,6 +5,7 @@ import com.lucky.ai.domain.AiChatConversation;
 import com.lucky.ai.domain.AiChatRole;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.query.chat.ChatQuery;
+import com.lucky.common.ai.domain.request.ChatRequest;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -28,9 +29,9 @@ public class ChatStreamContext {
     private final ChatQuery query;
 
     /**
-     * 事件流（处理器执行中途推送的事件经此实时下发前端）
+     * 事件流（unicast 单订阅者：订阅前推送的事件先缓冲、订阅后回放）
      */
-    private final Sinks.Many<ServerSentEvent<String>> eventSink;
+    private final Sinks.Many<ServerSentEvent<String>> eventSink = Sinks.many().unicast().onBackpressureBuffer();
 
     /**
      * 对话信息（对话校验处理器写入）
@@ -56,6 +57,11 @@ public class ChatStreamContext {
      * 消息列表（消息构建处理器写入：系统消息 → 用户消息）
      */
     private List<Message> messages;
+
+    /**
+     * 聊天请求（聊天请求构建处理器装配，责任链产物，供 LLM 调用）
+     */
+    private ChatRequest chatRequest;
 
     /**
      * 向流实时发送自定义事件

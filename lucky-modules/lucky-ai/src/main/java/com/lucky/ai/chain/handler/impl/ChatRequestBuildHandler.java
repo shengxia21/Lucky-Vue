@@ -1,33 +1,28 @@
-package com.lucky.ai.chain;
+package com.lucky.ai.chain.handler.impl;
 
 import com.lucky.ai.chain.context.ChatStreamContext;
+import com.lucky.ai.chain.handler.ChatStreamHandler;
 import com.lucky.common.ai.domain.request.ChatRequest;
-import com.lucky.common.ai.llm.chat.service.ChatService;
 import com.lucky.common.security.utils.SecurityUtils;
-import jakarta.annotation.Resource;
-import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import reactor.core.publisher.Flux;
 
 /**
- * LLM 大模型调用执行器
+ * 聊天请求构建处理器（责任链末端）
  *
  * @author lucky
  */
 @Component
-public class LlmChatExecutor {
+@Order(200)
+public class ChatRequestBuildHandler implements ChatStreamHandler {
 
-    @Resource
-    private ChatService chatService;
+    @Override
+    public String getName() {
+        return "聊天请求构建处理器";
+    }
 
-    /**
-     * 调用 LLM 大模型流式聊天
-     *
-     * @param context 责任链上下文
-     * @return 结果流（SSE 事件流）
-     */
-    public Flux<ServerSentEvent<String>> chat(ChatStreamContext context) {
-        // 构建聊天请求
+    @Override
+    public void handle(ChatStreamContext context) {
         ChatRequest chatRequest = ChatRequest.builder()
                 .enableThinking(context.getQuery().getEnableThinking())
                 .enableSearch(context.getQuery().getEnableSearch())
@@ -44,8 +39,7 @@ public class LlmChatExecutor {
                 .userName(SecurityUtils.getUserName())
                 .deptId(SecurityUtils.getDeptId())
                 .build();
-        // 返回流式聊天结果流
-        return chatService.chat(chatRequest);
+        context.setChatRequest(chatRequest);
     }
 
 }

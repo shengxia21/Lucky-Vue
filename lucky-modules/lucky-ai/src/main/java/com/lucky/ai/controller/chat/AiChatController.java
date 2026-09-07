@@ -1,6 +1,6 @@
 package com.lucky.ai.controller.chat;
 
-import com.lucky.ai.chain.ChatStreamChain;
+import com.lucky.ai.chain.ChatStreamExecutor;
 import com.lucky.ai.domain.query.chat.ChatQuery;
 import com.lucky.common.mybatis.core.controller.BaseController;
 import jakarta.annotation.Resource;
@@ -22,14 +22,14 @@ import reactor.core.publisher.Flux;
 public class AiChatController extends BaseController {
 
     @Resource
-    private ChatStreamChain chatStreamChain;
+    private ChatStreamExecutor chatStreamExecutor;
 
     /**
      * 发送消息（流式 SSE）
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> chatStream(@RequestBody ChatQuery query) {
-        return chatStreamChain.execute(query);
+        return chatStreamExecutor.execute(query);
     }
 
 }
