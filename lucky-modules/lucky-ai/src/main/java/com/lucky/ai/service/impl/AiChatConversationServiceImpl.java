@@ -69,8 +69,8 @@ public class AiChatConversationServiceImpl implements IAiChatConversationService
         } else {
             // 没有角色id，判断聊天内容是否存在字符
             if (StrUtil.isNotBlank(query.getContent())) {
-                // 存在字符，标题截取至聊天内容的前12位
-                conversation.setTitle(StrUtil.maxLength(query.getContent(), 12));
+                // 存在字符，标题截取至聊天内容的前50位
+                conversation.setTitle(StrUtil.sub(query.getContent(), 0, 50));
             } else {
                 // 不存在字符，使用默认标题
                 conversation.setTitle(AiConstants.TITLE_DEFAULT);
