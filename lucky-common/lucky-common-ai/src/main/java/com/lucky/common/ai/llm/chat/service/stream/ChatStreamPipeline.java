@@ -1,6 +1,6 @@
 package com.lucky.common.ai.llm.chat.service.stream;
 
-import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
+import com.lucky.common.ai.chat.emitter.UpdateMessageEventEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.llm.chat.provider.ChatProvider;
@@ -38,10 +38,10 @@ public class ChatStreamPipeline {
      * @param chatClient     装配完成的 ChatClient
      * @param chatRequest    聊天请求
      * @param provider       当前提供商策略（用于提取思考 / 正文内容）
-     * @param updateEmitter  请求作用域的消息元数据收集器
+     * @param emitter        请求作用域的消息元数据收集器
      * @return 编排后的 SSE 事件流
      */
-    public Flux<ServerSentEvent<String>> stream(ChatClient chatClient, ChatRequest chatRequest, ChatProvider provider, ChatMessageUpdateEmitter updateEmitter) {
+    public Flux<ServerSentEvent<String>> stream(ChatClient chatClient, ChatRequest chatRequest, ChatProvider provider, UpdateMessageEventEmitter emitter) {
         // defer：每次订阅都重新执行编排，保证返回的流可重复订阅
         return Flux.defer(() -> {
             // 调用 LLM 大模型流式请求
@@ -64,12 +64,12 @@ public class ChatStreamPipeline {
                     // 流结束：推送 done 事件
                     .concatWith(Flux.just(SseEventFactory.doneEvent()))
                     // 出口流终结（完成/异常/取消）时关闭元数据流，保证 merge 整体完成
-                    .doFinally(signal -> updateEmitter.complete());
+                    .doFinally(signal -> emitter.complete());
 
             // 元数据流在前、LLM 流在后合并订阅：
             // 1. 用户消息元数据在 t0（流开始）即下发，不必等到流末尾，断连也不丢
             // 2. 客户端断连时 merge 取消 LLM 流订阅，上游连接随之释放
-            return updateEmitter.asFlux().mergeWith(llmStream);
+            return emitter.asFlux().mergeWith(llmStream);
         });
     }
 

@@ -49,6 +49,14 @@ public interface IAiChatConversationService {
     int updateMyChatConversation(AiChatConversationUpdateMyQuery query);
 
     /**
+     * 更新聊天对话
+     *
+     * @param conversation 对话
+     * @return 是否成功
+     */
+    int updateChatConversation(AiChatConversation conversation);
+
+    /**
      * 删除【我的】聊天对话
      *
      * @param id 对话ID

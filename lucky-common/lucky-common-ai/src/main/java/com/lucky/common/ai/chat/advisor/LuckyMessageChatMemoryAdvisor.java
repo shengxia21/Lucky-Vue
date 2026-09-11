@@ -2,9 +2,9 @@ package com.lucky.common.ai.chat.advisor;
 
 import com.lucky.common.ai.chat.aggregator.LuckyChatClientMessageAggregator;
 import com.lucky.common.ai.chat.aggregator.LuckyMessageAggregator;
-import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
+import com.lucky.common.ai.chat.emitter.UpdateMessageEventEmitter;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
-import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
+import com.lucky.common.ai.domain.ChatMessageMetadata;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.llm.chat.provider.ResponseContentExtractor;
 import org.springframework.ai.chat.client.ChatClientRequest;
@@ -37,9 +37,9 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
     private final int order;
     private final Scheduler scheduler;
     private final ResponseContentExtractor extractor;
-    private final ChatMessageUpdateEmitter updateEmitter;
+    private final UpdateMessageEventEmitter emitter;
 
-    private LuckyMessageChatMemoryAdvisor(LuckyChatMemory chatMemory, int order, Scheduler scheduler, ResponseContentExtractor extractor, ChatMessageUpdateEmitter updateEmitter) {
+    private LuckyMessageChatMemoryAdvisor(LuckyChatMemory chatMemory, int order, Scheduler scheduler, ResponseContentExtractor extractor, UpdateMessageEventEmitter emitter) {
         Assert.notNull(chatMemory, "chatMemory cannot be null");
         Assert.notNull(scheduler, "scheduler cannot be null");
         Assert.notNull(extractor, "extractor cannot be null");
@@ -47,7 +47,7 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
         this.order = order;
         this.scheduler = scheduler;
         this.extractor = extractor;
-        this.updateEmitter = updateEmitter;
+        this.emitter = emitter;
     }
 
     private ChatRequest getRequest(Map<String, Object> context) {
@@ -85,9 +85,9 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
         ChatClientRequest processedChatClientRequest = chatClientRequest.mutate().prompt(chatClientRequest.prompt().mutate().messages(processedMessages).build()).build();
         Message userMessage = processedChatClientRequest.prompt().getLastUserOrToolResponseMessage();
         // 保存用户消息：t0 立即回调发射器下发 update 事件
-        ChatMessageUpdateDTO userMessageMeta = this.chatMemory.addUserMessage(request, userMessage);
-        if (this.updateEmitter != null) {
-            this.updateEmitter.onMessageSaved(MessageType.USER, userMessageMeta);
+        ChatMessageMetadata userMessageMetadata = this.chatMemory.addUserMessage(request, userMessage);
+        if (this.emitter != null) {
+            this.emitter.onMessageSaved(MessageType.USER, userMessageMetadata);
         }
         return processedChatClientRequest;
     }
@@ -102,9 +102,9 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
         }
 
         // 保存助手消息：tN 回调发射器下发 update 事件
-        ChatMessageUpdateDTO assistantMessageMeta = this.chatMemory.addAssistantMessage(this.getRequest(chatClientResponse.context()), usage, assistantMessages);
-        if (this.updateEmitter != null) {
-            this.updateEmitter.onMessageSaved(MessageType.ASSISTANT, assistantMessageMeta);
+        ChatMessageMetadata assistantMessageMetadata = this.chatMemory.addAssistantMessage(this.getRequest(chatClientResponse.context()), usage, assistantMessages);
+        if (this.emitter != null) {
+            this.emitter.onMessageSaved(MessageType.ASSISTANT, assistantMessageMetadata);
         }
         return chatClientResponse;
     }
@@ -127,7 +127,7 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
         private Scheduler scheduler;
         private final LuckyChatMemory chatMemory;
         private final ResponseContentExtractor extractor;
-        private ChatMessageUpdateEmitter updateEmitter;
+        private UpdateMessageEventEmitter emitter;
 
         private Builder(LuckyChatMemory chatMemory, ResponseContentExtractor extractor) {
             Assert.notNull(chatMemory, "chatMemory cannot be null");
@@ -147,13 +147,13 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
             return this;
         }
 
-        public Builder updateEmitter(ChatMessageUpdateEmitter updateEmitter) {
-            this.updateEmitter = updateEmitter;
+        public Builder emitter(UpdateMessageEventEmitter emitter) {
+            this.emitter = emitter;
             return this;
         }
 
         public LuckyMessageChatMemoryAdvisor build() {
-            return new LuckyMessageChatMemoryAdvisor(this.chatMemory, this.order, this.scheduler, this.extractor, this.updateEmitter);
+            return new LuckyMessageChatMemoryAdvisor(this.chatMemory, this.order, this.scheduler, this.extractor, this.emitter);
         }
 
     }

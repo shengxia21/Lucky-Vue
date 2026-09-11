@@ -88,6 +88,11 @@ public class AiChatConversationServiceImpl implements IAiChatConversationService
     }
 
     @Override
+    public int updateChatConversation(AiChatConversation conversation) {
+        return chatConversationMapper.updateById(conversation);
+    }
+
+    @Override
     public int deleteMyChatConversationById(Long id) {
         return chatConversationMapper.deleteMyById(id);
     }

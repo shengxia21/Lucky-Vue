@@ -1,7 +1,7 @@
 package com.lucky.common.ai.chat.memory;
 
+import com.lucky.common.ai.domain.ChatMessageMetadata;
 import com.lucky.common.ai.domain.dto.ChatMessageDTO;
-import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
 import org.springframework.util.Assert;
 
 import java.time.LocalDateTime;
@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 public abstract class AbstractChatMemoryRepository implements LuckyChatMemoryRepository {
 
     @Override
-    public final ChatMessageUpdateDTO save(ChatMessageDTO chatMessage) {
+    public final ChatMessageMetadata save(ChatMessageDTO chatMessage) {
         // 入口校验收口：消息与会话编号必须存在
         Assert.notNull(chatMessage, "chatMessage cannot be null");
         Assert.notNull(chatMessage.getConversationId(), "conversationId cannot be null");
@@ -26,7 +26,7 @@ public abstract class AbstractChatMemoryRepository implements LuckyChatMemoryRep
         Assert.notNull(identity.createTime(), "stored identity must contain createTime");
         // 依据存储生成的标识构造消息元数据返回，消息对象不持有编号与创建时间
         // 编号 Long → String：与全局 Jackson 的 Long → String 序列化行为对齐，规避雪花 id 超出 JS 安全整数范围
-        return ChatMessageUpdateDTO.builder()
+        return ChatMessageMetadata.builder()
                 .id(String.valueOf(identity.id()))
                 .createTime(identity.createTime())
                 .provider(chatMessage.getProvider())

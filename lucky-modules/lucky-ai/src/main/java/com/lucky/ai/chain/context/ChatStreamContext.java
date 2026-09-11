@@ -6,6 +6,7 @@ import com.lucky.ai.domain.AiChatRole;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.query.chat.ChatQuery;
 import com.lucky.common.ai.domain.request.ChatRequest;
+import com.lucky.common.core.utils.JsonUtils;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
@@ -67,10 +68,14 @@ public class ChatStreamContext {
      * 向流实时发送自定义事件
      *
      * @param eventName 事件类型（与前端约定，如 search、notice）
-     * @param data      事件数据（文本内容）
+     * @param data      事件数据
      */
-    public void sendEvent(String eventName, String data) {
-        sendEvent(ServerSentEvent.<String>builder().event(eventName).data(data).build());
+    public void sendEvent(String eventName, Object data) {
+        ServerSentEvent<String> event = ServerSentEvent.<String>builder()
+                .event(eventName)
+                .data(JsonUtils.toJSONString(data))
+                .build();
+        sendEvent(event);
     }
 
     /**

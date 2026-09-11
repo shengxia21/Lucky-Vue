@@ -23,11 +23,6 @@ public enum SseEventType {
     TEXT("text"),
 
     /**
-     * 消息更新（携带真实编号、创建时间等元数据，用于就地补齐前端占位消息；以 role 区分用户/助手消息）
-     */
-    UPDATE("update"),
-
-    /**
      * 错误
      */
     ERROR("error"),
@@ -35,7 +30,17 @@ public enum SseEventType {
     /**
      * 流结束
      */
-    DONE("done");
+    DONE("done"),
+
+    /**
+     * 对话更新（携带对话编号与更新时间，用于前端更新对话时间分组）
+     */
+    UPDATE_CONVERSATION("update-conversation"),
+
+    /**
+     * 消息更新（携带真实编号、创建时间等元数据，用于就地补齐前端占位消息；以 role 区分用户/助手消息）
+     */
+    UPDATE_MESSAGE("update-message");
 
     /**
      * 事件名（SSE event 字段取值）

@@ -3,8 +3,8 @@ package com.lucky.common.ai.chat.memory.impl;
 import com.lucky.common.ai.chat.aggregator.LuckyMessageAggregator;
 import com.lucky.common.ai.chat.memory.LuckyChatMemory;
 import com.lucky.common.ai.chat.memory.LuckyChatMemoryRepository;
+import com.lucky.common.ai.domain.ChatMessageMetadata;
 import com.lucky.common.ai.domain.dto.ChatMessageDTO;
-import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.util.SpringAiUtils;
 import org.springframework.ai.chat.messages.Message;
@@ -29,7 +29,7 @@ public class LuckyMessageWindowChatMemory implements LuckyChatMemory {
     }
 
     @Override
-    public ChatMessageUpdateDTO addUserMessage(ChatRequest chatRequest, Message message) {
+    public ChatMessageMetadata addUserMessage(ChatRequest chatRequest, Message message) {
         Assert.notNull(chatRequest, "chatRequest cannot be null");
         Assert.notNull(message, "message cannot be null");
         // 依据用户消息与请求上下文构建消息 DTO
@@ -49,7 +49,7 @@ public class LuckyMessageWindowChatMemory implements LuckyChatMemory {
     }
 
     @Override
-    public ChatMessageUpdateDTO addAssistantMessage(ChatRequest chatRequest, LuckyMessageAggregator.DefaultUsage usage, List<Message> messages) {
+    public ChatMessageMetadata addAssistantMessage(ChatRequest chatRequest, LuckyMessageAggregator.DefaultUsage usage, List<Message> messages) {
         Assert.notNull(chatRequest, "context cannot be null");
         Assert.notNull(messages, "messages cannot be null");
         Assert.noNullElements(messages, "messages cannot contain null elements");

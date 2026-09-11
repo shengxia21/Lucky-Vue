@@ -1,19 +1,17 @@
 package com.lucky.common.ai.sse;
 
 import cn.hutool.core.util.StrUtil;
-import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
+import com.lucky.common.ai.domain.ChatMessageMetadata;
 import com.lucky.common.ai.llm.chat.provider.ChatProvider;
 import com.lucky.common.ai.sse.enums.SseEventType;
-import com.lucky.common.ai.sse.event.ContentEvent;
-import com.lucky.common.ai.sse.event.DoneEvent;
-import com.lucky.common.ai.sse.event.ErrorEvent;
-import com.lucky.common.ai.sse.event.UpdateEvent;
+import com.lucky.common.ai.sse.event.*;
 import com.lucky.common.core.utils.JsonUtils;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.http.codec.ServerSentEvent;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,9 +21,10 @@ import java.util.List;
  * <ul>
  *   <li>thinking：{@code { "delta": "..." }} —— 思考内容增量</li>
  *   <li>text：{@code { "delta": "..." }} —— 正文内容增量</li>
- *   <li>update：{@code { "role": "user"|"assistant", "id": "...", "createTime": "...", ... }}
  *   <li>error：{@code { "message": "..." }} —— 错误消息</li>
  *   <li>done：{@code { "reason": "stop" }} —— 流结束</li>
+ *   <li>update-conversation：{@code { "id": "...", "updateTime": "..." }} —— 对话更新（前端据此更新对话时间分组）</li>
+ *   <li>update-message：{@code { "role": "user"|"assistant", "id": "...", "createTime": "...", ... }} —— 消息更新（前端据此就地补齐占位消息）</li>
  * </ul>
  *
  * @author lucky
@@ -79,20 +78,6 @@ public final class SseEventFactory {
     }
 
     /**
-     * 构造消息更新 SSE 事件（event=update）
-     *
-     * @param role 消息类型（user / assistant）
-     * @param meta 消息元数据（为 null 时返回 null，调用方跳过推送）
-     * @return update SSE 事件
-     */
-    public static ServerSentEvent<String> updateEvent(MessageType role, ChatMessageUpdateDTO meta) {
-        if (meta == null) {
-            return null;
-        }
-        return dataEvent(SseEventType.UPDATE, JsonUtils.toJSONString(UpdateEvent.from(role, meta)));
-    }
-
-    /**
      * 构造错误 SSE 事件（event=error, data={ "message": "..." }）
      *
      * @param errorMessage 异常信息
@@ -109,6 +94,32 @@ public final class SseEventFactory {
      */
     public static ServerSentEvent<String> doneEvent() {
         return dataEvent(SseEventType.DONE, JsonUtils.toJSONString(new DoneEvent("stop")));
+    }
+
+    /**
+     * 构造对话更新 SSE 事件（event=update-conversation, data={ "id": "...", "updateTime": "..." }）
+     *
+     * @param id         对话编号
+     * @param updateTime 更新时间
+     * @return update-conversation SSE 事件
+     */
+    public static ServerSentEvent<String> updateConversationEvent(Long id, LocalDateTime updateTime) {
+        // 对话编号 Long → String：与全局 Jackson 的 Long → String 序列化行为对齐，规避雪花 id 超出 JS 安全整数范围
+        return dataEvent(SseEventType.UPDATE_CONVERSATION, JsonUtils.toJSONString(new UpdateConversationEvent(String.valueOf(id), updateTime)));
+    }
+
+    /**
+     * 构造消息更新 SSE 事件（event=update-message）
+     *
+     * @param role      消息类型（user / assistant）
+     * @param metadata 消息元数据（为 null 时返回 null，调用方跳过推送）
+     * @return update-message SSE 事件
+     */
+    public static ServerSentEvent<String> updateMessageEvent(MessageType role, ChatMessageMetadata metadata) {
+        if (metadata == null) {
+            return null;
+        }
+        return dataEvent(SseEventType.UPDATE_MESSAGE, JsonUtils.toJSONString(UpdateMessageEvent.from(role, metadata)));
     }
 
     /**

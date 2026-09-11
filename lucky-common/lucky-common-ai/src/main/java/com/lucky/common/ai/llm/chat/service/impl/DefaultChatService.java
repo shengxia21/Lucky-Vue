@@ -1,7 +1,7 @@
 package com.lucky.common.ai.llm.chat.service.impl;
 
 import cn.hutool.core.util.StrUtil;
-import com.lucky.common.ai.chat.emitter.ChatMessageUpdateEmitter;
+import com.lucky.common.ai.chat.emitter.UpdateMessageEventEmitter;
 import com.lucky.common.ai.domain.request.ChatRequest;
 import com.lucky.common.ai.factory.ChatProviderFactory;
 import com.lucky.common.ai.llm.chat.provider.ChatProvider;
@@ -49,11 +49,11 @@ public class DefaultChatService implements ChatService {
         // 内层 defer：每次订阅都创建独立的元数据收集器并重新装配/编排，保证返回的流可重复订阅
         return Flux.defer(() -> {
             // 元数据收集器（按请求创建）：记忆顾问落库后回调，元数据作为 update 事件显式流出
-            ChatMessageUpdateEmitter updateEmitter = new ChatMessageUpdateEmitter();
+            UpdateMessageEventEmitter emitter = new UpdateMessageEventEmitter();
             // 装配 ChatClient（含记忆顾问）
-            ChatClient chatClient = chatStreamAssembler.assemble(chatRequest, provider, updateEmitter);
+            ChatClient chatClient = chatStreamAssembler.assemble(chatRequest, provider, emitter);
             // 编排最终 SSE 事件流
-            return chatStreamPipeline.stream(chatClient, chatRequest, provider, updateEmitter);
+            return chatStreamPipeline.stream(chatClient, chatRequest, provider, emitter);
         });
     }
 

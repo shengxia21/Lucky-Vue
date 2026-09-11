@@ -1,6 +1,6 @@
 package com.lucky.common.ai.chat.emitter;
 
-import com.lucky.common.ai.domain.dto.ChatMessageUpdateDTO;
+import com.lucky.common.ai.domain.ChatMessageMetadata;
 import com.lucky.common.ai.sse.SseEventFactory;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.MessageType;
@@ -9,23 +9,23 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
 /**
- * 聊天消息更新事件发射器（请求作用域）
+ * 消息更新事件发射器（请求作用域）
  *
  * @author lucky
  */
 @Slf4j
-public class ChatMessageUpdateEmitter {
+public class UpdateMessageEventEmitter {
 
     private final Sinks.Many<ServerSentEvent<String>> sink = Sinks.many().unicast().onBackpressureBuffer();
 
     /**
      * 消息落库完成回调
      *
-     * @param role 消息角色（user / assistant）
-     * @param meta 消息元数据（为 null 时跳过推送）
+     * @param role      消息角色（user / assistant）
+     * @param metadata 消息元数据（为 null 时跳过推送）
      */
-    public void onMessageSaved(MessageType role, ChatMessageUpdateDTO meta) {
-        this.emit(role, SseEventFactory.updateEvent(role, meta));
+    public void onMessageSaved(MessageType role, ChatMessageMetadata metadata) {
+        this.emit(role, SseEventFactory.updateMessageEvent(role, metadata));
     }
 
     /**
