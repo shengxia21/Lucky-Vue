@@ -429,9 +429,9 @@ INSERT INTO `sys_dict_data` VALUES (41, 10, '字节豆包', 'DouBao', 'ai_provid
 INSERT INTO `sys_dict_data` VALUES (42, 11, '腾讯混元', 'HunYuan', 'ai_provider', '', NULL, 'N', '0', NULL, 'admin', '2025-11-15 03:13:51', '', NULL, '');
 INSERT INTO `sys_dict_data` VALUES (43, 12, '硅基流动', 'SiliconFlow', 'ai_provider', '', NULL, 'N', '0', NULL, 'admin', '2025-11-15 03:13:51', '', NULL, '');
 INSERT INTO `sys_dict_data` VALUES (45, 15, '月之暗灭', 'Moonshot', 'ai_provider', '', NULL, 'N', '0', NULL, 'admin', '2025-11-15 03:13:51', '', NULL, '');
-INSERT INTO `sys_dict_data` VALUES (47, 1, '进行中', '1', 'ai_image_generate_status', NULL, 'primary', 'N', '0', NULL, 'admin', '2025-12-09 02:26:57', '', NULL, '绘制中');
-INSERT INTO `sys_dict_data` VALUES (48, 2, '已完成', '2', 'ai_image_generate_status', NULL, 'success', 'N', '0', NULL, 'admin', '2025-12-09 02:27:18', '', NULL, '绘制完成');
-INSERT INTO `sys_dict_data` VALUES (49, 3, '已失败', '3', 'ai_image_generate_status', NULL, 'danger', 'N', '0', NULL, 'admin', '2025-12-09 02:27:39', '', NULL, '绘制失败');
+INSERT INTO `sys_dict_data` VALUES (47, 1, '进行中', '1', 'ai_generate_status', NULL, 'primary', 'N', '0', NULL, 'admin', '2025-12-09 02:26:57', '', NULL, '生成中');
+INSERT INTO `sys_dict_data` VALUES (48, 2, '已完成', '2', 'ai_generate_status', NULL, 'success', 'N', '0', NULL, 'admin', '2025-12-09 02:27:18', '', NULL, '生成完成');
+INSERT INTO `sys_dict_data` VALUES (49, 3, '已失败', '3', 'ai_generate_status', NULL, 'danger', 'N', '0', NULL, 'admin', '2025-12-09 02:27:39', '', NULL, '生成失败');
 INSERT INTO `sys_dict_data` VALUES (50, 1, '聊天', '1', 'ai_model_type', NULL, 'info', 'N', '0', NULL, 'admin', '2025-12-09 02:29:44', '', NULL, '聊天模型');
 INSERT INTO `sys_dict_data` VALUES (51, 2, '图像', '2', 'ai_model_type', NULL, 'primary', 'N', '0', NULL, 'admin', '2025-12-09 02:30:16', '', NULL, '图像模型');
 INSERT INTO `sys_dict_data` VALUES (52, 3, '音频', '3', 'ai_model_type', NULL, 'success', 'N', '0', NULL, 'admin', '2025-12-09 02:30:34', '', NULL, '音频模型');
@@ -472,8 +472,8 @@ INSERT INTO `sys_dict_type` VALUES (7, '通知类型', 'sys_notice_type', '0', N
 INSERT INTO `sys_dict_type` VALUES (8, '通知状态', 'sys_notice_status', '0', NULL, 'admin', '2025-08-17 23:07:13', '', NULL, '通知状态列表');
 INSERT INTO `sys_dict_type` VALUES (9, '操作类型', 'sys_oper_type', '0', NULL, 'admin', '2025-08-17 23:07:13', '', NULL, '操作类型列表');
 INSERT INTO `sys_dict_type` VALUES (10, '系统状态', 'sys_common_status', '0', NULL, 'admin', '2025-08-17 23:07:13', '', NULL, '登录状态列表');
-INSERT INTO `sys_dict_type` VALUES (11, 'AI 服务提供商', 'ai_provider', '0', NULL, 'admin', '2025-11-15 02:15:43', '', NULL, 'AI 服务提供商列表');
-INSERT INTO `sys_dict_type` VALUES (12, 'AI 图片生成状态', 'ai_image_generate_status', '0', NULL, 'admin', '2025-12-09 02:24:51', '', NULL, 'AI 图片生成状态列表');
+INSERT INTO `sys_dict_type` VALUES (11, 'AI 提供商', 'ai_provider', '0', NULL, 'admin', '2025-11-15 02:15:43', '', NULL, 'AI 提供商列表');
+INSERT INTO `sys_dict_type` VALUES (12, 'AI 生成状态', 'ai_generate_status', '0', NULL, 'admin', '2025-12-09 02:24:51', '', NULL, 'AI 生成状态列表');
 INSERT INTO `sys_dict_type` VALUES (13, 'AI 模型类型', 'ai_model_type', '0', NULL, 'admin', '2025-12-09 02:28:46', '', NULL, 'AI 模型类型列表');
 INSERT INTO `sys_dict_type` VALUES (15, 'AI MCP 客户端名称', 'ai_mcp_client_name', '0', NULL, 'admin', '2026-01-28 20:22:46', '', NULL, 'AI MCP 客户端名称列表');
 
