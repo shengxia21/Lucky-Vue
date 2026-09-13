@@ -13,7 +13,7 @@ import com.lucky.system.service.ISysNoticeService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * 公告 服务层实现
@@ -51,7 +51,7 @@ public class SysNoticeServiceImpl implements ISysNoticeService {
 
     @Override
     public int deleteNoticeByIds(Long[] noticeIds) {
-        return noticeMapper.deleteByIds(Arrays.asList(noticeIds));
+        return noticeMapper.deleteByIds(List.of(noticeIds));
     }
 
     @Override

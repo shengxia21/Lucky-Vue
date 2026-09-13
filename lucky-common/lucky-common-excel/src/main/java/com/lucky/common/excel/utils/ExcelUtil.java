@@ -1401,8 +1401,8 @@ public class ExcelUtil<T> {
         List<Field> tempFields = new ArrayList<>();
         subFieldsMap = new HashMap<>();
         subMethods = new HashMap<>();
-        tempFields.addAll(Arrays.asList(clazz.getSuperclass().getDeclaredFields()));
-        tempFields.addAll(Arrays.asList(clazz.getDeclaredFields()));
+        tempFields.addAll(List.of(clazz.getSuperclass().getDeclaredFields()));
+        tempFields.addAll(List.of(clazz.getDeclaredFields()));
         if (StringUtils.isNotEmpty(includeFields)) {
             for (Field field : tempFields) {
                 if (ArrayUtils.contains(this.includeFields, field.getName()) || field.isAnnotationPresent(Excels.class)) {

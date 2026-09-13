@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lucky.common.mybatis.core.mapper.BaseMapperX;
 import com.lucky.system.domain.SysRoleMenu;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * 角色与菜单关联表 数据层
@@ -25,7 +25,7 @@ public interface SysRoleMenuMapper extends BaseMapperX<SysRoleMenu, SysRoleMenu>
 
     default int deleteByRoleIds(Long[] roleIds) {
         return delete(Wrappers.<SysRoleMenu>lambdaQuery()
-                .in(SysRoleMenu::getRoleId, Arrays.asList(roleIds)));
+                .in(SysRoleMenu::getRoleId, List.of(roleIds)));
     }
 
 }

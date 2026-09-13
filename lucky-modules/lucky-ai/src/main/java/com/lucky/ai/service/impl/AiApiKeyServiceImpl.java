@@ -17,7 +17,6 @@ import com.lucky.common.mybatis.core.page.TableDataInfo;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -56,7 +55,7 @@ public class AiApiKeyServiceImpl implements IAiApiKeyService {
 
     @Override
     public int deleteApiKeyByIds(Long[] ids) {
-        return apiKeyMapper.deleteByIds(Arrays.asList(ids));
+        return apiKeyMapper.deleteByIds(List.of(ids));
     }
 
     @Override

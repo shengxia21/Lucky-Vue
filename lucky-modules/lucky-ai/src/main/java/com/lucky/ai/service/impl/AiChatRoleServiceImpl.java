@@ -21,7 +21,7 @@ import com.lucky.common.security.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * AI 聊天角色 Service 实现类
@@ -90,7 +90,7 @@ public class AiChatRoleServiceImpl implements IAiChatRoleService {
 
     @Override
     public int deleteChatRoleByIds(Long[] ids) {
-        return chatRoleMapper.deleteByIds(Arrays.asList(ids));
+        return chatRoleMapper.deleteByIds(List.of(ids));
     }
 
     @Override

@@ -4,7 +4,6 @@ import cn.hutool.core.collection.CollUtil;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
 
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -24,7 +23,7 @@ public class InEnumCollectionValidator implements ConstraintValidator<InEnum, Co
         if (values.length == 0) {
             this.values = Collections.emptyList();
         } else {
-            this.values = Arrays.asList(values[0].array());
+            this.values = List.of(values[0].array());
         }
     }
 

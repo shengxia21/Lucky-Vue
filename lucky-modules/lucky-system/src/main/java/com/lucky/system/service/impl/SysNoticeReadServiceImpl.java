@@ -14,7 +14,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -88,7 +87,7 @@ public class SysNoticeReadServiceImpl implements ISysNoticeReadService {
      */
     @Override
     public int deleteByNoticeIds(Long[] noticeIds) {
-        return noticeReadMapper.deleteByIds(Arrays.asList(noticeIds));
+        return noticeReadMapper.deleteByIds(List.of(noticeIds));
     }
 
 }

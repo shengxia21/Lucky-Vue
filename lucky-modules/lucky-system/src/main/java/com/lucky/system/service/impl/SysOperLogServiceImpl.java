@@ -16,7 +16,6 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -50,7 +49,7 @@ public class SysOperLogServiceImpl implements ISysOperLogService {
 
     @Override
     public int deleteOperLogByIds(Long[] operIds) {
-        return operLogMapper.deleteByIds(Arrays.asList(operIds));
+        return operLogMapper.deleteByIds(List.of(operIds));
     }
 
     @Override

@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lucky.common.mybatis.core.mapper.BaseMapperX;
 import com.lucky.system.domain.SysUserPost;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * 用户与岗位关联表 数据层
@@ -25,7 +25,7 @@ public interface SysUserPostMapper extends BaseMapperX<SysUserPost, SysUserPost>
 
     default int deleteByUserIds(Long[] userIds) {
         return delete(Wrappers.<SysUserPost>lambdaQuery()
-                .in(SysUserPost::getUserId, Arrays.asList(userIds)));
+                .in(SysUserPost::getUserId, List.of(userIds)));
     }
 
 }

@@ -9,7 +9,6 @@ import com.lucky.system.domain.SysMenu;
 import com.lucky.system.domain.query.menu.SysMenuQuery;
 import org.apache.ibatis.annotations.Param;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -64,7 +63,7 @@ public interface SysMenuMapper extends BaseMapperX<SysMenu, SysMenu> {
 
     default List<SysMenu> selectMenuTreeAll() {
         LambdaQueryWrapper<SysMenu> wrapper = Wrappers.<SysMenu>lambdaQuery()
-                .in(SysMenu::getMenuType, Arrays.asList("M", "C"))
+                .in(SysMenu::getMenuType, List.of("M", "C"))
                 .eq(SysMenu::getStatus, "0")
                 .orderByAsc(SysMenu::getParentId, SysMenu::getOrderNum);
         return selectList(wrapper);
@@ -92,7 +91,7 @@ public interface SysMenuMapper extends BaseMapperX<SysMenu, SysMenu> {
 
     default List<SysMenu> selectListByPathOrRouteName(String path, String routeName) {
         LambdaQueryWrapper<SysMenu> wrapper = Wrappers.<SysMenu>lambdaQuery()
-                .in(SysMenu::getMenuType, Arrays.asList("M", "C"))
+                .in(SysMenu::getMenuType, List.of("M", "C"))
                 .and(w -> w.eq(SysMenu::getPath, path)
                         .or().eq(SysMenu::getPath, routeName)
                         .or().eq(SysMenu::getRouteName, path)

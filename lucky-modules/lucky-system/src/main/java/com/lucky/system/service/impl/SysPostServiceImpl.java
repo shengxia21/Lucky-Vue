@@ -17,7 +17,6 @@ import com.lucky.system.service.ISysPostService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -93,7 +92,7 @@ public class SysPostServiceImpl implements ISysPostService {
                 throw new ServiceException(String.format("%1$s已分配,不能删除", post.getPostName()));
             }
         }
-        return postMapper.deleteByIds(Arrays.asList(postIds));
+        return postMapper.deleteByIds(List.of(postIds));
     }
 
     @Override

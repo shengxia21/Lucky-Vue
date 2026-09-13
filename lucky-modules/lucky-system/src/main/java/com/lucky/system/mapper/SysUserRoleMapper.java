@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.lucky.common.mybatis.core.mapper.BaseMapperX;
 import com.lucky.system.domain.SysUserRole;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * 用户与角色关联表 数据层
@@ -20,7 +20,7 @@ public interface SysUserRoleMapper extends BaseMapperX<SysUserRole, SysUserRole>
 
     default int deleteByUserIds(Long[] userIds) {
         return delete(Wrappers.<SysUserRole>lambdaQuery()
-                .in(SysUserRole::getUserId, Arrays.asList(userIds)));
+                .in(SysUserRole::getUserId, List.of(userIds)));
     }
 
     default Long countByRoleId(Long roleId) {
@@ -37,7 +37,7 @@ public interface SysUserRoleMapper extends BaseMapperX<SysUserRole, SysUserRole>
     default int deleteUserRoleInfos(Long roleId, Long[] userIds) {
         return delete(Wrappers.<SysUserRole>lambdaQuery()
                 .eq(SysUserRole::getRoleId, roleId)
-                .in(SysUserRole::getUserId, Arrays.asList(userIds)));
+                .in(SysUserRole::getUserId, List.of(userIds)));
     }
 
 }

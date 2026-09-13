@@ -23,7 +23,6 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -82,7 +81,7 @@ public class SysLoginInfoServiceImpl implements ISysLoginInfoService {
 
     @Override
     public int deleteLoginInfoByIds(Long[] infoIds) {
-        return loginInfoMapper.deleteByIds(Arrays.asList(infoIds));
+        return loginInfoMapper.deleteByIds(List.of(infoIds));
     }
 
     @Override

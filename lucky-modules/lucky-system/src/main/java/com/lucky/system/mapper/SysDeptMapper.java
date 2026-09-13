@@ -11,7 +11,6 @@ import com.lucky.system.domain.query.dept.SysDeptQuery;
 import com.lucky.system.domain.vo.dept.SysDeptVO;
 import org.apache.ibatis.annotations.Param;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -84,7 +83,7 @@ public interface SysDeptMapper extends BaseMapperX<SysDept, SysDeptVO> {
     default int updateDeptStatusNormal(Long[] deptIds) {
         return update(Wrappers.<SysDept>lambdaUpdate()
                 .set(SysDept::getStatus, UserConstants.DEPT_NORMAL)
-                .in(SysDept::getDeptId, Arrays.asList(deptIds)));
+                .in(SysDept::getDeptId, List.of(deptIds)));
     }
 
     default int updateSortByDeptId(String deptId, String orderNum) {

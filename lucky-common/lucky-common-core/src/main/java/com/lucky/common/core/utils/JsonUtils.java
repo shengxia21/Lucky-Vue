@@ -81,7 +81,7 @@ public class JsonUtils {
             return toJSONString(obj);
         }
         try {
-            Set<String> excludes = new HashSet<>(Arrays.asList(excludeFields));
+            Set<String> excludes = new HashSet<>(List.of(excludeFields));
             // 基础类型、数组、集合无需过滤字段，直接序列化
             if (obj instanceof CharSequence || obj instanceof Number || obj instanceof Boolean
                     || obj.getClass().isArray() || obj instanceof Collection) {

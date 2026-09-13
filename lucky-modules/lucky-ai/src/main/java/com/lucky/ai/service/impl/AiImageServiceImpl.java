@@ -15,7 +15,6 @@ import com.lucky.common.mybatis.core.page.TableDataInfo;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -68,7 +67,7 @@ public class AiImageServiceImpl implements IAiImageService {
 
     @Override
     public int deleteImageByIds(Long[] ids) {
-        return imageMapper.deleteByIds(Arrays.asList(ids));
+        return imageMapper.deleteByIds(List.of(ids));
     }
 
 }

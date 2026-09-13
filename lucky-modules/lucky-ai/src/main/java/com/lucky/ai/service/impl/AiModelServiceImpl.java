@@ -19,7 +19,6 @@ import com.lucky.common.mybatis.core.page.TableDataInfo;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -71,7 +70,7 @@ public class AiModelServiceImpl implements IAiModelService {
 
     @Override
     public int deleteModelByIds(Long[] ids) {
-        return modelMapper.deleteByIds(Arrays.asList(ids));
+        return modelMapper.deleteByIds(List.of(ids));
     }
 
     @Override
