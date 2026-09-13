@@ -14,10 +14,7 @@ import com.lucky.common.core.exception.UtilException;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * JSON处理工具类，基于Jackson实现
@@ -85,8 +82,9 @@ public class JsonUtils {
         }
         try {
             Set<String> excludes = new HashSet<>(Arrays.asList(excludeFields));
-            // 基础类型无需过滤字段，直接序列化
-            if (obj instanceof CharSequence || obj instanceof Number || obj instanceof Boolean) {
+            // 基础类型、数组、集合无需过滤字段，直接序列化
+            if (obj instanceof CharSequence || obj instanceof Number || obj instanceof Boolean
+                    || obj.getClass().isArray() || obj instanceof Collection) {
                 return OBJECT_MAPPER.writeValueAsString(obj);
             }
             // Map和POJO统一转换为Map后移除排除字段，保证过滤行为一致
