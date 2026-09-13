@@ -23,8 +23,8 @@ import com.lucky.common.mybatis.core.page.TableDataInfo;
 import com.lucky.common.security.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -95,8 +95,13 @@ public class AiChatConversationServiceImpl implements IAiChatConversationService
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int deleteMyChatConversationByIds(Long[] ids) {
-        return chatConversationMapper.deleteMyByIds(Arrays.asList(ids));
+        List<Long> idList = List.of(ids);
+        int rows = chatConversationMapper.deleteMyByIds(idList);
+        // 级联删除对话对应的消息表数据
+        chatMessageMapper.deleteMyByConversationIds(idList);
+        return rows;
     }
 
     @Override

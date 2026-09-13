@@ -38,9 +38,9 @@ public interface AiChatMessageMapper extends BaseMapperX<AiChatMessage, AiChatMe
         return delete(wrapper);
     }
 
-    default int deleteMyByConversationId(Long conversationId) {
+    default int deleteMyByConversationIds(List<Long> conversationIds) {
         LambdaQueryWrapper<AiChatMessage> wrapper = Wrappers.<AiChatMessage>lambdaQuery()
-                .eq(AiChatMessage::getConversationId, conversationId)
+                .in(AiChatMessage::getConversationId, conversationIds)
                 .eq(AiChatMessage::getUserId, SecurityUtils.getUserId());
         return delete(wrapper);
     }

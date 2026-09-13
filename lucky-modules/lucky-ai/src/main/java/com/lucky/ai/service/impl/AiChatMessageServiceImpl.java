@@ -35,7 +35,7 @@ public class AiChatMessageServiceImpl implements IAiChatMessageService {
 
     @Override
     public int deleteMyChatMessageByConversationId(Long conversationId) {
-        return chatMessageMapper.deleteMyByConversationId(conversationId);
+        return chatMessageMapper.deleteMyByConversationIds(List.of(conversationId));
     }
 
     @Override
