@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.lucky.ai.domain.AiChatConversation;
 import com.lucky.ai.domain.AiChatRole;
 import com.lucky.ai.domain.query.conversation.AiChatConversationCreateMyQuery;
+import com.lucky.ai.domain.query.conversation.AiChatConversationPinnedMyQuery;
 import com.lucky.ai.domain.query.conversation.AiChatConversationQuery;
 import com.lucky.ai.domain.query.conversation.AiChatConversationUpdateMyQuery;
 import com.lucky.ai.domain.vo.conversation.AiChatConversationVO;
@@ -23,6 +24,7 @@ import com.lucky.common.security.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -93,13 +95,13 @@ public class AiChatConversationServiceImpl implements IAiChatConversationService
     }
 
     @Override
-    public int deleteMyChatConversationById(Long id) {
-        return chatConversationMapper.deleteMyById(id);
+    public int deleteMyChatConversationByIds(Long[] ids) {
+        return chatConversationMapper.deleteMyByIds(Arrays.asList(ids));
     }
 
     @Override
-    public int deleteMyUnpinnedChatConversation() {
-        return chatConversationMapper.deleteMyUnpinned();
+    public int updateMyChatConversationPinned(AiChatConversationPinnedMyQuery query) {
+        return chatConversationMapper.updateMyPinnedByIds(query.getIds(), query.getPinned());
     }
 
     @Override

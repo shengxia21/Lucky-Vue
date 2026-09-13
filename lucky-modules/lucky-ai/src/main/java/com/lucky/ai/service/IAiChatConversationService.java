@@ -2,6 +2,7 @@ package com.lucky.ai.service;
 
 import com.lucky.ai.domain.AiChatConversation;
 import com.lucky.ai.domain.query.conversation.AiChatConversationCreateMyQuery;
+import com.lucky.ai.domain.query.conversation.AiChatConversationPinnedMyQuery;
 import com.lucky.ai.domain.query.conversation.AiChatConversationQuery;
 import com.lucky.ai.domain.query.conversation.AiChatConversationUpdateMyQuery;
 import com.lucky.ai.domain.vo.conversation.AiChatConversationVO;
@@ -59,17 +60,18 @@ public interface IAiChatConversationService {
     /**
      * 删除【我的】聊天对话
      *
-     * @param id 对话ID
+     * @param ids 对话ID数组
      * @return 是否成功
      */
-    int deleteMyChatConversationById(Long id);
+    int deleteMyChatConversationByIds(Long[] ids);
 
     /**
-     * 删除【我的】未置顶聊天对话
+     * 置顶/取消置顶【我的】聊天对话
      *
+     * @param query 批量置顶对象
      * @return 是否成功
      */
-    int deleteMyUnpinnedChatConversation();
+    int updateMyChatConversationPinned(AiChatConversationPinnedMyQuery query);
 
     /**
      * 获得对话分页列表

@@ -2,6 +2,7 @@ package com.lucky.ai.controller.chat;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.query.conversation.AiChatConversationCreateMyQuery;
+import com.lucky.ai.domain.query.conversation.AiChatConversationPinnedMyQuery;
 import com.lucky.ai.domain.query.conversation.AiChatConversationQuery;
 import com.lucky.ai.domain.query.conversation.AiChatConversationUpdateMyQuery;
 import com.lucky.ai.domain.vo.conversation.AiChatConversationVO;
@@ -72,18 +73,18 @@ public class AiChatConversationController extends BaseController {
      * 删除【我的】聊天对话
      */
     @Log(title = "删除【我的】聊天对话", businessType = BusinessType.DELETE)
-    @DeleteMapping("/my/{id}")
-    public R<Void> removeMy(@PathVariable Long id) {
-        return toAjax(chatConversationService.deleteMyChatConversationById(id));
+    @DeleteMapping("/my/{ids}")
+    public R<Void> removeMy(@PathVariable Long[] ids) {
+        return toAjax(chatConversationService.deleteMyChatConversationByIds(ids));
     }
 
     /**
-     * 删除【我的】未置顶聊天对话
+     * 置顶/取消置顶【我的】聊天对话
      */
-    @Log(title = "删除【我的】未置顶聊天对话", businessType = BusinessType.DELETE)
-    @DeleteMapping("/my/unpinned")
-    public R<Void> removeMyUnpinned() {
-        return toAjax(chatConversationService.deleteMyUnpinnedChatConversation());
+    @Log(title = "置顶【我的】聊天对话", businessType = BusinessType.UPDATE)
+    @PutMapping("/my/pinned")
+    public R<Void> editMyPinned(@Validated @RequestBody AiChatConversationPinnedMyQuery query) {
+        return toAjax(chatConversationService.updateMyChatConversationPinned(query));
     }
 
     // ========== 对话管理 ==========
