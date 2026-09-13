@@ -155,7 +155,7 @@ public class SysDeptServiceImpl implements ISysDeptService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateDeptSort(String[] deptIds, String[] orderNums) {
         try {
             for (int i = 0; i < deptIds.length; i++) {

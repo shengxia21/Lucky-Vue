@@ -23,7 +23,10 @@ import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * 角色 业务层处理
@@ -75,7 +78,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
         Set<String> permsSet = new HashSet<>();
         for (SysRole perm : perms) {
             if (StringUtils.isNotNull(perm)) {
-                permsSet.addAll(Arrays.asList(perm.getRoleKey().trim().split(",")));
+                permsSet.addAll(List.of(perm.getRoleKey().trim().split(",")));
             }
         }
         return permsSet;
@@ -143,7 +146,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean insertRole(SysRoleSaveQuery role) {
         SysRole sysRole = MapstructUtils.convert(role, SysRole.class);
         // 新增角色信息
@@ -152,7 +155,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateRole(SysRoleSaveQuery role) {
         SysRole sysRole = MapstructUtils.convert(role, SysRole.class);
         // 修改角色信息
@@ -169,7 +172,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public boolean authDataScope(SysRoleSaveQuery role) {
         SysRole sysRole = MapstructUtils.convert(role, SysRole.class);
         // 修改角色信息
@@ -181,7 +184,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int deleteRoleById(Long roleId) {
         // 删除角色与菜单关联
         roleMenuMapper.deleteByRoleId(roleId);
@@ -191,7 +194,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int deleteRoleByIds(Long[] roleIds) {
         for (Long roleId : roleIds) {
             checkRoleAllowed(new SysRoleSaveQuery(roleId));
@@ -205,7 +208,7 @@ public class SysRoleServiceImpl implements ISysRoleService {
         roleMenuMapper.deleteByRoleIds(roleIds);
         // 删除角色与部门关联
         roleDeptMapper.deleteByRoleIds(roleIds);
-        return roleMapper.deleteByIds(Arrays.asList(roleIds));
+        return roleMapper.deleteByIds(List.of(roleIds));
     }
 
     @Override

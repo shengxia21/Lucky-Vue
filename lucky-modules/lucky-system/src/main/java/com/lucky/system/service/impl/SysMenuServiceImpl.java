@@ -67,7 +67,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
         Set<String> permsSet = new HashSet<>();
         for (String perm : perms) {
             if (StringUtils.isNotEmpty(perm)) {
-                permsSet.addAll(Arrays.asList(perm.trim().split(",")));
+                permsSet.addAll(List.of(perm.trim().split(",")));
             }
         }
         return permsSet;
@@ -187,7 +187,7 @@ public class SysMenuServiceImpl implements ISysMenuService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateMenuSort(String[] menuIds, String[] orderNums) {
         try {
             for (int i = 0; i < menuIds.length; i++) {

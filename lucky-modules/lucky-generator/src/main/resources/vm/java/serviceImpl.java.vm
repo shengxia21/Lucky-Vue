@@ -43,7 +43,7 @@ public class ${ClassName}ServiceImpl implements I${ClassName}Service {
     }
 
 #if($table.sub)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
 #end
     @Override
     public int insert${ClassName}(${ClassName}SaveQuery ${businessName}) {
@@ -58,7 +58,7 @@ public class ${ClassName}ServiceImpl implements I${ClassName}Service {
     }
 
 #if($table.sub)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
 #end
     @Override
     public int update${ClassName}(${ClassName}SaveQuery ${businessName}) {
@@ -71,7 +71,7 @@ public class ${ClassName}ServiceImpl implements I${ClassName}Service {
     }
 
 #if($table.sub)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
 #end
     @Override
     public int delete${ClassName}By${pkColumn.capJavaField}s(${pkColumn.javaType}[] ${pkColumn.javaField}s) {
@@ -82,7 +82,7 @@ public class ${ClassName}ServiceImpl implements I${ClassName}Service {
     }
 
 #if($table.sub)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
 #end
     @Override
     public int delete${ClassName}By${pkColumn.capJavaField}(${pkColumn.javaType} ${pkColumn.javaField}) {

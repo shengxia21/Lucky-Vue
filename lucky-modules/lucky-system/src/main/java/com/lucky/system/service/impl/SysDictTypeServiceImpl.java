@@ -138,7 +138,7 @@ public class SysDictTypeServiceImpl implements ISysDictTypeService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int updateDictType(SysDictTypeSaveQuery dictType) {
         SysDictType oldDict = dictTypeMapper.selectById(dictType.getDictId());
         dictDataMapper.updateByDictType(oldDict.getDictType(), dictType.getDictType());

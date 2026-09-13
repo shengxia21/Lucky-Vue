@@ -30,7 +30,6 @@ import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -161,7 +160,7 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int insertUser(SysUserSaveQuery user) {
         SysUser sysUser = MapstructUtils.convert(user, SysUser.class);
         // 新增用户信息
@@ -179,7 +178,7 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int updateUser(SysUserSaveQuery user) {
         Long userId = user.getUserId();
         // 删除用户与角色关联
@@ -195,7 +194,7 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void insertUserAuth(Long userId, Long[] roleIds) {
         userRoleMapper.deleteByUserId(userId);
         insertUserRole(userId, roleIds);
@@ -228,7 +227,7 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int deleteUserById(Long userId) {
         // 删除用户与角色关联
         userRoleMapper.deleteByUserId(userId);
@@ -238,7 +237,7 @@ public class SysUserServiceImpl implements ISysUserService {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int deleteUserByIds(Long[] userIds) {
         for (Long userId : userIds) {
             checkUserAllowed(userId);
@@ -248,7 +247,7 @@ public class SysUserServiceImpl implements ISysUserService {
         userRoleMapper.deleteByUserIds(userIds);
         // 删除用户与岗位关联
         userPostMapper.deleteByUserIds(userIds);
-        return userMapper.deleteByIds(Arrays.asList(userIds));
+        return userMapper.deleteByIds(List.of(userIds));
     }
 
     @Override
