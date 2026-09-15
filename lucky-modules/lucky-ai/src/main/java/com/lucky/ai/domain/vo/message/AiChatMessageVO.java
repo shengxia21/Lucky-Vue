@@ -23,6 +23,11 @@ public class AiChatMessageVO {
     private Long id;
 
     /**
+     * 回复消息编号
+     */
+    private Long replyId;
+
+    /**
      * 提供商
      */
     private String provider;

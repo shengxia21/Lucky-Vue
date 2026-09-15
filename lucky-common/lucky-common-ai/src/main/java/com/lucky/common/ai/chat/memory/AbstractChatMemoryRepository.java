@@ -25,9 +25,9 @@ public abstract class AbstractChatMemoryRepository implements LuckyChatMemoryRep
         Assert.notNull(identity.id(), "stored identity must contain id");
         Assert.notNull(identity.createTime(), "stored identity must contain createTime");
         // 依据存储生成的标识构造消息元数据返回，消息对象不持有编号与创建时间
-        // 编号 Long → String：与全局 Jackson 的 Long → String 序列化行为对齐，规避雪花 id 超出 JS 安全整数范围
         return ChatMessageMetadata.builder()
                 .id(String.valueOf(identity.id()))
+                .replyId(chatMessage.getReplyId() == null ? null : String.valueOf(chatMessage.getReplyId()))
                 .createTime(identity.createTime())
                 .provider(chatMessage.getProvider())
                 .model(chatMessage.getModel())

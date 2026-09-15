@@ -40,18 +40,9 @@ public class AiChatMessageController extends BaseController {
      * 删除【我的】消息
      */
     @Log(title = "删除【我的】消息", businessType = BusinessType.DELETE)
-    @DeleteMapping("/my/{id}")
-    public R<Void> removeMy(@PathVariable Long id) {
-        return toAjax(chatMessageService.deleteMyChatMessageById(id));
-    }
-
-    /**
-     * 删除【我的】指定对话的消息
-     */
-    @Log(title = "删除【我的】指定对话的消息", businessType = BusinessType.DELETE)
-    @DeleteMapping("/my/conversation/{conversationId}")
-    public R<Void> removeMyByConversationId(@PathVariable Long conversationId) {
-        return toAjax(chatMessageService.deleteMyChatMessageByConversationId(conversationId));
+    @DeleteMapping("/my/{ids}")
+    public R<Void> removeMy(@PathVariable Long[] ids) {
+        return toAjax(chatMessageService.deleteMyChatMessageByIds(ids));
     }
 
     // ========== 消息管理 ==========

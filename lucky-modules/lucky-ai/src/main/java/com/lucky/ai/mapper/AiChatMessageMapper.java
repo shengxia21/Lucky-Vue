@@ -31,10 +31,10 @@ public interface AiChatMessageMapper extends BaseMapperX<AiChatMessage, AiChatMe
         return selectVoList(wrapper);
     }
 
-    default int deleteMyById(Long id) {
+    default int deleteMyByIds(List<Long> ids) {
         LambdaQueryWrapper<AiChatMessage> wrapper = Wrappers.<AiChatMessage>lambdaQuery()
-                .eq(AiChatMessage::getId, id)
-                .eq(AiChatMessage::getUserId, SecurityUtils.getUserId());
+                .eq(AiChatMessage::getUserId, SecurityUtils.getUserId())
+                .and(w -> w.in(AiChatMessage::getId, ids).or().in(AiChatMessage::getReplyId, ids));
         return delete(wrapper);
     }
 

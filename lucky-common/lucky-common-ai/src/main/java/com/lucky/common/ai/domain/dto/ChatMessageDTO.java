@@ -19,6 +19,11 @@ import java.util.List;
 public class ChatMessageDTO {
 
     /**
+     * 回复消息编号
+     */
+    private Long replyId;
+
+    /**
      * 用户编号
      */
     private Long userId;

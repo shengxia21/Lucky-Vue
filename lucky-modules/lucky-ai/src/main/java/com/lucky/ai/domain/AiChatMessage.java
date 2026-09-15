@@ -35,6 +35,11 @@ public class AiChatMessage extends BaseEntity {
     private Long id;
 
     /**
+     * 回复消息编号
+     */
+    private Long replyId;
+
+    /**
      * 用户编号
      */
     private Long userId;

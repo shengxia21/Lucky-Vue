@@ -78,6 +78,7 @@ CREATE TABLE `ai_chat_conversation`  (
 DROP TABLE IF EXISTS `ai_chat_message`;
 CREATE TABLE `ai_chat_message`  (
   `id` bigint(0) NOT NULL COMMENT '编号',
+  `reply_id` bigint(0) NULL DEFAULT NULL COMMENT '回复消息编号',
   `user_id` bigint(0) NOT NULL COMMENT '用户编号',
   `conversation_id` bigint(0) NOT NULL COMMENT '对话编号',
   `provider` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT '提供商',

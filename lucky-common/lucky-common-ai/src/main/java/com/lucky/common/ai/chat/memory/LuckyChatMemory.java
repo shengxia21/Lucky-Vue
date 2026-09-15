@@ -2,10 +2,10 @@ package com.lucky.common.ai.chat.memory;
 
 import com.lucky.common.ai.chat.aggregator.LuckyMessageAggregator;
 import com.lucky.common.ai.domain.ChatMessageMetadata;
-import com.lucky.common.ai.domain.request.ChatRequest;
 import org.springframework.ai.chat.messages.Message;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Lucky 聊天记忆接口
@@ -15,25 +15,26 @@ import java.util.List;
 public interface LuckyChatMemory {
 
     String REQUEST = "chat_request";
+    String USER_MESSAGE_ID_KEY = "lucky_chat_user_message_id";
 
     /**
      * 添加用户消息
      *
-     * @param chatRequest 聊天请求
-     * @param message     消息
+     * @param context ChatClient 上下文
+     * @param message 消息
      * @return 保存后的消息元数据（含存储库生成的编号与创建时间）
      */
-    ChatMessageMetadata addUserMessage(ChatRequest chatRequest, Message message);
+    ChatMessageMetadata addUserMessage(Map<String, Object> context, Message message);
 
     /**
      * 添加assistant消息
      *
-     * @param chatRequest 聊天请求
-     * @param usage       token使用情况
-     * @param messages    消息列表
+     * @param context  ChatClient 上下文
+     * @param usage    token使用情况
+     * @param messages 消息列表
      * @return 保存后的消息元数据（含存储库生成的编号与创建时间、模型与 token 信息）
      */
-    ChatMessageMetadata addAssistantMessage(ChatRequest chatRequest, LuckyMessageAggregator.DefaultUsage usage, List<Message> messages);
+    ChatMessageMetadata addAssistantMessage(Map<String, Object> context, LuckyMessageAggregator.DefaultUsage usage, List<Message> messages);
 
     /**
      * 获取历史消息列表

@@ -13,6 +13,7 @@ import org.springframework.util.Assert;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Lucky 消息窗口聊天记忆实现
@@ -29,9 +30,10 @@ public class LuckyMessageWindowChatMemory implements LuckyChatMemory {
     }
 
     @Override
-    public ChatMessageMetadata addUserMessage(ChatRequest chatRequest, Message message) {
-        Assert.notNull(chatRequest, "chatRequest cannot be null");
+    public ChatMessageMetadata addUserMessage(Map<String, Object> context, Message message) {
+        Assert.notNull(context, "context cannot be null");
         Assert.notNull(message, "message cannot be null");
+        ChatRequest chatRequest = (ChatRequest) context.get(LuckyChatMemory.REQUEST);
         // 依据用户消息与请求上下文构建消息 DTO
         ChatMessageDTO messageDTO = ChatMessageDTO.builder()
                 .userId(chatRequest.getUserId())
@@ -45,20 +47,29 @@ public class LuckyMessageWindowChatMemory implements LuckyChatMemory {
                 .deptId(chatRequest.getDeptId())
                 .userName(chatRequest.getUserName())
                 .build();
-        return luckyChatMemoryRepository.save(messageDTO);
+        ChatMessageMetadata metadata = luckyChatMemoryRepository.save(messageDTO);
+        // 用户消息编号（字符串形式的雪花 id）写入 ChatClient 上下文，供保存助手消息时建立回复关系
+        if (metadata.getId() != null) {
+            context.put(USER_MESSAGE_ID_KEY, metadata.getId());
+        }
+        return metadata;
     }
 
     @Override
-    public ChatMessageMetadata addAssistantMessage(ChatRequest chatRequest, LuckyMessageAggregator.DefaultUsage usage, List<Message> messages) {
-        Assert.notNull(chatRequest, "context cannot be null");
+    public ChatMessageMetadata addAssistantMessage(Map<String, Object> context, LuckyMessageAggregator.DefaultUsage usage, List<Message> messages) {
+        Assert.notNull(context, "context cannot be null");
         Assert.notNull(messages, "messages cannot be null");
         Assert.noNullElements(messages, "messages cannot contain null elements");
+        ChatRequest chatRequest = (ChatRequest) context.get(LuckyChatMemory.REQUEST);
+        // 上下文中的用户消息编号为雪花 id 的字符串形式（ChatMessageMetadata#id），回复编号需转 Long
+        Long replyId = Long.valueOf(context.get(USER_MESSAGE_ID_KEY).toString());
         Message assistant = SpringAiUtils.findFirstAssistantOrElseEmpty(messages);
         String reasoningContent = assistant.getMetadata().getOrDefault("reasoningContent", "").toString();
         // 依据助手消息、请求上下文与聚合用量构建消息 DTO
         ChatMessageDTO messageDTO = ChatMessageDTO.builder()
                 .userId(chatRequest.getUserId())
                 .conversationId(chatRequest.getConversationId())
+                .replyId(replyId)
                 .provider(chatRequest.getProvider())
                 .model(chatRequest.getModel())
                 .type(MessageType.ASSISTANT.getValue())

@@ -24,9 +24,9 @@ public class ChatMessageMetadata {
     private String id;
 
     /**
-     * 创建时间
+     * 回复消息编号
      */
-    private LocalDateTime createTime;
+    private String replyId;
 
     /**
      * 提供商
@@ -52,5 +52,10 @@ public class ChatMessageMetadata {
      * 总 Token 数量
      */
     private Integer totalTokens;
+
+    /**
+     * 创建时间
+     */
+    private LocalDateTime createTime;
 
 }

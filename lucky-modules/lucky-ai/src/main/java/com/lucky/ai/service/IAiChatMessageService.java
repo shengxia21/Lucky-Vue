@@ -25,18 +25,10 @@ public interface IAiChatMessageService {
     /**
      * 删除【我的】消息
      *
-     * @param id 消息ID
+     * @param ids 消息编号数组
      * @return 结果
      */
-    int deleteMyChatMessageById(Long id);
-
-    /**
-     * 删除【我的】指定对话的消息
-     *
-     * @param conversationId 会话ID
-     * @return 结果
-     */
-    int deleteMyChatMessageByConversationId(Long conversationId);
+    int deleteMyChatMessageByIds(Long[] ids);
 
     /**
      * 查询聊天消息分页列表

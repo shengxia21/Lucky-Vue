@@ -84,8 +84,8 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
 
         ChatClientRequest processedChatClientRequest = chatClientRequest.mutate().prompt(chatClientRequest.prompt().mutate().messages(processedMessages).build()).build();
         Message userMessage = processedChatClientRequest.prompt().getLastUserOrToolResponseMessage();
-        // 保存用户消息：t0 立即回调发射器下发 update 事件
-        ChatMessageMetadata userMessageMetadata = this.chatMemory.addUserMessage(request, userMessage);
+        // 保存用户消息：t0 立即回调发射器下发 update 事件；用户消息编号由记忆实现写入上下文，供 after 阶段建立回复关系
+        ChatMessageMetadata userMessageMetadata = this.chatMemory.addUserMessage(processedChatClientRequest.context(), userMessage);
         if (this.emitter != null) {
             this.emitter.onMessageSaved(MessageType.USER, userMessageMetadata);
         }
@@ -101,8 +101,8 @@ public class LuckyMessageChatMemoryAdvisor implements BaseAdvisor {
             usage = (LuckyMessageAggregator.DefaultUsage) chatClientResponse.chatResponse().getMetadata().getUsage();
         }
 
-        // 保存助手消息：tN 回调发射器下发 update 事件
-        ChatMessageMetadata assistantMessageMetadata = this.chatMemory.addAssistantMessage(this.getRequest(chatClientResponse.context()), usage, assistantMessages);
+        // 保存助手消息：tN 回调发射器下发 update 事件；回复编号由记忆实现从上下文回读
+        ChatMessageMetadata assistantMessageMetadata = this.chatMemory.addAssistantMessage(chatClientResponse.context(), usage, assistantMessages);
         if (this.emitter != null) {
             this.emitter.onMessageSaved(MessageType.ASSISTANT, assistantMessageMetadata);
         }
