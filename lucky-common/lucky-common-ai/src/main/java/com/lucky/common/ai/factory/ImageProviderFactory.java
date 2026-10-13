@@ -1,6 +1,6 @@
 package com.lucky.common.ai.factory;
 
-import com.lucky.common.ai.llm.image.provider.ImageProvider;
+import com.lucky.common.ai.provider.image.ImageProvider;
 import org.springframework.beans.BeansException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;

@@ -1,3 +1,2 @@
-com.lucky.common.ai.config.LuckyChatMemoryAutoConfiguration
-com.lucky.common.ai.config.ChatServiceAutoConfiguration
-com.lucky.common.ai.config.ImageServiceAutoConfiguration
+com.lucky.common.ai.config.SpringAiConfiguration
+com.lucky.common.ai.utils.ChatModelCache

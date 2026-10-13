@@ -1,7 +1,6 @@
 package com.lucky.ai.domain.vo.message;
 
 import com.lucky.ai.domain.AiChatMessage;
-import com.lucky.ai.domain.search.WebSearchResponse;
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 
@@ -58,6 +57,21 @@ public class AiChatMessageVO {
     private String reasoningContent;
 
     /**
+     * 消息流状态（streaming 生成中 / completed 已完成 / failed 已失败 / aborted 已中断）
+     */
+    private String flowStatus;
+
+    /**
+     * 失败原因（flow_status=failed 时有值）
+     */
+    private String errorMessage;
+
+    /**
+     * 生成完成时间（与创建时间配合供前端计算生成耗时）
+     */
+    private LocalDateTime finishTime;
+
+    /**
      * 提示词 Token 数量
      */
     private Integer promptTokens;
@@ -81,11 +95,6 @@ public class AiChatMessageVO {
      * 知识库段落数组
      */
     private List<KnowledgeSegment> segments;
-
-    /**
-     * 联网搜索的网页内容数组
-     */
-    private List<WebSearchResponse.WebPage> webSearchPages;
 
     /**
      * 附件 URL 数组

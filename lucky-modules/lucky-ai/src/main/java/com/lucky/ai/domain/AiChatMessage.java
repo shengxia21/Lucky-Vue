@@ -4,8 +4,6 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
-import com.lucky.ai.domain.search.WebSearchResponse;
 import com.lucky.common.mybatis.core.domain.BaseEntity;
 import com.lucky.common.mybatis.handler.type.LongListTypeHandler;
 import com.lucky.common.mybatis.handler.type.StringListTypeHandler;
@@ -13,6 +11,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.Serial;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -80,6 +79,21 @@ public class AiChatMessage extends BaseEntity {
     private String reasoningContent;
 
     /**
+     * 消息流状态（streaming 生成中 / completed 已完成 / failed 已失败 / aborted 已中断）
+     */
+    private String flowStatus;
+
+    /**
+     * 失败原因（flow_status=failed 时有值）
+     */
+    private String errorMessage;
+
+    /**
+     * 生成完成时间
+     */
+    private LocalDateTime finishTime;
+
+    /**
      * 提示词 Token 数量
      */
     private Integer promptTokens;
@@ -99,12 +113,6 @@ public class AiChatMessage extends BaseEntity {
      */
     @TableField(typeHandler = LongListTypeHandler.class)
     private List<Long> segmentIds;
-
-    /**
-     * 联网搜索的网页内容数组
-     */
-    @TableField(typeHandler = JacksonTypeHandler.class)
-    private List<WebSearchResponse.WebPage> webSearchPages;
 
     /**
      * 附件 URL 数组

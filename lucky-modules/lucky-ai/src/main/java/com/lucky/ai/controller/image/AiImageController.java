@@ -27,7 +27,7 @@ import java.util.List;
 @RequestMapping("/ai/image")
 public class AiImageController extends BaseController {
 
-    @Resource(name = "aiImageServiceImpl")
+    @Resource
     private IAiImageService imageService;
 
     /**
