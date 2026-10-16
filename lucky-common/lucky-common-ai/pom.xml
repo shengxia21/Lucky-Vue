@@ -35,12 +35,6 @@
             <artifactId>spring-ai-starter-model-deepseek</artifactId>
         </dependency>
 
-        <!-- 智谱模型 -->
-        <dependency>
-            <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-model-zhipuai</artifactId>
-        </dependency>
-
         <!-- 阿里百炼-dashscope -->
         <dependency>
             <groupId>com.alibaba.cloud.ai</groupId>

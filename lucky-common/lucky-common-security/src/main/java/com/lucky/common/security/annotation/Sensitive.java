@@ -1,9 +1,9 @@
 package com.lucky.common.security.annotation;
 
 import com.fasterxml.jackson.annotation.JacksonAnnotationsInside;
-import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.lucky.common.core.enums.DesensitizedType;
 import com.lucky.common.security.config.serializer.SensitiveJsonSerializer;
+import tools.jackson.databind.annotation.JsonSerialize;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

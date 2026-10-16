@@ -1,9 +1,9 @@
 package com.lucky.common.mybatis.core.controller;
 
-import com.fhs.trans.service.impl.TransService;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.core.utils.spring.SpringUtils;
+import org.dromara.trans.service.impl.TransService;
 
 /**
  * web层通用数据处理

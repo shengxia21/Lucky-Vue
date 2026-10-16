@@ -11,11 +11,19 @@ lucky:
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
 
-# 开发环境配置
+# 环境配置
 server:
   servlet:
     # 应用的访问路径
     context-path: /
+  # jetty 配置
+  jetty:
+    # HTTP post内容的最大大小。当值为-1时，默认值为大小是无限的
+    max-http-form-post-size: -1
+    threads:
+      # 开启虚拟线程后，该值表示最大并发任务数，而非平台线程池大小
+      # SSE 等长连接会持续占用任务槽位，请根据在线用户量和请求峰值调整
+      max: 2000
 
 # 日志配置
 logging:
@@ -46,6 +54,13 @@ spring:
   profiles:
     # 激活的环境配置
     active: @profiles.active@
+  # 文件上传
+  servlet:
+    multipart:
+      # 单个文件大小
+      max-file-size: 20MB
+      # 设置总上传的文件大小
+      max-request-size: 50MB
   threads:
     # 开启虚拟线程 仅jdk21可用
     virtual:
@@ -83,8 +98,6 @@ spring:
       api-key: ${DEEPSEEK_API_KEY}
     dashscope:
       api-key: ${DASHSCOPE_API_KEY}
-    zhipuai:
-      api-key: ${ZHIPUAI_API_KEY}
 
 # Sa-Token配置
 sa-token:

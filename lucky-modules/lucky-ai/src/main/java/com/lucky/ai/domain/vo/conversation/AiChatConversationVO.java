@@ -1,12 +1,12 @@
 package com.lucky.ai.domain.vo.conversation;
 
-import com.fhs.core.trans.anno.Trans;
-import com.fhs.core.trans.constant.TransType;
-import com.fhs.core.trans.vo.VO;
 import com.lucky.ai.domain.AiChatConversation;
 import com.lucky.ai.domain.AiChatRole;
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
+import org.dromara.core.trans.anno.Trans;
+import org.dromara.core.trans.constant.TransType;
+import org.dromara.core.trans.vo.VO;
 
 import java.time.LocalDateTime;
 

@@ -3,8 +3,8 @@ package com.lucky.common.mybatis.core.domain;
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fhs.core.trans.vo.TransPojo;
 import lombok.Data;
+import org.dromara.core.trans.vo.TransPojo;
 
 import java.io.Serial;
 import java.io.Serializable;

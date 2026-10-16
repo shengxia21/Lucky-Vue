@@ -6,5 +6,4 @@ com.lucky.common.web.config.ResourcesConfig
 com.lucky.common.web.config.ServerConfig
 com.lucky.common.web.config.SwaggerConfig
 com.lucky.common.web.config.ThreadPoolConfig
-com.lucky.common.web.config.UndertowConfig
 com.lucky.common.web.interceptor.impl.SameUrlDataInterceptor
