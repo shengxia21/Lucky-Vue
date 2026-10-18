@@ -4,10 +4,10 @@ import com.lucky.ai.capability.chat.chain.context.ChatStreamContext;
 import com.lucky.ai.domain.AiChatMessage;
 import com.lucky.ai.enums.FlowStatus;
 import com.lucky.common.ai.chat.memory.ChatMemoryStore;
-import com.lucky.common.ai.provider.chat.ResponseContentExtractor;
+import dev.langchain4j.model.chat.response.ChatModelStreamingEvent;
+import dev.langchain4j.model.output.TokenUsage;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -37,12 +37,11 @@ public class ChatStreamFinalizer {
      *
      * @param responseStream 大模型响应流（已完成超时控制）
      * @param context        责任链上下文（携带助手占位消息与流会话）
-     * @param extractor      内容提取策略（用于聚合思考 / 正文）
      * @return 装饰后的响应流
      */
-    public Flux<ChatResponse> finalizeStream(Flux<ChatResponse> responseStream, ChatStreamContext context, ResponseContentExtractor extractor) {
+    public Flux<ChatModelStreamingEvent> finalizeStream(Flux<ChatModelStreamingEvent> responseStream, ChatStreamContext context) {
         MessageAggregator aggregator = new MessageAggregator();
-        return aggregator.aggregate(responseStream, extractor, result -> this.onTerminal(context, result));
+        return aggregator.aggregate(responseStream, result -> this.onTerminal(context, result));
     }
 
     /**
@@ -71,13 +70,14 @@ public class ChatStreamFinalizer {
         AiChatMessage assistantMessage = context.getAssistantMessage();
         try {
             FlowStatus flowStatus = result.flowStatus();
-            MessageAggregator.DefaultUsage usage = result.usage();
+            TokenUsage usage = result.usage();
             String errorMessage = result.errorMessage();
             if (errorMessage != null && errorMessage.length() > ERROR_MESSAGE_MAX_LENGTH) {
                 errorMessage = errorMessage.substring(0, ERROR_MESSAGE_MAX_LENGTH);
             }
             // 取消且无实际消耗（首个携带用量分块前即中断）：token 视为未产生置空，不落库覆盖、不下发展示
-            boolean noUsage = flowStatus == FlowStatus.ABORTED && usage.getTotalTokens() == 0;
+            boolean noUsage = flowStatus == FlowStatus.ABORTED
+                    && (usage == null || usage.totalTokenCount() == null || usage.totalTokenCount() == 0);
             // 回填对象仅携带需更新的字段（其余字段占位消息落库时已填充，依赖 updateById 非空字段覆盖策略），落库后占位消息终态即为聚合结果
             AiChatMessage message = new AiChatMessage();
             message.setId(assistantMessage.getId());
@@ -85,9 +85,9 @@ public class ChatStreamFinalizer {
             message.setReasoningContent(result.reasoningContent());
             message.setFlowStatus(flowStatus.getValue());
             message.setErrorMessage(errorMessage);
-            message.setPromptTokens(noUsage ? null : usage.getPromptTokens());
-            message.setCompletionTokens(noUsage ? null : usage.getCompletionTokens());
-            message.setTotalTokens(noUsage ? null : usage.getTotalTokens());
+            message.setPromptTokens(noUsage || usage == null ? null : usage.inputTokenCount());
+            message.setCompletionTokens(noUsage || usage == null ? null : usage.outputTokenCount());
+            message.setTotalTokens(noUsage || usage == null ? null : usage.totalTokenCount());
             message.setFinishTime(LocalDateTime.now());
             // 终结回填可能在异步线程执行，审计信息沿用占位消息落库时写入的用户信息（避免异步线程取不到登录用户被填充默认值）
             message.setUpdateBy(assistantMessage.getCreateBy());

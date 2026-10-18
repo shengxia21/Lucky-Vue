@@ -11,14 +11,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.io.IOException;
 
 /**
- * Spring AI 异常处理器
+ * AI 流式异常处理器
  *
  * @author lucky
  */
 @Slf4j
 @Order(1)
 @RestControllerAdvice
-public class SpringAiExceptionHandler {
+public class AiStreamExceptionHandler {
 
     /**
      * IO 异常处理(流式异常处理)
@@ -40,7 +40,7 @@ public class SpringAiExceptionHandler {
 
     /**
      * 判断异常是否由客户端主动断开连接引起
-     * <p>Tomcat 会包装为 ClientAbortException；Undertow 直接抛出 IOException，
+     * <p>不同 Servlet 容器会包装为不同异常类型（如 ClientAbortException），
      * 只能沿 cause 链按典型异常文案识别（覆盖 Linux 与中英文 Windows 环境）</p>
      *
      * @param throwable 待判断异常

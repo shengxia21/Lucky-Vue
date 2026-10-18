@@ -1,2 +1,2 @@
-com.lucky.common.ai.config.SpringAiConfiguration
+com.lucky.common.ai.config.AiProviderConfiguration
 com.lucky.common.ai.utils.ChatModelCache

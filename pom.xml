@@ -22,10 +22,10 @@
         <!-- Spring 生态依赖版本 -->
         <spring-boot.version>4.1.1</spring-boot.version>
         <springdoc.version>3.1.1</springdoc.version>
-        <spring-ai.version>2.0.0-M4</spring-ai.version>
 
-        <!-- 阿里 AI 大模型相关依赖版本 -->
-        <spring-ai-alibaba.version>2.0.0-M1.1</spring-ai-alibaba.version>
+        <!-- LangChain4j 相关依赖版本 -->
+        <langchain4j.version>1.22.0</langchain4j.version>
+        <langchain4j-community.version>1.22.0-beta32</langchain4j-community.version>
 
         <!-- 数据访问与持久化相关依赖版本 -->
         <mybatis.version>3.5.19</mybatis.version>
@@ -98,24 +98,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- Spring AI的依赖配置 -->
-            <dependency>
-                <groupId>org.springframework.ai</groupId>
-                <artifactId>spring-ai-bom</artifactId>
-                <version>${spring-ai.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-
-            <!-- 阿里 AI 大模型的依赖配置 -->
-            <dependency>
-                <groupId>com.alibaba.cloud.ai</groupId>
-                <artifactId>spring-ai-alibaba-bom</artifactId>
-                <version>${spring-ai-alibaba.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
-
             <!-- hutool 的依赖配置-->
             <dependency>
                 <groupId>cn.hutool</groupId>
@@ -144,11 +126,25 @@
                 <scope>import</scope>
             </dependency>
 
-            <!-- 阿里百炼-dashscope -->
+            <!-- LangChain4j 核心 -->
             <dependency>
-                <groupId>com.alibaba.cloud.ai</groupId>
-                <artifactId>spring-ai-alibaba-starter-dashscope</artifactId>
-                <version>${spring-ai-alibaba.version}</version>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-core</artifactId>
+                <version>${langchain4j.version}</version>
+            </dependency>
+
+            <!-- LangChain4j OpenAI 协议集成（DeepSeek 走 OpenAI 兼容模式接入） -->
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-open-ai</artifactId>
+                <version>${langchain4j.version}</version>
+            </dependency>
+
+            <!-- LangChain4j 社区集成：阿里云百炼 DashScope -->
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-community-dashscope</artifactId>
+                <version>${langchain4j-community.version}</version>
             </dependency>
 
             <!-- dynamic-datasource 多数据源-->
@@ -277,7 +273,7 @@
                 <version>${revision}</version>
             </dependency>
 
-            <!-- ai大模型 -->
+            <!-- AI 应用 -->
             <dependency>
                 <groupId>com.lucky</groupId>
                 <artifactId>lucky-ai</artifactId>

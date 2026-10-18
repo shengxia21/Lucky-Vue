@@ -3,6 +3,7 @@ package com.lucky.ai.capability.chat.chain.handler.impl;
 import com.lucky.ai.capability.chat.chain.context.ChatStreamContext;
 import com.lucky.ai.capability.chat.chain.handler.ChatStreamHandler;
 import com.lucky.common.ai.param.ChatOptionsParam;
+import com.lucky.common.core.enums.YesNo;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,7 @@ public class ChatOptionsBuildHandler implements ChatStreamHandler {
                 .model(context.getModel().getModel())
                 .enableThinking(context.getRequest().getEnableThinking())
                 .enableSearch(context.getRequest().getEnableSearch())
+                .enableMultimodal(YesNo.YES.getCode().equals(context.getModel().getEnableMultimodal()))
                 .build();
         context.setChatOptionsParam(chatOptionsParam);
     }

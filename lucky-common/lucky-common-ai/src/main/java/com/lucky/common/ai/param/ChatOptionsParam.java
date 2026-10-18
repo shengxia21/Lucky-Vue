@@ -27,4 +27,9 @@ public class ChatOptionsParam {
      */
     private Boolean enableSearch;
 
+    /**
+     * 是否支持多模态（决定 Qwen 是否走多模态会话接口）
+     */
+    private Boolean enableMultimodal;
+
 }

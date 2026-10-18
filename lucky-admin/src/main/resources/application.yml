@@ -92,12 +92,6 @@ spring:
     deserialization:
       # 如果 JSON 中包含目标 Java 类不存在的属性，是否抛出异常
       fail_on_unknown_properties: false
-  # AI模型配置
-  ai:
-    deepseek:
-      api-key: ${DEEPSEEK_API_KEY}
-    dashscope:
-      api-key: ${DASHSCOPE_API_KEY}
 
 # Sa-Token配置
 sa-token:

@@ -7,9 +7,9 @@ import com.lucky.ai.domain.AiChatMessage;
 import com.lucky.ai.enums.FlowStatus;
 import com.lucky.common.ai.chat.memory.ChatMemoryStore;
 import com.lucky.common.ai.chat.memory.ChatMemoryStore.ChatMemoryRound;
+import com.lucky.common.ai.enums.MessageType;
 import com.lucky.common.security.utils.SecurityUtils;
 import jakarta.annotation.Resource;
-import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 

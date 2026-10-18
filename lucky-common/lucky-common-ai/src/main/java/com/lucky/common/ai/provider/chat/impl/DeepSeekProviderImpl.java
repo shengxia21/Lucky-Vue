@@ -4,14 +4,13 @@ import com.lucky.common.ai.enums.Provider;
 import com.lucky.common.ai.param.ChatOptionsParam;
 import com.lucky.common.ai.provider.chat.ChatProvider;
 import com.lucky.common.core.utils.StringUtils;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.prompt.ChatOptions;
-import org.springframework.ai.deepseek.DeepSeekAssistantMessage;
-import org.springframework.ai.deepseek.DeepSeekChatModel;
-import org.springframework.ai.deepseek.DeepSeekChatOptions;
-import org.springframework.ai.deepseek.api.DeepSeekApi;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.openai.OpenAiChatRequestParameters;
+import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import org.springframework.stereotype.Component;
+
+import java.util.Map;
 
 /**
  * DeepSeek策略
@@ -21,28 +20,32 @@ import org.springframework.stereotype.Component;
 @Component
 public class DeepSeekProviderImpl implements ChatProvider {
 
+    private static final String DEFAULT_BASE_URL = "https://api.deepseek.com";
+
     @Override
-    public ChatModel buildChatModel(String baseUrl, String apiKey) {
-        DeepSeekApi.Builder builder = DeepSeekApi.builder().apiKey(apiKey);
-        if (StringUtils.isNotBlank(baseUrl)) {
-            builder.baseUrl(baseUrl);
+    public StreamingChatModel buildStreamingChatModel(String baseUrl, String apiKey) {
+        // 配置空白时兜底 DeepSeek 官方基址（不可沿用 OpenAI 默认域名）
+        String resolvedBaseUrl = StringUtils.isNotBlank(baseUrl) ? baseUrl : DEFAULT_BASE_URL;
+        return OpenAiStreamingChatModel.builder()
+                .apiKey(apiKey)
+                // 读取并透出思考内容（DeepSeek 思考模式的 reasoning_content → PartialThinking 事件）
+                .returnThinking(true)
+                .baseUrl(resolvedBaseUrl)
+                .build();
+    }
+
+    @Override
+    public ChatRequestParameters buildChatOptions(ChatOptionsParam chatOptionsParam) {
+        OpenAiChatRequestParameters.Builder builder = OpenAiChatRequestParameters.builder()
+                .modelName(chatOptionsParam.getModel());
+        // 深度思考开关：{"thinking": {"type": "enabled/disabled"}}，官方 OpenAI 兼容格式的请求体顶层字段，
+        // 经 customParameters 透传（@JsonAnyGetter 平铺进请求体）
+        Boolean enableThinking = chatOptionsParam.getEnableThinking();
+        if (enableThinking != null) {
+            Map<String, Object> thinking = Map.of("thinking", Map.of("type", enableThinking ? "enabled" : "disabled"));
+            builder.customParameters(thinking);
         }
-        DeepSeekApi deepSeekApi = builder.build();
-        return DeepSeekChatModel.builder()
-                .deepSeekApi(deepSeekApi)
-                .build();
-    }
-
-    @Override
-    public ChatOptions buildChatOptions(ChatOptionsParam chatOptionsParam) {
-        return DeepSeekChatOptions.builder()
-                .model(chatOptionsParam.getModel())
-                .build();
-    }
-
-    @Override
-    public String extractReasoningContent(AssistantMessage assistantMessage) {
-        return ((DeepSeekAssistantMessage) assistantMessage).getReasoningContent();
+        return builder.build();
     }
 
     @Override

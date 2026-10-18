@@ -13,16 +13,16 @@ import com.lucky.common.ai.provider.image.ImageProvider;
 import com.lucky.common.core.config.LuckyConfig;
 import com.lucky.common.core.exception.file.FileUploadException;
 import com.lucky.common.core.utils.file.FileUtils;
+import dev.langchain4j.data.image.Image;
+import dev.langchain4j.model.image.ImageModel;
+import dev.langchain4j.model.output.Response;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.image.ImageModel;
-import org.springframework.ai.image.ImageOptions;
-import org.springframework.ai.image.ImagePrompt;
-import org.springframework.ai.image.ImageResponse;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -54,18 +54,16 @@ public class ImageGenerateExecutor {
             // 获取图片提供商策略
             ImageProvider provider = imageFactory.getOriginalProvider(image.getProvider());
             // 构建请求选项
-            ImageOptions imageOptions = provider.buildImageOptions(ImageOptionsParam.builder()
+            ImageOptionsParam optionsParam = ImageOptionsParam.builder()
                     .model(image.getModel())
                     .width(image.getWidth())
                     .height(image.getHeight())
                     .options(this.toDrawOptions(image.getOptions()))
-                    .build());
+                    .build();
             // 构建 ImageModel
-            ImageModel imageModel = provider.buildImageModel(apiKey.getUrl(), apiKey.getApiKey());
-            // 构建 Prompt
-            ImagePrompt prompt = new ImagePrompt(image.getPrompt(), imageOptions);
+            ImageModel imageModel = provider.buildImageModel(apiKey.getUrl(), apiKey.getApiKey(), optionsParam);
             // 执行请求
-            ImageResponse response = imageModel.call(prompt);
+            Response<Image> response = imageModel.generate(image.getPrompt());
 
             // 上传到文件服务
             String filePath = this.uploadImage(response);
@@ -85,11 +83,18 @@ public class ImageGenerateExecutor {
      * @return 图片路径
      * @throws FileUploadException 上传失败
      */
-    private String uploadImage(ImageResponse response) throws FileUploadException {
+    private String uploadImage(Response<Image> response) throws FileUploadException {
+        Image generated = response == null ? null : response.content();
+        if (generated == null) {
+            throw new FileUploadException("图片生成响应为空");
+        }
+        String b64Json = generated.base64Data();
+        URI url = generated.url();
+        if (StrUtil.isEmpty(b64Json) && url == null) {
+            throw new FileUploadException("图片生成结果为空");
+        }
         try {
-            String b64Json = response.getResult().getOutput().getB64Json();
-            String url = response.getResult().getOutput().getUrl();
-            byte[] fileContent = StrUtil.isNotEmpty(b64Json) ? Base64.decode(b64Json) : HttpUtil.downloadBytes(url);
+            byte[] fileContent = StrUtil.isNotEmpty(b64Json) ? Base64.decode(b64Json) : HttpUtil.downloadBytes(url.toString());
             return FileUtils.writeBytes(fileContent, LuckyConfig.getGenerateImagePath());
         } catch (IOException e) {
             throw new FileUploadException("上传图片到文件服务失败");

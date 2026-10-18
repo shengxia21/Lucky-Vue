@@ -4,8 +4,8 @@ import com.lucky.ai.capability.chat.ChatRequest;
 import com.lucky.ai.capability.chat.stream.ChatStreamSession;
 import com.lucky.ai.domain.*;
 import com.lucky.common.ai.param.ChatOptionsParam;
+import dev.langchain4j.data.message.ChatMessage;
 import lombok.Data;
-import org.springframework.ai.chat.messages.Message;
 
 import java.util.List;
 
@@ -50,7 +50,7 @@ public class ChatStreamContext {
     /**
      * 消息列表（消息构建处理器写入：系统消息 → 历史消息 → 用户消息）
      */
-    private List<Message> messages;
+    private List<ChatMessage> messages;
 
     /**
      * 用户消息（消息持久化处理器写入）

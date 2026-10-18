@@ -1,32 +1,32 @@
 package com.lucky.common.ai.provider.chat;
 
 import com.lucky.common.ai.param.ChatOptionsParam;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.prompt.ChatOptions;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
 
 /**
  * 聊天提供商接口（策略）
  *
  * @author lucky
  */
-public interface ChatProvider extends ResponseContentExtractor {
+public interface ChatProvider {
 
     /**
-     * 构建聊天模型
+     * 构建流式聊天模型
      *
      * @param baseUrl 基础Url
      * @param apiKey  apiKey
-     * @return 聊天模型
+     * @return 流式聊天模型
      */
-    ChatModel buildChatModel(String baseUrl, String apiKey);
+    StreamingChatModel buildStreamingChatModel(String baseUrl, String apiKey);
 
     /**
-     * 构建聊天选项
+     * 构建聊天请求参数
      *
      * @param chatOptionsParam 聊天选项参数
-     * @return 聊天选项
+     * @return 聊天请求参数
      */
-    ChatOptions buildChatOptions(ChatOptionsParam chatOptionsParam);
+    ChatRequestParameters buildChatOptions(ChatOptionsParam chatOptionsParam);
 
     /**
      * 获取提供商名称

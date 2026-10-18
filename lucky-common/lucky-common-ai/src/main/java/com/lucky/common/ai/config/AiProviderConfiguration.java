@@ -6,12 +6,12 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 
 /**
- * Spring Ai 配置类
+ * AI 提供商配置类
  *
  * @author lucky
  */
 @AutoConfiguration
-public class SpringAiConfiguration {
+public class AiProviderConfiguration {
 
     @Bean
     ChatProviderFactory chatProviderFactory() {

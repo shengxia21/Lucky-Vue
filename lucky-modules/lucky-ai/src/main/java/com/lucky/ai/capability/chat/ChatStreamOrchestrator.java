@@ -8,41 +8,28 @@ import com.lucky.ai.domain.AiApiKey;
 import com.lucky.common.ai.factory.ChatProviderFactory;
 import com.lucky.common.ai.provider.chat.ChatProvider;
 import com.lucky.common.ai.utils.ChatModelCache;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatModelStreamingEvent;
+import dev.langchain4j.model.chat.response.PartialResponse;
+import dev.langchain4j.model.chat.response.PartialThinking;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.prompt.ChatOptions;
+import org.reactivestreams.FlowAdapters;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.util.Assert;
 import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
-
-import java.time.Duration;
 
 /**
- * 聊天流编排器：装配模型客户端并编排流式响应
+ * 聊天流编排器：装配流式模型并编排流式响应
  *
  * @author lucky
  */
 @Slf4j
 @Component
 public class ChatStreamOrchestrator {
-
-    /**
-     * 首 token 超时：模型排队 / 预处理可能需要较长时间，单独放宽，避免刚发起请求就被判定超时
-     */
-    private static final Duration FIRST_TOKEN_TIMEOUT = Duration.ofSeconds(60);
-
-    /**
-     * 间隔超时：首 token 到达后，相邻两个响应的最大间隔（模型 API 卡死时及时释放连接）
-     */
-    private static final Duration INTERVAL_TIMEOUT = Duration.ofSeconds(15);
 
     @Resource
     private ChatProviderFactory chatFactory;
@@ -66,21 +53,23 @@ public class ChatStreamOrchestrator {
             Assert.notEmpty(context.getMessages(), "消息列表(messages)不能为空");
             Assert.hasText(context.getModel().getProvider(), "提供商(provider)不能为空");
             Assert.hasText(context.getApiKey().getApiKey(), "密钥(apiKey)不能为空");
-            // 获取聊天提供商并装配 ChatClient
+            // 获取聊天提供商并装配流式模型与聊天请求
             ChatProvider provider = chatFactory.getOriginalProvider(context.getModel().getProvider());
-            ChatClient chatClient = this.assembleChatClient(context, provider);
-            // 订阅模型响应流驱动执行：chunk 数据经 toEvents 写入会话通道实时下发，终结信号（error / done）同样经会话通道推送
-            Disposable modelSubscription = chatClient.prompt()
+            StreamingChatModel chatModel = this.resolveChatModel(context, provider);
+            ChatRequest chatRequest = ChatRequest.builder()
                     .messages(context.getMessages())
-                    .stream()
-                    .chatResponse()
-                    // 超时控制区分首 token 与后续间隔；超时异常同样进入失败回填路径
-                    .timeout(Mono.delay(FIRST_TOKEN_TIMEOUT, Schedulers.parallel()), item -> Mono.delay(INTERVAL_TIMEOUT, Schedulers.parallel()))
+                    .parameters(provider.buildChatOptions(context.getChatOptionsParam()))
+                    .build();
+            // LangChain4j Flow 流式接口 → Reactor（FlowAdapters 桥接）：订阅取消时取消信号沿
+            // Reactive Streams → Flow 逐层下发，模型调用随之中断，避免断连后模型空跑
+            Flux<ChatModelStreamingEvent> eventFlux = Flux.from(FlowAdapters.toPublisher(chatModel.chat(chatRequest)));
+            // 订阅模型事件流驱动执行：事件经 toEvents 写入会话通道实时下发，终结信号（error / done）同样经会话通道推送
+            Disposable modelSubscription = eventFlux
                     // 聚合正文 / 思考 / 用量，终结时回填助手消息终态并下发 tN 事件
-                    .transform(flux -> this.chatStreamFinalizer.finalizeStream(flux, context, provider))
-                    // 将每个 ChatResponse chunk 转为事件推送（思考内容 → thinking、正文 → text）
-                    .doOnNext(response -> this.toEvents(response, provider, session))
-                    // 客户端取消时记录日志（占位消息回填由聚合器取消回调处理，下游模型 HTTP 调用由 Reactor 自动取消）
+                    .transform(flux -> this.chatStreamFinalizer.finalizeStream(flux, context))
+                    // 将每个模型事件转为事件推送（思考内容 → thinking、正文 → text）
+                    .doOnNext(event -> this.toEvents(event, session))
+                    // 客户端取消时记录日志（占位消息回填由聚合器取消回调处理，下游模型 HTTP 调用经 Reactive Streams 取消逐层下发）
                     .doOnCancel(() -> log.warn("AI 流式聊天被客户端取消: conversationId={}", context.getConversation().getId()))
                     // 流式请求异常兜底：直接向 SSE 推送 error 事件，前端可识别并提示用户
                     .onErrorResume(error -> {
@@ -110,48 +99,40 @@ public class ChatStreamOrchestrator {
     }
 
     /**
-     * 将一个模型响应分块转为会话事件（思考内容 → thinking、正文 → text）
+     * 将一个模型流式事件转为会话事件（思考内容 → thinking、正文 → text）
      *
-     * @param response 模型响应分块
-     * @param provider 当前提供商策略（用于提取思考 / 正文内容）
-     * @param session  流会话
+     * @param event   模型流式事件（PartialResponse 正文 / PartialThinking 思考 / CompleteResponse 终结块）
+     * @param session 流会话
      */
-    private void toEvents(ChatResponse response, ChatProvider provider, ChatStreamSession session) {
-        if (response.getResult() == null || response.getResult().getOutput() == null) {
-            return;
-        }
-        AssistantMessage output = response.getResult().getOutput();
-        String reasoning = provider.extractReasoningContent(output);
-        if (StrUtil.isNotEmpty(reasoning)) {
-            session.emitThinking(reasoning);
-        }
-        String text = provider.extractTextContent(output);
-        if (StrUtil.isNotEmpty(text)) {
-            session.emitText(text);
+    private void toEvents(ChatModelStreamingEvent event, ChatStreamSession session) {
+        if (event instanceof PartialResponse partialResponse) {
+            String text = partialResponse.text();
+            if (StrUtil.isNotEmpty(text)) {
+                session.emitText(text);
+            }
+        } else if (event instanceof PartialThinking partialThinking) {
+            String reasoning = partialThinking.text();
+            if (StrUtil.isNotEmpty(reasoning)) {
+                session.emitThinking(reasoning);
+            }
         }
     }
 
     /**
-     * 装配 ChatClient
+     * 解析流式聊天模型（优先从缓存复用，避免每次请求重建 HTTP 客户端与连接池）
      *
-     * @param context  责任链上下文（提供聊天选项参数与模型密钥信息）
-     * @param provider 当前提供商策略（用于构建模型与选项）
-     * @return 装配完成的 ChatClient
+     * @param context  责任链上下文（提供模型密钥信息）
+     * @param provider 当前提供商策略（用于构建模型）
+     * @return 流式聊天模型
      */
-    private ChatClient assembleChatClient(ChatStreamContext context, ChatProvider provider) {
-        // 构建聊天选项
-        ChatOptions chatOptions = provider.buildChatOptions(context.getChatOptionsParam());
-        // 构建聊天模型（优先从缓存复用，避免每次请求重建 HTTP 客户端与连接池）
+    private StreamingChatModel resolveChatModel(ChatStreamContext context, ChatProvider provider) {
         AiApiKey apiKey = context.getApiKey();
-        ChatModel chatModel = chatModelCache.getOrCreate(
+        return chatModelCache.getOrCreate(
                 provider.getProviderName(),
                 apiKey.getUrl(),
                 apiKey.getApiKey(),
-                () -> provider.buildChatModel(apiKey.getUrl(), apiKey.getApiKey())
+                () -> provider.buildStreamingChatModel(apiKey.getUrl(), apiKey.getApiKey())
         );
-        return ChatClient.builder(chatModel)
-                .defaultOptions(chatOptions)
-                .build();
     }
 
 }

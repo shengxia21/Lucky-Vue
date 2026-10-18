@@ -2,8 +2,8 @@ package com.lucky.ai.capability.chat.sse;
 
 import com.lucky.ai.capability.chat.sse.enums.SseEventType;
 import com.lucky.ai.capability.chat.sse.event.*;
+import com.lucky.common.ai.enums.MessageType;
 import com.lucky.common.core.utils.JsonUtils;
-import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.http.codec.ServerSentEvent;
 
 import java.time.LocalDateTime;
