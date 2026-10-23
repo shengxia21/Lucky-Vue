@@ -1,0 +1,3 @@
+com.lucky.common.encrypt.config.EncryptorAutoConfiguration
+com.lucky.common.encrypt.config.ApiDecryptAutoConfiguration
+

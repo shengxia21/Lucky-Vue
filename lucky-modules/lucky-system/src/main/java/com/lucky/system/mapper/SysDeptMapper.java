@@ -1,37 +1,97 @@
 package com.lucky.system.mapper;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.lucky.common.core.constant.UserConstants;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.github.yulichang.base.MPJBaseMapper;
+import com.lucky.common.core.utils.StreamUtils;
 import com.lucky.common.mybatis.annotation.DataColumn;
 import com.lucky.common.mybatis.annotation.DataPermission;
-import com.lucky.common.mybatis.core.mapper.BaseMapperX;
+import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
+import com.lucky.common.mybatis.core.query.QueryBuilder;
 import com.lucky.system.domain.SysDept;
-import com.lucky.system.domain.query.dept.SysDeptQuery;
-import com.lucky.system.domain.vo.dept.SysDeptVO;
-import org.apache.ibatis.annotations.Param;
+import com.lucky.system.domain.SysRole;
+import com.lucky.system.domain.SysRoleDept;
+import com.lucky.system.domain.vo.SysDeptVo;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.Set;
+
+import static com.lucky.common.core.constant.SystemConstants.NORMAL;
 
 /**
  * 部门管理 数据层
  *
- * @author lucky
+ * @author Lion Li
  */
-public interface SysDeptMapper extends BaseMapperX<SysDept, SysDeptVO> {
+public interface SysDeptMapper extends BaseMapperPlus<SysDept, SysDeptVo>, MPJBaseMapper<SysDept> {
 
     /**
-     * 查询部门列表
+     * 查询部门管理数据
      *
-     * @param query 查询参数
-     * @return 部门列表
+     * @param queryWrapper 查询条件
+     * @return 部门信息集合
      */
     @DataPermission({
-        @DataColumn(key = "deptName", value = "d.dept_id")
+        @DataColumn(key = "deptName", value = "dept_id")
     })
-    List<SysDeptVO> selectDeptList(SysDeptQuery query);
+    default List<SysDeptVo> selectDeptList(Wrapper<SysDept> queryWrapper) {
+        return this.selectVoList(queryWrapper);
+    }
+
+    /**
+     * 分页查询部门管理数据
+     *
+     * @param page         分页信息
+     * @param queryWrapper 查询条件
+     * @return 部门信息集合
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+    })
+    default Page<SysDeptVo> selectPageDeptList(Page<SysDept> page, Wrapper<SysDept> queryWrapper) {
+        return this.selectVoPage(page, queryWrapper);
+    }
+
+    /**
+     * 统计指定部门ID的部门数量
+     *
+     * @param deptId 部门ID
+     * @return 该部门ID的部门数量
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id")
+    })
+    default long countDeptById(Long deptId) {
+        return this.lambda().eq(SysDept::getDeptId, deptId).count();
+    }
+
+    /**
+     * 根据父部门ID查询其所有子部门的列表
+     *
+     * @param parentId 父部门ID
+     * @return 包含子部门的列表
+     */
+    default List<SysDept> selectListByParentId(Long parentId) {
+        return this.lambda()
+            .select(SysDept::getDeptId)
+            .findInSet(parentId, SysDept::getAncestors)
+            .list();
+    }
+
+    /**
+     * 查询某个部门及其所有子部门ID（含自身）
+     *
+     * @param parentId 父部门ID
+     * @return 部门ID集合
+     */
+    default List<Long> selectDeptAndChildById(Long parentId) {
+        List<SysDept> deptList = this.selectListByParentId(parentId);
+        List<Long> deptIds = StreamUtils.toList(deptList, SysDept::getDeptId);
+        deptIds.add(parentId);
+        return deptIds;
+    }
 
     /**
      * 根据角色ID查询部门树信息
@@ -40,65 +100,22 @@ public interface SysDeptMapper extends BaseMapperX<SysDept, SysDeptVO> {
      * @param deptCheckStrictly 部门树选择项是否关联显示
      * @return 选中部门列表
      */
-    List<Long> selectDeptListByRoleId(@Param("roleId") Long roleId, @Param("deptCheckStrictly") boolean deptCheckStrictly);
-
-    /**
-     * 根据ID查询部门
-     *
-     * @param deptId 部门ID
-     * @return 部门
-     */
-    SysDeptVO selectDeptById(@Param("deptId") Long deptId);
-
-    /**
-     * 修改子元素关系
-     *
-     * @param children 子部门列表
-     * @return 结果
-     */
-    int updateDeptChildren(@Param("children") List<SysDept> children);
-
-    default List<SysDept> selectChildrenDeptById(Long deptId) {
-        return selectList(Wrappers.<SysDept>lambdaQuery()
-                .apply("find_in_set({0}, ancestors)", deptId));
-    }
-
-    default Long selectNormalChildrenDeptById(Long deptId) {
-        return selectCount(Wrappers.<SysDept>lambdaQuery()
-                .apply("find_in_set({0}, ancestors)", deptId)
-                .eq(SysDept::getStatus, UserConstants.DEPT_NORMAL));
-    }
-
-    default Long hasChildByDeptId(Long deptId) {
-        return selectCount(Wrappers.<SysDept>lambdaQuery()
-                .eq(SysDept::getParentId, deptId));
-    }
-
-    default SysDept checkDeptNameUnique(String deptName, Long parentId) {
-        return selectOne(Wrappers.lambdaQuery(SysDept.class)
-                .eq(SysDept::getDeptName, deptName)
-                .eq(SysDept::getParentId, parentId), false);
-    }
-
-    default int updateDeptStatusNormal(Long[] deptIds) {
-        return update(Wrappers.<SysDept>lambdaUpdate()
-                .set(SysDept::getStatus, UserConstants.DEPT_NORMAL)
-                .in(SysDept::getDeptId, List.of(deptIds)));
-    }
-
-    default int updateSortByDeptId(String deptId, String orderNum) {
-        return update(Wrappers.<SysDept>lambdaUpdate()
-                .set(SysDept::getOrderNum, orderNum)
-                .eq(SysDept::getDeptId, deptId));
-    }
-
-    default List<Long> selectDeptAndChildById(Long parentId) {
-        List<SysDept> deptList = selectList(new LambdaQueryWrapper<SysDept>()
-                .select(SysDept::getDeptId)
-                .apply("find_in_set({0}, ancestors)", parentId));
-        List<Long> list = deptList.stream().map(SysDept::getDeptId).filter(Objects::nonNull).collect(Collectors.toList());
-        list.add(parentId);
-        return list;
+    default List<Long> selectDeptListByRoleId(Long roleId, boolean deptCheckStrictly) {
+        List<SysDept> depts = this.selectJoinList(SysDept.class, QueryBuilder.lambdaJoin("d", SysDept.class)
+            .distinct()
+            .select(SysDept::getDeptId, SysDept::getParentId, SysDept::getOrderNum)
+            .leftJoin(SysRoleDept.class, "srd", SysRoleDept::getDeptId, SysDept::getDeptId)
+            .leftJoin(SysRole.class, "sr", SysRole::getRoleId, SysRoleDept::getRoleId)
+            .eq("srd", SysRoleDept::getRoleId, roleId)
+            .eq("sr", SysRole::getStatus, NORMAL)
+            .orderByAsc("d", SysDept::getParentId)
+            .orderByAsc("d", SysDept::getOrderNum)
+            .build());
+        Set<Long> parentIds = deptCheckStrictly ? new HashSet<>(StreamUtils.toList(depts, SysDept::getParentId)) : Collections.emptySet();
+        return depts.stream()
+            .map(SysDept::getDeptId)
+            .filter(deptId -> !parentIds.contains(deptId))
+            .toList();
     }
 
 }

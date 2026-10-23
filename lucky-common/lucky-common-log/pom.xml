@@ -2,25 +2,37 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.lucky</groupId>
         <artifactId>lucky-common</artifactId>
         <version>${revision}</version>
     </parent>
+    <modelVersion>4.0.0</modelVersion>
 
     <artifactId>lucky-common-log</artifactId>
 
     <description>
-        lucky-common-log 日志模块
+        lucky-common-log 日志记录
     </description>
 
     <dependencies>
 
-        <!-- common 安全模块 -->
+        <!-- satoken -->
         <dependency>
             <groupId>com.lucky</groupId>
-            <artifactId>lucky-common-security</artifactId>
+            <artifactId>lucky-common-satoken</artifactId>
+        </dependency>
+
+        <!-- 序列化模块 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-json</artifactId>
+        </dependency>
+
+        <!-- api模块 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-api</artifactId>
         </dependency>
 
     </dependencies>

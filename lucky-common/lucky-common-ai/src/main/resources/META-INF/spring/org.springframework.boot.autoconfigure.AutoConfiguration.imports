@@ -1,2 +1,1 @@
-com.lucky.common.ai.config.AiProviderConfiguration
-com.lucky.common.ai.utils.ChatModelCache
+com.lucky.common.ai.config.SnailAiConfig

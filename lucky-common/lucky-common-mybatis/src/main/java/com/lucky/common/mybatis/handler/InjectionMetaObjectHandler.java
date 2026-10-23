@@ -1,53 +1,61 @@
 package com.lucky.common.mybatis.handler;
 
 import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.http.HttpStatus;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
-import com.lucky.common.core.constant.HttpStatus;
-import com.lucky.common.core.domain.model.LoginUser;
-import com.lucky.common.core.exception.ServiceException;
-import com.lucky.common.mybatis.core.domain.BaseEntity;
-import com.lucky.common.security.utils.SecurityUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.reflection.MetaObject;
+import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.ObjectUtils;
+import com.lucky.common.mybatis.core.domain.BaseEntity;
+import com.lucky.common.satoken.utils.LoginHelper;
+import com.lucky.system.api.model.LoginUser;
 
 import java.time.LocalDateTime;
 import java.util.Date;
 
 /**
- * mybatis-plus注入处理器
+ * MP注入处理器
  *
- * @author lucky
+ * @author Lion Li
+ * @date 2021/4/25
  */
+@Slf4j
 public class InjectionMetaObjectHandler implements MetaObjectHandler {
 
     /**
      * 如果用户不存在默认注入-1代表无用户
      */
-    private static final String DEFAULT_USER_ID = "-1";
+    private static final Long DEFAULT_USER_ID = -1L;
 
+    /**
+     * 插入填充方法，用于在插入数据时自动填充实体对象中的创建时间、更新时间、创建人、更新人等信息
+     *
+     * @param metaObject 元对象，用于获取原始对象并进行填充
+     */
     @Override
     public void insertFill(MetaObject metaObject) {
         try {
             if (ObjectUtil.isNotNull(metaObject) && metaObject.getOriginalObject() instanceof BaseEntity baseEntity) {
-                // 获取当前时间作为创建时间
-                LocalDateTime current = LocalDateTime.now();
+                // 获取当前时间作为创建时间和更新时间，如果创建时间不为空，则使用创建时间，否则使用当前时间
+                LocalDateTime current = ObjectUtils.notNull(baseEntity.getCreateTime(), LocalDateTime.now());
                 baseEntity.setCreateTime(current);
                 baseEntity.setUpdateTime(current);
 
                 // 如果创建人为空，则填充当前登录用户的信息
                 if (ObjectUtil.isNull(baseEntity.getCreateBy())) {
                     LoginUser loginUser = getLoginUser();
-                    Long createDept = baseEntity.getCreateDept();
                     if (ObjectUtil.isNotNull(loginUser)) {
-                        String userName = loginUser.getUserName();
-                        // 填充创建部门、创建人和更新人的信息
-                        baseEntity.setCreateDept(ObjectUtil.isNotNull(createDept) ? createDept : loginUser.getDeptId());
-                        baseEntity.setCreateBy(userName);
-                        baseEntity.setUpdateBy(userName);
+                        Long userId = loginUser.getUserId();
+                        // 填充创建人、更新人和创建部门信息
+                        baseEntity.setCreateBy(userId);
+                        baseEntity.setUpdateBy(userId);
+                        baseEntity.setCreateDept(ObjectUtils.notNull(baseEntity.getCreateDept(), loginUser.getDeptId()));
                     } else {
-                        // 填充创建部门、创建人和更新人的信息
-                        baseEntity.setCreateDept(ObjectUtil.isNotNull(createDept) ? createDept : Long.valueOf(DEFAULT_USER_ID));
+                        // 填充创建人、更新人和创建部门信息
                         baseEntity.setCreateBy(DEFAULT_USER_ID);
                         baseEntity.setUpdateBy(DEFAULT_USER_ID);
+                        baseEntity.setCreateDept(ObjectUtils.notNull(baseEntity.getCreateDept(), DEFAULT_USER_ID));
                     }
                 }
             } else {
@@ -59,10 +67,15 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
                 this.strictInsertFill(metaObject, "updateTime", Date.class, legacyDate);
             }
         } catch (Exception e) {
-            throw new ServiceException("insertFill异常 => " + e.getMessage(), HttpStatus.ERROR);
+            throw new ServiceException("自动注入异常 => " + e.getMessage(), HttpStatus.HTTP_INTERNAL_ERROR);
         }
     }
 
+    /**
+     * 更新填充方法，用于在更新数据时自动填充实体对象中的更新时间和更新人信息
+     *
+     * @param metaObject 元对象，用于获取原始对象并进行填充
+     */
     @Override
     public void updateFill(MetaObject metaObject) {
         try {
@@ -71,22 +84,16 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
                 LocalDateTime current = LocalDateTime.now();
                 baseEntity.setUpdateTime(current);
 
-                // 如果更新人为空，则填充当前登录用户的信息
-                if (ObjectUtil.isNull(baseEntity.getUpdateBy())) {
-                    LoginUser loginUser = getLoginUser();
-                    // 填充更新人信息
-                    if (ObjectUtil.isNotNull(loginUser)) {
-                        baseEntity.setUpdateBy(loginUser.getUserName());
-                    } else {
-                        baseEntity.setUpdateBy(DEFAULT_USER_ID);
-                    }
-                }
+                // 获取当前登录用户的ID，并填充更新人信息
+                LoginUser loginUser = getLoginUser();
+                Long userId = ObjectUtil.isNotNull(loginUser) ? loginUser.getUserId() : DEFAULT_USER_ID;
+                baseEntity.setUpdateBy(userId);
             } else {
                 this.strictUpdateFill(metaObject, "updateTime", LocalDateTime.class, LocalDateTime.now());
                 this.strictUpdateFill(metaObject, "updateTime", Date.class, new Date());
             }
         } catch (Exception e) {
-            throw new ServiceException("updateFill异常 => " + e.getMessage(), HttpStatus.ERROR);
+            throw new ServiceException("自动注入异常 => " + e.getMessage(), HttpStatus.HTTP_INTERNAL_ERROR);
         }
     }
 
@@ -98,7 +105,7 @@ public class InjectionMetaObjectHandler implements MetaObjectHandler {
     private LoginUser getLoginUser() {
         LoginUser loginUser;
         try {
-            loginUser = SecurityUtils.getLoginUser();
+            loginUser = LoginHelper.getLoginUser();
         } catch (Exception e) {
             return null;
         }

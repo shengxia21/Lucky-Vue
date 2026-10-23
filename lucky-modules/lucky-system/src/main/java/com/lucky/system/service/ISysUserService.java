@@ -1,56 +1,56 @@
 package com.lucky.system.service;
 
-import com.lucky.common.core.domain.dto.UserDTO;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysUser;
-import com.lucky.system.domain.query.user.SysUserQuery;
-import com.lucky.system.domain.query.user.SysUserSaveQuery;
+import com.lucky.system.domain.bo.SysUserBo;
+import com.lucky.system.domain.vo.SysUserExportVo;
+import com.lucky.system.domain.vo.SysUserVo;
 
-import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 用户 业务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysUserService {
+
 
     /**
      * 根据条件分页查询用户列表
      *
+     * @param user      用户信息
      * @param pageQuery 分页参数
-     * @param query     查询参数
-     * @return 用户信息集合信息
+     * @return 用户分页信息
      */
-    TableDataInfo<SysUser> selectUserList(PageQuery pageQuery, SysUserQuery query);
+    PageResult<SysUserVo> selectPageUserList(SysUserBo user, PageQuery pageQuery);
 
     /**
-     * 查询用户列表
+     * 导出用户列表
      *
-     * @param query 查询参数
-     * @return 用户列表
+     * @param user 用户信息
+     * @return 用户导出列表
      */
-    List<SysUser> selectUserList(SysUserQuery query);
+    List<SysUserExportVo> selectUserExportList(SysUserBo user);
 
     /**
      * 根据条件分页查询已分配用户角色列表
      *
-     * @param pageQuery 分页参数
-     * @param query     查询参数
-     * @return 用户信息集合信息
+     * @param user      用户信息
+     * @param pageQuery 分页
+     * @return 已分配角色的用户分页信息
      */
-    TableDataInfo<SysUser> selectAllocatedList(PageQuery pageQuery, SysUserQuery query);
+    PageResult<SysUserVo> selectAllocatedList(SysUserBo user, PageQuery pageQuery);
 
     /**
      * 根据条件分页查询未分配用户角色列表
      *
-     * @param pageQuery 分页参数
-     * @param query     查询参数
-     * @return 用户信息集合信息
+     * @param user      用户信息
+     * @param pageQuery 分页
+     * @return 未分配角色的用户分页信息
      */
-    TableDataInfo<SysUser> selectUnallocatedList(PageQuery pageQuery, SysUserQuery query);
+    PageResult<SysUserVo> selectUnallocatedList(SysUserBo user, PageQuery pageQuery);
 
     /**
      * 通过用户名查询用户
@@ -58,7 +58,15 @@ public interface ISysUserService {
      * @param userName 用户名
      * @return 用户对象信息
      */
-    UserDTO selectUserByUserName(String userName);
+    SysUserVo selectUserByUserName(String userName);
+
+    /**
+     * 通过手机号查询用户
+     *
+     * @param phoneNumber 手机号
+     * @return 用户对象信息
+     */
+    SysUserVo selectUserByPhoneNumber(String phoneNumber);
 
     /**
      * 通过用户ID查询用户
@@ -66,50 +74,56 @@ public interface ISysUserService {
      * @param userId 用户ID
      * @return 用户对象信息
      */
-    SysUser selectUserById(Long userId);
+    SysUserVo selectUserById(Long userId);
+
+    /**
+     * 通过用户ID串查询用户
+     *
+     * @param userIds 用户ID串
+     * @param deptId  部门id
+     * @return 用户列表信息
+     */
+    List<SysUserVo> selectUserByIds(Collection<Long> userIds, Long deptId);
 
     /**
      * 根据用户ID查询用户所属角色组
      *
-     * @param userName 用户名
+     * @param userId 用户ID
      * @return 结果
      */
-    String selectUserRoleGroup(String userName);
+    String selectUserRoleGroup(Long userId);
 
     /**
      * 根据用户ID查询用户所属岗位组
      *
-     * @param userName 用户名
+     * @param userId 用户ID
      * @return 结果
      */
-    String selectUserPostGroup(String userName);
+    String selectUserPostGroup(Long userId);
 
     /**
-     * 校验用户名称是否唯一
+     * 校验用户账号是否唯一
      *
-     * @param userId 用户ID
-     * @param userName 用户名
+     * @param user 用户信息
      * @return 结果
      */
-    boolean checkUserNameUnique(Long userId, String userName);
+    boolean checkUserNameUnique(SysUserBo user);
 
     /**
      * 校验手机号码是否唯一
      *
-     * @param userId 用户ID
-     * @param phoneNumber 手机号码
+     * @param user 用户信息
      * @return 结果
      */
-    boolean checkPhoneUnique(Long userId, String phoneNumber);
+    boolean checkPhoneUnique(SysUserBo user);
 
     /**
      * 校验email是否唯一
      *
-     * @param userId 用户ID
-     * @param email    邮箱
+     * @param user 用户信息
      * @return 结果
      */
-    boolean checkEmailUnique(Long userId, String email);
+    boolean checkEmailUnique(SysUserBo user);
 
     /**
      * 校验用户是否允许操作
@@ -131,15 +145,15 @@ public interface ISysUserService {
      * @param user 用户信息
      * @return 结果
      */
-    int insertUser(SysUserSaveQuery user);
+    int insertUser(SysUserBo user);
 
     /**
      * 注册用户信息
      *
      * @param user 用户信息
-     * @return 结果
+     * @return 是否注册成功
      */
-    boolean registerUser(SysUser user);
+    boolean registerUser(SysUserBo user);
 
     /**
      * 修改用户信息
@@ -147,7 +161,7 @@ public interface ISysUserService {
      * @param user 用户信息
      * @return 结果
      */
-    int updateUser(SysUserSaveQuery user);
+    int updateUser(SysUserBo user);
 
     /**
      * 用户授权角色
@@ -160,10 +174,11 @@ public interface ISysUserService {
     /**
      * 修改用户状态
      *
-     * @param user 用户信息
+     * @param userId 用户ID
+     * @param status 账号状态
      * @return 结果
      */
-    int updateUserStatus(SysUserSaveQuery user);
+    int updateUserStatus(Long userId, String status);
 
     /**
      * 修改用户基本信息
@@ -171,33 +186,7 @@ public interface ISysUserService {
      * @param user 用户信息
      * @return 结果
      */
-    int updateUserProfile(SysUser user);
-
-    /**
-     * 修改用户头像
-     *
-     * @param userId 用户ID
-     * @param avatar 头像地址
-     * @return 结果
-     */
-    boolean updateUserAvatar(Long userId, String avatar);
-
-    /**
-     * 更新用户登录信息（IP和登录时间）
-     *
-     * @param userId    用户ID
-     * @param loginIp   登录IP地址
-     * @param loginDate 登录时间
-     */
-    void updateLoginInfo(Long userId, String loginIp, LocalDateTime loginDate);
-
-    /**
-     * 重置用户密码
-     *
-     * @param user 用户信息
-     * @return 结果
-     */
-    int resetPwd(SysUserSaveQuery user);
+    int updateUserProfile(SysUserBo user);
 
     /**
      * 重置用户密码
@@ -225,19 +214,10 @@ public interface ISysUserService {
     int deleteUserByIds(Long[] userIds);
 
     /**
-     * 导入用户数据
+     * 通过部门id查询当前部门所有用户
      *
-     * @param userList        用户数据列表
-     * @param isUpdateSupport 是否更新支持，如果已存在，则进行更新数据
+     * @param deptId 部门id
      * @return 结果
      */
-    String importUser(List<SysUser> userList, Boolean isUpdateSupport);
-
-    /**
-     * 查询所有用户信息
-     *
-     * @return 用户信息集合
-     */
-    List<SysUser> selectUserAll();
-
+    List<SysUserVo> selectUserListByDept(Long deptId);
 }

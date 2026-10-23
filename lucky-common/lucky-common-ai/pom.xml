@@ -2,51 +2,44 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.lucky</groupId>
         <artifactId>lucky-common</artifactId>
         <version>${revision}</version>
     </parent>
+    <modelVersion>4.0.0</modelVersion>
 
     <artifactId>lucky-common-ai</artifactId>
 
     <description>
-        lucky-common-ai AI模块
+        lucky-common-ai AI公共模块
     </description>
 
     <dependencies>
 
-        <!-- common 核心模块 -->
+        <!-- 核心模块 -->
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-common-core</artifactId>
         </dependency>
 
-        <!-- WebFlux 响应式支持 -->
+        <!-- Snail AI Agent 聊天室 -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webflux</artifactId>
+            <groupId>com.aizuda</groupId>
+            <artifactId>snail-ai-agent-chat-starter</artifactId>
         </dependency>
 
-        <!-- LangChain4j 核心 -->
+        <!-- Snail AI Agent 执行器 -->
         <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-core</artifactId>
+            <groupId>com.aizuda</groupId>
+            <artifactId>snail-ai-agent-executor-starter</artifactId>
         </dependency>
 
-        <!-- LangChain4j OpenAI 协议集成（DeepSeek 走 OpenAI 兼容模式接入） -->
+        <!-- Snail AI OpenAPI 启动器 -->
         <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-open-ai</artifactId>
-        </dependency>
-
-        <!-- LangChain4j 社区集成：阿里云百炼 DashScope -->
-        <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-community-dashscope</artifactId>
+            <groupId>com.aizuda</groupId>
+            <artifactId>snail-ai-openapi-starter</artifactId>
         </dependency>
 
     </dependencies>
-
 </project>

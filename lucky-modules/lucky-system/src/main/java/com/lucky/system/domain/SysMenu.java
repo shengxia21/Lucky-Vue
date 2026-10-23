@@ -3,26 +3,26 @@ package com.lucky.system.domain;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.lucky.common.mybatis.core.domain.BaseEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import com.lucky.common.core.constant.Constants;
+import com.lucky.common.core.constant.SystemConstants;
+import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.mybatis.core.domain.BaseEntity;
 
-import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 菜单权限表 sys_menu
  *
- * @author ruoyi
+ * @author Lion Li
  */
+
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("sys_menu")
 public class SysMenu extends BaseEntity {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
 
     /**
      * 菜单ID
@@ -31,20 +31,14 @@ public class SysMenu extends BaseEntity {
     private Long menuId;
 
     /**
-     * 菜单名称
-     */
-    private String menuName;
-
-    /**
-     * 父菜单名称
-     */
-    @TableField(exist = false)
-    private String parentName;
-
-    /**
      * 父菜单ID
      */
     private Long parentId;
+
+    /**
+     * 菜单名称
+     */
+    private String menuName;
 
     /**
      * 显示顺序
@@ -64,20 +58,15 @@ public class SysMenu extends BaseEntity {
     /**
      * 路由参数
      */
-    private String query;
+    private String queryParam;
 
     /**
-     * 路由名称，默认和路由地址相同的驼峰格式（注意：因为vue3版本的router会删除名称相同路由，为避免名字的冲突，特殊情况可以自定义）
-     */
-    private String routeName;
-
-    /**
-     * 是否为外链（0是 1否）
+     * 是否为外链（Y是 N否）
      */
     private String isFrame;
 
     /**
-     * 是否缓存（0缓存 1不缓存）
+     * 是否缓存（Y缓存 N不缓存）
      */
     private String isCache;
 
@@ -107,14 +96,106 @@ public class SysMenu extends BaseEntity {
     private String icon;
 
     /**
-     * 子菜单
+     * 激活菜单路径
      */
-    @TableField(exist = false)
-    private List<SysMenu> children = new ArrayList<>();
+    private String activeMenu;
+
+    /**
+     * 扩展字段
+     */
+    private String ext;
 
     /**
      * 备注
      */
     private String remark;
 
+    /**
+     * 父菜单名称
+     */
+    @TableField(exist = false)
+    private String parentName;
+
+    /**
+     * 子菜单
+     */
+    @TableField(exist = false)
+    private List<SysMenu> children = new ArrayList<>();
+
+    /**
+     * 获取路由名称
+     */
+    public String getRouteName() {
+        String routerName = StringUtils.capitalize(path);
+        // 非外链并且是一级目录（类型为目录）
+        if (isMenuFrame()) {
+            routerName = StringUtils.EMPTY;
+        }
+        return routerName;
+    }
+
+    /**
+     * 获取路由地址
+     */
+    public String getRouterPath() {
+        String routerPath = this.path;
+        // 内链打开外网方式
+        if (!Constants.TOP_PARENT_ID.equals(getParentId()) && isInnerLink()) {
+            routerPath = innerLinkReplaceEach(routerPath);
+        }
+        // 非外链并且是一级目录（类型为目录）
+        if (Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_DIR.equals(getMenuType())
+            && SystemConstants.NO.equals(getIsFrame())) {
+            routerPath = "/" + this.path;
+        }
+        // 非外链并且是一级目录（类型为菜单）
+        else if (isMenuFrame()) {
+            routerPath = "/";
+        }
+        return routerPath;
+    }
+
+    /**
+     * 获取组件信息
+     */
+    public String getComponentInfo() {
+        String component = SystemConstants.LAYOUT;
+        if (StringUtils.isNotEmpty(this.component) && !isMenuFrame()) {
+            component = this.component;
+        } else if (StringUtils.isEmpty(this.component) && !Constants.TOP_PARENT_ID.equals(getParentId()) && isInnerLink()) {
+            component = SystemConstants.INNER_LINK;
+        } else if (StringUtils.isEmpty(this.component) && isParentView()) {
+            component = SystemConstants.PARENT_VIEW;
+        }
+        return component;
+    }
+
+    /**
+     * 是否为菜单内部跳转
+     */
+    public boolean isMenuFrame() {
+        return Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_MENU.equals(menuType) && isFrame.equals(SystemConstants.NO);
+    }
+
+    /**
+     * 是否为内链组件
+     */
+    public boolean isInnerLink() {
+        return isFrame.equals(SystemConstants.NO) && StringUtils.ishttp(path);
+    }
+
+    /**
+     * 是否为parent_view组件
+     */
+    public boolean isParentView() {
+        return !Constants.TOP_PARENT_ID.equals(getParentId()) && SystemConstants.TYPE_DIR.equals(menuType);
+    }
+
+    /**
+     * 内链域名特殊字符替换
+     */
+    public static String innerLinkReplaceEach(String path) {
+        return StringUtils.replaceEach(path, new String[]{Constants.HTTP, Constants.HTTPS, Constants.WWW, ".", StringUtils.COLON},
+                new String[]{"", "", "", "/", "/"});
+    }
 }

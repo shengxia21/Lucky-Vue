@@ -1,108 +1,143 @@
 package com.lucky.system.controller.system;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import cn.hutool.core.util.ObjectUtil;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
-import com.lucky.common.excel.utils.ExcelUtil;
+import com.lucky.common.excel.utils.ExcelBuilder;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
-import com.lucky.common.mybatis.core.controller.BaseController;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysDictData;
-import com.lucky.system.domain.query.dict.SysDictDataQuery;
-import com.lucky.system.domain.query.dict.SysDictDataSaveQuery;
-import com.lucky.system.domain.vo.dict.SysDictDataVO;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.web.core.BaseController;
+import com.lucky.system.domain.bo.SysDictDataBo;
+import com.lucky.system.domain.vo.SysDictDataVo;
 import com.lucky.system.service.ISysDictDataService;
 import com.lucky.system.service.ISysDictTypeService;
-import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * 数据字典信息
  *
- * @author ruoyi
+ * @author Lion Li
  */
+@Validated
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/system/dict/data")
 public class SysDictDataController extends BaseController {
 
-    @Resource
-    private ISysDictDataService dictDataService;
-
-    @Resource
-    private ISysDictTypeService dictTypeService;
+    private final ISysDictDataService dictDataService;
+    private final ISysDictTypeService dictTypeService;
 
     /**
-     * 获取字典数据列表
+     * 分页查询字典数据列表。
+     *
+     * @param dictData  查询条件
+     * @param pageQuery 分页参数
+     * @return 字典数据分页结果
      */
     @SaCheckPermission("system:dict:list")
     @GetMapping("/list")
-    public TableDataInfo<SysDictDataVO> list(PageQuery pageQuery, SysDictDataQuery query) {
-        return dictDataService.selectDictDataList(pageQuery, query);
+    public R<PageResult<SysDictDataVo>> list(SysDictDataBo dictData, PageQuery pageQuery) {
+        return R.ok(dictDataService.selectPageDictDataList(dictData, pageQuery));
     }
 
     /**
-     * 导出字典数据列表
+     * 导出字典数据列表。
+     *
+     * @param dictData 查询条件
+     * @param response HTTP 响应
      */
-    @SaCheckPermission("system:dict:export")
     @Log(title = "字典数据", businessType = BusinessType.EXPORT)
+    @SaCheckPermission("system:dict:export")
     @PostMapping("/export")
-    public void export(HttpServletResponse response, SysDictDataQuery query) {
-        List<SysDictData> list = dictDataService.selectDictDataList(query);
-        ExcelUtil<SysDictData> util = new ExcelUtil<>(SysDictData.class);
-        util.exportExcel(response, list, "字典数据");
+    public void export(SysDictDataBo dictData, HttpServletResponse response) {
+        List<SysDictDataVo> list = dictDataService.selectDictDataList(dictData);
+        ExcelBuilder.of(list, SysDictDataVo.class).sheetName("字典数据").toResponse(response);
     }
 
     /**
-     * 根据字典数据编号获取详细信息
+     * 查询字典数据详细
+     *
+     * @param dictCode 字典code
+     * @return 字典数据详情
      */
     @SaCheckPermission("system:dict:query")
     @GetMapping(value = "/{dictCode}")
-    public R<SysDictDataVO> getInfo(@PathVariable Long dictCode) {
+    public R<SysDictDataVo> getInfo(@PathVariable Long dictCode) {
         return R.ok(dictDataService.selectDictDataById(dictCode));
     }
 
     /**
      * 根据字典类型查询字典数据信息
+     *
+     * @param dictType 字典类型
+     * @return 字典数据列表
      */
     @GetMapping(value = "/type/{dictType}")
-    public R<List<SysDictDataVO>> dictType(@PathVariable String dictType) {
-        return R.ok(dictTypeService.selectDictDataByType(dictType));
+    public R<List<SysDictDataVo>> dictType(@PathVariable String dictType) {
+        List<SysDictDataVo> data = dictTypeService.selectDictDataByType(dictType);
+        if (ObjectUtil.isNull(data)) {
+            data = new ArrayList<>();
+        }
+        return R.ok(data);
     }
 
     /**
-     * 新增字典数据
+     * 新增字典数据。
+     *
+     * @param dict 字典数据参数
+     * @return 操作结果
      */
     @SaCheckPermission("system:dict:add")
     @Log(title = "字典数据", businessType = BusinessType.INSERT)
+    @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Validated @RequestBody SysDictDataSaveQuery dictData) {
-        return toAjax(dictDataService.insertDictData(dictData));
+    public R<Void> add(@Validated @RequestBody SysDictDataBo dict) {
+        if (!dictDataService.checkDictDataUnique(dict)) {
+            return R.fail("新增字典数据'" + dict.getDictValue() + "'失败，字典键值已存在");
+        }
+        dictDataService.insertDictData(dict);
+        return R.ok();
     }
 
     /**
-     * 修改字典数据
+     * 修改字典数据。
+     *
+     * @param dict 字典数据参数
+     * @return 操作结果
      */
     @SaCheckPermission("system:dict:edit")
     @Log(title = "字典数据", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Validated @RequestBody SysDictDataSaveQuery dictData) {
-        return toAjax(dictDataService.updateDictData(dictData));
+    public R<Void> edit(@Validated @RequestBody SysDictDataBo dict) {
+        if (!dictDataService.checkDictDataUnique(dict)) {
+            return R.fail("修改字典数据'" + dict.getDictValue() + "'失败，字典键值已存在");
+        }
+        dictDataService.updateDictData(dict);
+        return R.ok();
     }
 
     /**
      * 删除字典数据
+     *
+     * @param dictCodes 字典code串
+     * @return 操作结果
      */
     @SaCheckPermission("system:dict:remove")
     @Log(title = "字典数据", businessType = BusinessType.DELETE)
     @DeleteMapping("/{dictCodes}")
     public R<Void> remove(@PathVariable Long[] dictCodes) {
-        dictDataService.deleteDictDataByIds(dictCodes);
+        dictDataService.deleteDictDataByIds(Arrays.asList(dictCodes));
         return R.ok();
     }
-
 }

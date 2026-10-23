@@ -16,14 +16,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class RedissonProperties {
 
     /**
+     * redis缓存key前缀
+     */
+    private String keyPrefix;
+
+    /**
      * 线程池数量,默认值 = 当前处理核数量 * 2
      */
-    private int threads;
+    private int threads = Runtime.getRuntime().availableProcessors() * 2;
 
     /**
      * Netty线程池数量,默认值 = 当前处理核数量 * 2
      */
-    private int nettyThreads;
+    private int nettyThreads = Runtime.getRuntime().availableProcessors() * 2;
 
     /**
      * 单机服务配置
@@ -35,6 +40,9 @@ public class RedissonProperties {
      */
     private ClusterServersConfig clusterServersConfig;
 
+    /**
+     * Redisson 单机服务配置。
+     */
     @Data
     @NoArgsConstructor
     public static class SingleServerConfig {
@@ -71,6 +79,9 @@ public class RedissonProperties {
 
     }
 
+    /**
+     * Redisson 集群服务配置。
+     */
     @Data
     @NoArgsConstructor
     public static class ClusterServersConfig {

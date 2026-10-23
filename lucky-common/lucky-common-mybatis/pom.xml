@@ -2,12 +2,12 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-    <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.lucky</groupId>
         <artifactId>lucky-common</artifactId>
         <version>${revision}</version>
     </parent>
+    <modelVersion>4.0.0</modelVersion>
 
     <artifactId>lucky-common-mybatis</artifactId>
 
@@ -16,11 +16,22 @@
     </description>
 
     <dependencies>
-
-        <!-- common 安全模块 -->
+        <!-- 核心模块 -->
         <dependency>
             <groupId>com.lucky</groupId>
-            <artifactId>lucky-common-security</artifactId>
+            <artifactId>lucky-common-core</artifactId>
+        </dependency>
+
+        <!-- satoken -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-satoken</artifactId>
+        </dependency>
+
+        <!-- api模块 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-api</artifactId>
         </dependency>
 
         <!-- dynamic-datasource 多数据源-->
@@ -29,28 +40,22 @@
             <artifactId>dynamic-datasource-spring-boot4-starter</artifactId>
         </dependency>
 
-        <!-- mybatis-plus -->
+        <!-- MyBatis Plus 启动器 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
         </dependency>
 
-        <!-- mybatis-plus的相关插件 -->
+        <!-- MyBatis Plus JSqlParser 支持 -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-jsqlparser</artifactId>
         </dependency>
 
-        <!-- easy-trans翻译 -->
+        <!-- MyBatis Plus Join -->
         <dependency>
-            <groupId>org.dromara</groupId>
-            <artifactId>easy-trans-spring-boot-starter</artifactId>
-        </dependency>
-
-        <!-- easy-trans翻译扩展 -->
-        <dependency>
-            <groupId>org.dromara</groupId>
-            <artifactId>easy-trans-mybatis-plus-extend</artifactId>
+            <groupId>com.github.yulichang</groupId>
+            <artifactId>mybatis-plus-join-boot-starter</artifactId>
         </dependency>
 
     </dependencies>

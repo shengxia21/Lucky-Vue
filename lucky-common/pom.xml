@@ -3,29 +3,44 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
-        <groupId>com.lucky</groupId>
         <artifactId>lucky-vue</artifactId>
+        <groupId>com.lucky</groupId>
         <version>${revision}</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
-
-    <modules>
-        <module>lucky-common-bom</module>
-        <module>lucky-common-core</module>
-        <module>lucky-common-excel</module>
-        <module>lucky-common-log</module>
-        <module>lucky-common-mybatis</module>
-        <module>lucky-common-redis</module>
-        <module>lucky-common-security</module>
-        <module>lucky-common-web</module>
-        <module>lucky-common-ai</module>
-    </modules>
-
     <artifactId>lucky-common</artifactId>
     <packaging>pom</packaging>
 
     <description>
         common 通用模块
     </description>
+
+    <modules>
+        <module>lucky-common-bom</module>
+        <module>lucky-common-social</module>
+        <module>lucky-common-core</module>
+        <module>lucky-common-doc</module>
+        <module>lucky-common-excel</module>
+        <module>lucky-common-job</module>
+        <module>lucky-common-log</module>
+        <module>lucky-common-mail</module>
+        <module>lucky-common-mybatis</module>
+        <module>lucky-common-oss</module>
+        <module>lucky-common-redis</module>
+        <module>lucky-common-satoken</module>
+        <module>lucky-common-security</module>
+        <module>lucky-common-sms</module>
+        <module>lucky-common-elasticsearch</module>
+        <module>lucky-common-web</module>
+        <module>lucky-common-translation</module>
+        <module>lucky-common-sensitive</module>
+        <module>lucky-common-json</module>
+        <module>lucky-common-encrypt</module>
+        <module>lucky-common-push</module>
+        <module>lucky-common-liteflow</module>
+        <module>lucky-common-mqtt</module>
+        <module>lucky-common-ai</module>
+        <module>lucky-common-mcp</module>
+    </modules>
 
 </project>

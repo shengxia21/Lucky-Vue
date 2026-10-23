@@ -1,173 +1,270 @@
 package com.lucky.system.service.impl;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.lucky.common.core.constant.CacheConstants;
-import com.lucky.common.core.constant.UserConstants;
+import cn.hutool.core.convert.Convert;
+import cn.hutool.core.lang.Dict;
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.constant.CacheNames;
+import com.lucky.common.core.constant.SystemConstants;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
+import com.lucky.common.core.utils.ObjectUtils;
+import com.lucky.common.core.utils.SpringUtils;
 import com.lucky.common.core.utils.StringUtils;
-import com.lucky.common.core.utils.text.Convert;
+import com.lucky.common.json.utils.JsonUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.common.redis.utils.RedisCache;
+import com.lucky.common.mybatis.core.query.QueryBuilder;
+import com.lucky.common.redis.utils.CacheUtils;
+import com.lucky.system.api.ConfigService;
 import com.lucky.system.domain.SysConfig;
-import com.lucky.system.domain.query.config.SysConfigQuery;
-import com.lucky.system.domain.query.config.SysConfigSaveQuery;
-import com.lucky.system.domain.vo.config.SysConfigVO;
+import com.lucky.system.domain.bo.SysConfigBo;
+import com.lucky.system.domain.vo.SysConfigVo;
 import com.lucky.system.mapper.SysConfigMapper;
 import com.lucky.system.service.ISysConfigService;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.Resource;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 参数配置 服务层实现
  *
- * @author lucky
+ * @author Lion Li
  */
+@RequiredArgsConstructor
 @Service
-public class SysConfigServiceImpl implements ISysConfigService {
+public class SysConfigServiceImpl implements ISysConfigService, ConfigService {
 
-    @Resource
-    private SysConfigMapper configMapper;
-
-    @Resource
-    private RedisCache redisCache;
+    private final SysConfigMapper configMapper;
 
     /**
-     * 项目启动时，初始化参数到缓存
+     * 分页查询参数配置列表
+     *
+     * @param config    查询条件
+     * @param pageQuery 分页参数
+     * @return 参数配置分页列表
      */
-    @PostConstruct
-    public void init() {
-        loadingConfigCache();
+    @Override
+    public PageResult<SysConfigVo> selectPageConfigList(SysConfigBo config, PageQuery pageQuery) {
+        LambdaQueryWrapper<SysConfig> lqw = buildQueryWrapper(config);
+        Page<SysConfigVo> page = configMapper.selectVoPage(pageQuery.build(), lqw);
+        return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * 查询参数配置信息
+     *
+     * @param configId 参数配置ID
+     * @return 参数配置信息
+     */
     @Override
-    public SysConfigVO selectConfigById(Long configId) {
+    public SysConfigVo selectConfigById(Long configId) {
         return configMapper.selectVoById(configId);
     }
 
+    /**
+     * 根据键名查询参数配置信息
+     *
+     * @param configKey 参数key
+     * @return 参数键值
+     */
+    @Cacheable(cacheNames = CacheNames.SYS_CONFIG, key = "#configKey")
     @Override
     public String selectConfigByKey(String configKey) {
-        String configValue = Convert.toStr(redisCache.getCacheObject(getCacheKey(configKey)));
-        if (StringUtils.isNotEmpty(configValue)) {
-            return configValue;
-        }
-        SysConfigVO retConfig = configMapper.selectOneByConfigKey(configKey);
-        if (StringUtils.isNotNull(retConfig)) {
-            redisCache.setCacheObject(getCacheKey(configKey), retConfig.getConfigValue());
-            return retConfig.getConfigValue();
-        }
-        return StringUtils.EMPTY;
-    }
-
-    @Override
-    public boolean selectCaptchaEnabled() {
-        String captchaEnabled = selectConfigByKey("sys.account.captchaEnabled");
-        if (StringUtils.isEmpty(captchaEnabled)) {
-            return true;
-        }
-        return Convert.toBool(captchaEnabled);
-    }
-
-    @Override
-    public boolean selectRegisterEnabled() {
-        String registerEnabled = selectConfigByKey("sys.account.registerUser");
-        if (StringUtils.isEmpty(registerEnabled)) {
-            return false;
-        }
-        return Convert.toBool(registerEnabled);
-    }
-
-    @Override
-    public TableDataInfo<SysConfigVO> selectConfigList(PageQuery pageQuery, SysConfigQuery query) {
-        IPage<SysConfigVO> page = configMapper.selectPage(pageQuery.build(), query);
-        return TableDataInfo.build(page);
-    }
-
-    @Override
-    public List<SysConfig> selectConfigList(SysConfigQuery query) {
-        return configMapper.selectList(query);
-    }
-
-    @Override
-    public int insertConfig(SysConfigSaveQuery config) {
-        SysConfig sysConfig = MapstructUtils.convert(config, SysConfig.class);
-        int row = configMapper.insert(sysConfig);
-        if (row > 0) {
-            redisCache.setCacheObject(getCacheKey(sysConfig.getConfigKey()), sysConfig.getConfigValue());
-        }
-        return row;
-    }
-
-    @Override
-    public int updateConfig(SysConfigSaveQuery config) {
-        SysConfig temp = configMapper.selectById(config.getConfigId());
-        if (!StringUtils.equals(temp.getConfigKey(), config.getConfigKey())) {
-            redisCache.deleteObject(getCacheKey(temp.getConfigKey()));
-        }
-
-        SysConfig sysConfig = MapstructUtils.convert(config, SysConfig.class);
-        int row = configMapper.updateById(sysConfig);
-        if (row > 0) {
-            redisCache.setCacheObject(getCacheKey(sysConfig.getConfigKey()), sysConfig.getConfigValue());
-        }
-        return row;
-    }
-
-    @Override
-    public void deleteConfigByIds(Long[] configIds) {
-        for (Long configId : configIds) {
-            SysConfig config = configMapper.selectById(configId);
-            if (StringUtils.equals(UserConstants.YES, config.getConfigType())) {
-                throw new ServiceException(String.format("内置参数【%1$s】不能删除 ", config.getConfigKey()));
-            }
-            configMapper.deleteById(configId);
-            redisCache.deleteObject(getCacheKey(config.getConfigKey()));
-        }
-    }
-
-    @Override
-    public void loadingConfigCache() {
-        List<SysConfig> configsList = configMapper.selectList();
-        for (SysConfig config : configsList) {
-            redisCache.setCacheObject(getCacheKey(config.getConfigKey()), config.getConfigValue());
-        }
-    }
-
-    @Override
-    public void clearConfigCache() {
-        Collection<String> keys = redisCache.keys(CacheConstants.SYS_CONFIG_KEY + "*");
-        redisCache.deleteObject(keys);
-    }
-
-    @Override
-    public void resetConfigCache() {
-        clearConfigCache();
-        loadingConfigCache();
-    }
-
-    @Override
-    public boolean checkConfigKeyUnique(Long configId, String configKey) {
-        long newConfigId = StringUtils.isNull(configId) ? -1L : configId;
-        SysConfigVO info = configMapper.selectOneByConfigKey(configKey);
-        if (StringUtils.isNotNull(info) && info.getConfigId() != newConfigId) {
-            return UserConstants.NOT_UNIQUE;
-        }
-        return UserConstants.UNIQUE;
+        SysConfig retConfig = configMapper.lambda().eq(SysConfig::getConfigKey, configKey).one();
+        return ObjectUtils.notNullGetter(retConfig, SysConfig::getConfigValue, StringUtils.EMPTY);
     }
 
     /**
-     * 设置cache key
+     * 获取注册开关
      *
-     * @param configKey 参数键
-     * @return 缓存键key
+     * @return true开启，false关闭
      */
-    private String getCacheKey(String configKey) {
-        return CacheConstants.SYS_CONFIG_KEY + configKey;
+    @Override
+    public boolean selectRegisterEnabled() {
+        return Convert.toBool(this.getConfigValue("sys.account.registerUser"));
+    }
+
+    /**
+     * 查询参数配置列表
+     *
+     * @param config 参数配置信息
+     * @return 参数配置集合
+     */
+    @Override
+    public List<SysConfigVo> selectConfigList(SysConfigBo config) {
+        LambdaQueryWrapper<SysConfig> lqw = buildQueryWrapper(config);
+        return configMapper.selectVoList(lqw);
+    }
+
+    /**
+     * 构造参数配置列表查询条件。
+     *
+     * @param bo 参数配置筛选条件
+     * @return 包含名称、键名、类型与时间区间的查询包装器
+     */
+    private LambdaQueryWrapper<SysConfig> buildQueryWrapper(SysConfigBo bo) {
+        Map<String, Object> params = bo.getParams();
+        return QueryBuilder.lambda(SysConfig.class)
+            .likeIfText(SysConfig::getConfigName, bo.getConfigName())
+            .eqIfText(SysConfig::getConfigType, bo.getConfigType())
+            .likeIfText(SysConfig::getConfigKey, bo.getConfigKey())
+            .betweenParams(SysConfig::getCreateTime, params, "beginTime", "endTime")
+            .orderByAsc(SysConfig::getConfigId)
+            .build();
+    }
+
+    /**
+     * 新增参数配置
+     *
+     * @param bo 参数配置信息
+     * @return 结果
+     */
+    @CachePut(cacheNames = CacheNames.SYS_CONFIG, key = "#bo.configKey")
+    @Override
+    public String insertConfig(SysConfigBo bo) {
+        SysConfig config = MapstructUtils.convert(bo, SysConfig.class);
+        int row = configMapper.insert(config);
+        if (row > 0) {
+            return config.getConfigValue();
+        }
+        throw new ServiceException("操作失败");
+    }
+
+    /**
+     * 修改参数配置
+     *
+     * @param bo 参数配置信息
+     * @return 结果
+     */
+    @CachePut(cacheNames = CacheNames.SYS_CONFIG, key = "#bo.configKey")
+    @Override
+    public String updateConfig(SysConfigBo bo) {
+        int row;
+        SysConfig config = MapstructUtils.convert(bo, SysConfig.class);
+        if (config.getConfigId() != null) {
+            SysConfig temp = configMapper.selectById(config.getConfigId());
+            if (ObjectUtil.isNotNull(temp) && !StringUtils.equals(temp.getConfigKey(), config.getConfigKey())) {
+                CacheUtils.evict(CacheNames.SYS_CONFIG, temp.getConfigKey());
+            }
+            row = configMapper.updateById(config);
+        } else {
+            CacheUtils.evict(CacheNames.SYS_CONFIG, config.getConfigKey());
+            row = configMapper.lambda()
+                .eq(SysConfig::getConfigKey, config.getConfigKey())
+                .updateCount(config);
+        }
+        if (row > 0) {
+            return config.getConfigValue();
+        }
+        throw new ServiceException("操作失败");
+    }
+
+    /**
+     * 批量删除参数信息
+     *
+     * @param configIds 需要删除的参数ID
+     */
+    @Override
+    public void deleteConfigByIds(Collection<Long> configIds) {
+        List<SysConfig> list = configMapper.selectByIds(configIds);
+        list.forEach(config -> {
+            if (StringUtils.equals(SystemConstants.YES, config.getConfigType())) {
+                throw new ServiceException("内置参数【{}】不能删除", config.getConfigKey());
+            }
+            CacheUtils.evict(CacheNames.SYS_CONFIG, config.getConfigKey());
+        });
+        configMapper.deleteByIds(configIds);
+    }
+
+    /**
+     * 重置参数缓存数据
+     */
+    @Override
+    public void resetConfigCache() {
+        CacheUtils.clear(CacheNames.SYS_CONFIG);
+    }
+
+    /**
+     * 校验参数键名是否唯一
+     *
+     * @param config 参数配置信息
+     * @return 结果
+     */
+    @Override
+    public boolean checkConfigKeyUnique(SysConfigBo config) {
+        boolean exist = configMapper.lambda()
+            .eq(SysConfig::getConfigKey, config.getConfigKey())
+            .neIfPresent(SysConfig::getConfigId, config.getConfigId())
+            .exists();
+        return !exist;
+    }
+
+    /**
+     * 根据参数 key 获取参数值
+     *
+     * @param configKey 参数 key
+     * @return 参数值
+     */
+    @Override
+    public String getConfigValue(String configKey) {
+        return SpringUtils.getAopProxy(this).selectConfigByKey(configKey);
+    }
+
+    /**
+     * 根据参数 key 获取 Map 类型的配置
+     *
+     * @param configKey 参数 key
+     * @return Dict 对象，如果配置为空或无法解析则返回空 Dict
+     */
+    @Override
+    public Dict getConfigMap(String configKey) {
+        String configValue = getConfigValue(configKey);
+        return JsonUtils.parseMap(configValue);
+    }
+
+    /**
+     * 根据参数 key 获取 Map 类型的配置列表
+     *
+     * @param configKey 参数 key
+     * @return Dict 列表，如果配置为空或无法解析则返回空列表
+     */
+    @Override
+    public List<Dict> getConfigArrayMap(String configKey) {
+        String configValue = getConfigValue(configKey);
+        return JsonUtils.parseArrayMap(configValue);
+    }
+
+    /**
+     * 根据参数 key 获取指定类型的配置对象
+     *
+     * @param configKey 参数 key
+     * @param clazz     目标对象类型
+     * @return 对象实例，如果配置为空或无法解析，返回 null
+     */
+    @Override
+    public <T> T getConfigObject(String configKey, Class<T> clazz) {
+        String configValue = getConfigValue(configKey);
+        return JsonUtils.parseObject(configValue, clazz);
+    }
+
+    /**
+     * 根据参数 key 获取指定类型的配置列表=
+     *
+     * @param configKey 参数 key
+     * @param clazz     目标元素类型
+     * @return 指定类型列表，如果配置为空或无法解析，返回空列表
+     */
+    @Override
+    public <T> List<T> getConfigArray(String configKey, Class<T> clazz) {
+        String configValue = getConfigValue(configKey);
+        return JsonUtils.parseArray(configValue, clazz);
     }
 
 }

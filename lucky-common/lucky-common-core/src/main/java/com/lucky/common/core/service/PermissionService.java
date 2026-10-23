@@ -3,25 +3,25 @@ package com.lucky.common.core.service;
 import java.util.Set;
 
 /**
- * 权限服务接口
+ * 用户权限处理
  *
- * @author lucky
+ * @author Lion Li
  */
 public interface PermissionService {
 
     /**
-     * 获取用户角色权限
+     * 获取角色数据权限
      *
-     * @param userId 用户ID
-     * @return 角色权限
+     * @param userId 用户id
+     * @return 角色权限信息
      */
     Set<String> getRolePermission(Long userId);
 
     /**
-     * 获取用户菜单权限
+     * 获取菜单数据权限
      *
-     * @param userId 用户ID
-     * @return 菜单权限
+     * @param userId 用户id
+     * @return 菜单权限信息
      */
     Set<String> getMenuPermission(Long userId);
 

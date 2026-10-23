@@ -5,15 +5,17 @@ import java.io.Serial;
 /**
  * 验证码失效异常类
  *
- * @author ruoyi
+ * @author lucky
  */
 public class CaptchaExpireException extends UserException {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 构造验证码失效异常。
+     */
     public CaptchaExpireException() {
-        super("user.jcaptcha.expire", null);
+        super("user.jcaptcha.expire");
     }
-
 }

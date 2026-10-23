@@ -1,21 +1,23 @@
 package com.lucky.system.controller.monitor;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.lucky.common.core.constant.CacheConstants;
+import com.baomidou.lock.annotation.Lock4j;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.constant.CacheNames;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
-import com.lucky.common.excel.utils.ExcelUtil;
+import com.lucky.common.excel.utils.ExcelBuilder;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
-import com.lucky.common.mybatis.core.controller.BaseController;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.common.redis.utils.RedisCache;
-import com.lucky.system.domain.SysLoginInfo;
-import com.lucky.system.domain.query.loginInfo.SysLoginInfoQuery;
-import com.lucky.system.domain.vo.loginInfo.SysLoginInfoVO;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.redis.utils.RedisUtils;
+import com.lucky.common.web.core.BaseController;
+import com.lucky.system.domain.bo.SysLoginInfoBo;
+import com.lucky.system.domain.vo.SysLoginInfoVo;
 import com.lucky.system.service.ISysLoginInfoService;
-import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,43 +25,50 @@ import java.util.List;
 /**
  * 系统访问记录
  *
- * @author ruoyi
+ * @author Lion Li
  */
+@Validated
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/monitor/loginInfo")
 public class SysLoginInfoController extends BaseController {
 
-    @Resource
-    private ISysLoginInfoService loginInfoService;
-
-    @Resource
-    private RedisCache redisCache;
+    private final ISysLoginInfoService loginInfoService;
 
     /**
-     * 获取登录日志列表
+     * 分页查询系统访问记录。
+     *
+     * @param loginInfo 查询条件
+     * @param pageQuery 分页参数
+     * @return 登录日志分页结果
      */
-    @SaCheckPermission("monitor:loginInfo:list")
+    @SaCheckPermission("monitor:logininfo:list")
     @GetMapping("/list")
-    public TableDataInfo<SysLoginInfoVO> list(PageQuery pageQuery, SysLoginInfoQuery query) {
-        return loginInfoService.selectLoginInfoList(pageQuery, query);
+    public R<PageResult<SysLoginInfoVo>> list(SysLoginInfoBo loginInfo, PageQuery pageQuery) {
+        return R.ok(loginInfoService.selectPageLoginInfoList(loginInfo, pageQuery));
     }
 
     /**
-     * 导出登录日志
+     * 导出系统访问记录列表。
+     *
+     * @param loginInfo 查询条件
+     * @param response  HTTP 响应
      */
     @Log(title = "登录日志", businessType = BusinessType.EXPORT)
-    @SaCheckPermission("monitor:loginInfo:export")
+    @SaCheckPermission("monitor:logininfo:export")
     @PostMapping("/export")
-    public void export(HttpServletResponse response, SysLoginInfoQuery query) {
-        List<SysLoginInfo> list = loginInfoService.selectLoginInfoList(query);
-        ExcelUtil<SysLoginInfo> util = new ExcelUtil<>(SysLoginInfo.class);
-        util.exportExcel(response, list, "登录日志");
+    public void export(SysLoginInfoBo loginInfo, HttpServletResponse response) {
+        List<SysLoginInfoVo> list = loginInfoService.selectLoginInfoList(loginInfo);
+        ExcelBuilder.of(list, SysLoginInfoVo.class).sheetName("登录日志").toResponse(response);
     }
 
     /**
-     * 删除登录日志
+     * 批量删除登录日志
+     *
+     * @param infoIds 日志ids
+     * @return 操作结果
      */
-    @SaCheckPermission("monitor:loginInfo:remove")
+    @SaCheckPermission("monitor:logininfo:remove")
     @Log(title = "登录日志", businessType = BusinessType.DELETE)
     @DeleteMapping("/{infoIds}")
     public R<Void> remove(@PathVariable Long[] infoIds) {
@@ -67,25 +76,33 @@ public class SysLoginInfoController extends BaseController {
     }
 
     /**
-     * 清空登录日志
+     * 清空系统访问记录。
+     *
+     * @return 操作结果
      */
-    @SaCheckPermission("monitor:loginInfo:remove")
+    @SaCheckPermission("monitor:logininfo:remove")
     @Log(title = "登录日志", businessType = BusinessType.CLEAN)
+    @Lock4j
     @DeleteMapping("/clean")
     public R<Void> clean() {
-        return toAjax(loginInfoService.cleanLoginInfo());
+        loginInfoService.cleanLoginInfo();
+        return R.ok();
     }
 
     /**
-     * 解锁账户
+     * 清除指定用户的登录失败锁定状态。
+     *
+     * @param userName 用户名
+     * @return 操作结果
      */
-    @SaCheckPermission("monitor:loginInfo:unlock")
+    @SaCheckPermission("monitor:logininfo:unlock")
     @Log(title = "账户解锁", businessType = BusinessType.OTHER)
+    @RepeatSubmit()
     @GetMapping("/unlock/{userName}")
-    public R<Void> unlock(@PathVariable String userName) {
-        String cacheKey = CacheConstants.PWD_ERR_CNT_KEY + userName;
-        if (redisCache.hasKey(cacheKey)) {
-            redisCache.deleteObject(cacheKey);
+    public R<Void> unlock(@PathVariable("userName") String userName) {
+        String loginName = CacheNames.PWD_ERR_CNT_KEY + userName;
+        if (RedisUtils.hasKey(loginName)) {
+            RedisUtils.deleteObject(loginName);
         }
         return R.ok();
     }

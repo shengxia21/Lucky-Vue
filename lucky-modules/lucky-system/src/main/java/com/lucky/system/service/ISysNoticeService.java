@@ -1,17 +1,27 @@
 package com.lucky.system.service;
 
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.query.notice.SysNoticeQuery;
-import com.lucky.system.domain.query.notice.SysNoticeSaveQuery;
-import com.lucky.system.domain.vo.notice.SysNoticeVO;
+import com.lucky.system.domain.bo.SysNoticeBo;
+import com.lucky.system.domain.vo.SysNoticeVo;
+
+import java.util.List;
 
 /**
  * 公告 服务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysNoticeService {
+
+    /**
+     * 分页查询通知公告列表
+     *
+     * @param notice    查询条件
+     * @param pageQuery 分页参数
+     * @return 通知公告分页列表
+     */
+    PageResult<SysNoticeVo> selectPageNoticeList(SysNoticeBo notice, PageQuery pageQuery);
 
     /**
      * 查询公告信息
@@ -19,32 +29,39 @@ public interface ISysNoticeService {
      * @param noticeId 公告ID
      * @return 公告信息
      */
-    SysNoticeVO selectNoticeById(Long noticeId);
+    SysNoticeVo selectNoticeById(Long noticeId);
 
     /**
      * 查询公告列表
      *
-     * @param pageQuery 分页参数
-     * @param query     公告查询对象
+     * @param notice 公告信息
      * @return 公告集合
      */
-    TableDataInfo<SysNoticeVO> selectNoticeList(PageQuery pageQuery, SysNoticeQuery query);
+    List<SysNoticeVo> selectNoticeList(SysNoticeBo notice);
 
     /**
      * 新增公告
      *
-     * @param notice 公告信息
+     * @param bo 公告信息
      * @return 结果
      */
-    int insertNotice(SysNoticeSaveQuery notice);
+    int insertNotice(SysNoticeBo bo);
 
     /**
      * 修改公告
      *
-     * @param notice 公告信息
+     * @param bo 公告信息
      * @return 结果
      */
-    int updateNotice(SysNoticeSaveQuery notice);
+    int updateNotice(SysNoticeBo bo);
+
+    /**
+     * 删除公告信息
+     *
+     * @param noticeId 公告ID
+     * @return 结果
+     */
+    int deleteNoticeById(Long noticeId);
 
     /**
      * 批量删除公告信息
@@ -53,13 +70,4 @@ public interface ISysNoticeService {
      * @return 结果
      */
     int deleteNoticeByIds(Long[] noticeIds);
-
-    /**
-     * 查询未读数量
-     *
-     * @param userId 用户ID
-     * @return 未读数量
-     */
-    Long selectUnreadCount(Long userId);
-
 }

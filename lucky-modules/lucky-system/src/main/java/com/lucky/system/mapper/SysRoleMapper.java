@@ -1,80 +1,98 @@
 package com.lucky.system.mapper;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.toolkit.Constants;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.github.yulichang.base.MPJBaseMapper;
+import org.apache.ibatis.annotations.Param;
 import com.lucky.common.mybatis.annotation.DataColumn;
 import com.lucky.common.mybatis.annotation.DataPermission;
-import com.lucky.common.mybatis.core.mapper.BaseMapperX;
+import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
+import com.lucky.common.mybatis.core.query.QueryBuilder;
 import com.lucky.system.domain.SysRole;
-import com.lucky.system.domain.query.role.SysRoleQuery;
-import org.apache.ibatis.annotations.Param;
+import com.lucky.system.domain.SysUserRole;
+import com.lucky.system.domain.vo.SysRoleVo;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 角色表 数据层
  *
- * @author lucky
+ * @author Lion Li
  */
-public interface SysRoleMapper extends BaseMapperX<SysRole, SysRole> {
+public interface SysRoleMapper extends BaseMapperPlus<SysRole, SysRoleVo>, MPJBaseMapper<SysRole> {
 
     /**
-     * 根据条件分页查询角色数据
+     * 分页查询角色列表
      *
-     * @param page  角色信息
-     * @param query 查询参数
-     * @return 角色数据集合信息
+     * @param page         分页对象
+     * @param queryWrapper 查询条件
+     * @return 包含角色信息的分页结果
      */
     @DataPermission({
-        @DataColumn(key = "deptName", value = "r.create_dept"),
-        @DataColumn(key = "userName", value = "r.create_by")
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
     })
-    IPage<SysRole> selectRoleList(IPage<SysRole> page, @Param("query") SysRoleQuery query);
+    default Page<SysRoleVo> selectPageRoleList(@Param("page") Page<SysRole> page, @Param(Constants.WRAPPER) Wrapper<SysRole> queryWrapper) {
+        return this.selectVoPage(page, queryWrapper);
+    }
 
     /**
      * 根据条件查询角色数据
      *
-     * @param query 查询参数
+     * @param queryWrapper 查询条件
      * @return 角色数据集合信息
      */
     @DataPermission({
-        @DataColumn(key = "deptName", value = "r.create_dept"),
-        @DataColumn(key = "userName", value = "r.create_by")
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
     })
-    List<SysRole> selectRoleList(@Param("query") SysRoleQuery query);
-
-    /**
-     * 根据用户ID查询角色
-     *
-     * @param userId 用户ID
-     * @return 角色列表
-     */
-    List<SysRole> selectRolePermissionByUserId(Long userId);
-
-    /**
-     * 根据用户ID获取角色选择框列表
-     *
-     * @param userId 用户ID
-     * @return 选中角色ID列表
-     */
-    List<Long> selectRoleListByUserId(Long userId);
-
-    /**
-     * 根据用户ID查询角色
-     *
-     * @param userName 用户名
-     * @return 角色列表
-     */
-    List<SysRole> selectRolesByUserName(String userName);
-
-    default SysRole checkRoleNameUnique(String roleName) {
-        return selectOne(Wrappers.<SysRole>lambdaQuery()
-                .eq(SysRole::getRoleName, roleName));
+    default List<SysRoleVo> selectRoleList(@Param(Constants.WRAPPER) Wrapper<SysRole> queryWrapper) {
+        return this.selectVoList(queryWrapper);
     }
 
-    default SysRole checkRoleKeyUnique(String roleKey) {
-        return selectOne(Wrappers.<SysRole>lambdaQuery()
-                .eq(SysRole::getRoleKey, roleKey));
+    /**
+     * 根据角色ID集合查询角色数量
+     *
+     * @param roleIds 角色ID列表
+     * @return 匹配的角色数量
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default long selectRoleCount(Collection<Long> roleIds) {
+        return this.lambda().in(SysRole::getRoleId, roleIds).count();
+    }
+
+    /**
+     * 根据角色ID查询角色信息
+     *
+     * @param roleId 角色ID
+     * @return 对应的角色信息
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default SysRoleVo selectRoleById(Long roleId) {
+        return this.selectVoById(roleId);
+    }
+
+    /**
+     * 根据用户ID查询角色
+     *
+     * @param userId 用户ID
+     * @return 角色列表
+     */
+    default List<SysRoleVo> selectRolesByUserId(Long userId) {
+        return this.selectJoinList(SysRoleVo.class, QueryBuilder.lambdaJoin("r", SysRole.class)
+            .select(SysRole::getRoleId, SysRole::getRoleName, SysRole::getRoleKey,
+                SysRole::getRoleSort, SysRole::getDataScope, SysRole::getStatus)
+            .leftJoin(SysUserRole.class, "sur", SysUserRole::getRoleId, SysRole::getRoleId)
+            .eq("sur", SysUserRole::getUserId, userId)
+            .build());
     }
 
 }

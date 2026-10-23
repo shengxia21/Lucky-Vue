@@ -3,7 +3,7 @@ package com.lucky.common.log.enums;
 /**
  * 操作人类别
  *
- * @author ruoyi
+ * @author lucky
  */
 public enum OperatorType {
     /**

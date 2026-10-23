@@ -1,41 +1,59 @@
 package com.lucky.common.web.filter;
 
-import com.lucky.common.core.enums.HttpMethod;
-import com.lucky.common.core.utils.StringUtils;
 import jakarta.servlet.*;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.web.config.properties.XssProperties;
+import org.springframework.http.HttpMethod;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 /**
- * 防止XSS攻击的过滤器(全局: 覆盖面广的兜底防线)
+ * 防止 XSS 攻击的过滤器，对非排除请求执行参数与请求体清洗。
  *
- * @author ruoyi
+ * @author lucky
  */
+@RequiredArgsConstructor
 public class XssFilter implements Filter {
+    /**
+     * 跳过 XSS 过滤的请求路径集合。
+     */
+    private final List<String> excludes = new ArrayList<>();
+
+    private final XssProperties properties;
 
     /**
-     * 排除链接
+     * 初始化过滤器并加载配置中的排除路径。
+     *
+     * @param filterConfig 过滤器配置
+     * @throws ServletException 过滤器初始化异常
      */
-    public List<String> excludes = new ArrayList<>();
-
     @Override
-    public void init(FilterConfig filterConfig) {
-        String tempExcludes = filterConfig.getInitParameter("excludes");
-        if (StringUtils.isNotEmpty(tempExcludes)) {
-            String[] urls = tempExcludes.split(",");
-            Collections.addAll(excludes, urls);
+    public void init(FilterConfig filterConfig) throws ServletException {
+        if (properties.getExcludeUrls() != null) {
+            excludes.addAll(properties.getExcludeUrls());
         }
     }
 
+    /**
+     * 对请求执行 XSS 包装处理，命中排除规则时直接放行。
+     *
+     * @param request  原始请求
+     * @param response 当前响应
+     * @param chain    过滤器链
+     * @throws IOException      IO 异常
+     * @throws ServletException Servlet 异常
+     */
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-            throws IOException, ServletException {
+        throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
-        if (handleExcludeURL(req)) {
+        HttpServletResponse resp = (HttpServletResponse) response;
+        if (handleExcludeURL(req, resp)) {
             chain.doFilter(request, response);
             return;
         }
@@ -43,7 +61,14 @@ public class XssFilter implements Filter {
         chain.doFilter(xssRequest, response);
     }
 
-    private boolean handleExcludeURL(HttpServletRequest request) {
+    /**
+     * 判断当前请求是否需要跳过 XSS 过滤。
+     *
+     * @param request  当前请求
+     * @param response 当前响应
+     * @return true 表示跳过过滤
+     */
+    private boolean handleExcludeURL(HttpServletRequest request, HttpServletResponse response) {
         String url = request.getServletPath();
         String method = request.getMethod();
         // GET DELETE 不过滤
@@ -53,9 +78,11 @@ public class XssFilter implements Filter {
         return StringUtils.matches(url, excludes);
     }
 
+    /**
+     * 过滤器销毁入口，当前无额外资源需要释放。
+     */
     @Override
     public void destroy() {
 
     }
-
 }

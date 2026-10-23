@@ -8,8 +8,9 @@ import lombok.Data;
 /**
  * 角色和部门关联 sys_role_dept
  *
- * @author ruoyi
+ * @author Lion Li
  */
+
 @Data
 @TableName("sys_role_dept")
 public class SysRoleDept {

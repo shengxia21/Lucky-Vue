@@ -8,8 +8,9 @@ import lombok.Data;
 /**
  * 用户和岗位关联 sys_user_post
  *
- * @author ruoyi
+ * @author Lion Li
  */
+
 @Data
 @TableName("sys_user_post")
 public class SysUserPost {

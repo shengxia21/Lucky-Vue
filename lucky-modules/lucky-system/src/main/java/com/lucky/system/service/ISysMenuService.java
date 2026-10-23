@@ -1,35 +1,39 @@
 package com.lucky.system.service;
 
+import cn.hutool.core.lang.tree.Tree;
 import com.lucky.system.domain.SysMenu;
-import com.lucky.system.domain.query.menu.SysMenuQuery;
-import com.lucky.system.domain.query.menu.SysMenuSaveQuery;
+import com.lucky.system.domain.bo.SysMenuBo;
 import com.lucky.system.domain.vo.RouterVo;
-import com.lucky.system.domain.vo.TreeSelect;
+import com.lucky.system.domain.vo.SysMenuVo;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * 菜单 业务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysMenuService {
 
     /**
      * 根据用户查询系统菜单列表
      *
+     * @param userId 用户ID
      * @return 菜单列表
      */
-    List<SysMenu> selectMenuList();
+    List<SysMenuVo> selectMenuList(Long userId);
 
     /**
      * 根据用户查询系统菜单列表
      *
-     * @param query 菜单信息
+     * @param menu   菜单信息
+     * @param userId 用户ID
      * @return 菜单列表
      */
-    List<SysMenu> selectMenuList(SysMenuQuery query);
+    List<SysMenuVo> selectMenuList(SysMenuBo menu, Long userId);
 
     /**
      * 根据用户ID查询权限
@@ -40,11 +44,28 @@ public interface ISysMenuService {
     Set<String> selectMenuPermsByUserId(Long userId);
 
     /**
-     * 查询当前用户菜单树信息
+     * 根据角色ID查询权限
      *
+     * @param roleId 角色ID
+     * @return 权限列表
+     */
+    Set<String> selectMenuPermsByRoleId(Long roleId);
+
+    /**
+     * 根据角色ID列表批量查询权限
+     *
+     * @param roleIds 角色ID列表
+     * @return 角色权限映射
+     */
+    Map<Long, Set<String>> selectMenuPermsByRoleIds(Collection<Long> roleIds);
+
+    /**
+     * 根据用户ID查询菜单树信息
+     *
+     * @param userId 用户ID
      * @return 菜单列表
      */
-    List<SysMenu> selectMenuTreeByCurrentUserId();
+    List<SysMenu> selectMenuTreeByUserId(Long userId);
 
     /**
      * 根据角色ID查询菜单树信息
@@ -63,20 +84,12 @@ public interface ISysMenuService {
     List<RouterVo> buildMenus(List<SysMenu> menus);
 
     /**
-     * 构建前端所需要树结构
-     *
-     * @param menus 菜单列表
-     * @return 树结构列表
-     */
-    List<SysMenu> buildMenuTree(List<SysMenu> menus);
-
-    /**
      * 构建前端所需要下拉树结构
      *
      * @param menus 菜单列表
      * @return 下拉树结构列表
      */
-    List<TreeSelect> buildMenuTreeSelect(List<SysMenu> menus);
+    List<Tree<Long>> buildMenuTreeSelect(List<SysMenuVo> menus);
 
     /**
      * 根据菜单ID查询信息
@@ -84,7 +97,7 @@ public interface ISysMenuService {
      * @param menuId 菜单ID
      * @return 菜单信息
      */
-    SysMenu selectMenuById(Long menuId);
+    SysMenuVo selectMenuById(Long menuId);
 
     /**
      * 是否存在菜单子节点
@@ -93,6 +106,14 @@ public interface ISysMenuService {
      * @return 结果 true 存在 false 不存在
      */
     boolean hasChildByMenuId(Long menuId);
+
+    /**
+     * 是否存在菜单子节点
+     *
+     * @param menuIds 菜单ID列表
+     * @return 结果 true 存在 false 不存在
+     */
+    boolean hasChildByMenuId(Collection<Long> menuIds);
 
     /**
      * 查询菜单是否存在角色
@@ -105,26 +126,18 @@ public interface ISysMenuService {
     /**
      * 新增保存菜单信息
      *
-     * @param menu 菜单信息
+     * @param bo 菜单信息
      * @return 结果
      */
-    int insertMenu(SysMenuSaveQuery menu);
+    int insertMenu(SysMenuBo bo);
 
     /**
      * 修改保存菜单信息
      *
-     * @param menu 菜单信息
+     * @param bo 菜单信息
      * @return 结果
      */
-    int updateMenu(SysMenuSaveQuery menu);
-
-    /**
-     * 保存菜单排序
-     *
-     * @param menuIds   菜单ID
-     * @param orderNums 排序ID
-     */
-    void updateMenuSort(String[] menuIds, String[] orderNums);
+    int updateMenu(SysMenuBo bo);
 
     /**
      * 删除菜单管理信息
@@ -135,12 +148,19 @@ public interface ISysMenuService {
     int deleteMenuById(Long menuId);
 
     /**
+     * 批量删除菜单管理信息
+     *
+     * @param menuIds 菜单ID列表
+     */
+    void deleteMenuById(Collection<Long> menuIds);
+
+    /**
      * 校验菜单名称是否唯一
      *
      * @param menu 菜单信息
      * @return 结果
      */
-    boolean checkMenuNameUnique(SysMenuSaveQuery menu);
+    boolean checkMenuNameUnique(SysMenuBo menu);
 
     /**
      * 校验路由组合是否唯一
@@ -148,6 +168,6 @@ public interface ISysMenuService {
      * @param menu 菜单信息
      * @return 结果
      */
-    boolean checkRouteConfigUnique(SysMenuSaveQuery menu);
+    boolean checkRouteConfigUnique(SysMenuBo menu);
 
 }

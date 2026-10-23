@@ -1,24 +1,33 @@
 package com.lucky.common.core.domain.model;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
+import java.io.Serial;
+import java.io.Serializable;
+
 /**
- * 用户登录对象
+ * 通用登录请求对象，封装客户端、授权类型和验证码信息。
  *
- * @author ruoyi
+ * @author Lion Li
  */
 @Data
-public class LoginBody {
+public class LoginBody implements Serializable {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
 
     /**
-     * 用户名
+     * 客户端id
      */
-    private String username;
+    @NotBlank(message = "{auth.clientid.not.blank}")
+    private String clientId;
 
     /**
-     * 用户密码
+     * 授权类型
      */
-    private String password;
+    @NotBlank(message = "{auth.grant.type.not.blank}")
+    private String grantType;
 
     /**
      * 验证码
@@ -26,7 +35,7 @@ public class LoginBody {
     private String code;
 
     /**
-     * 唯一标识
+     * 验证码唯一标识。
      */
     private String uuid;
 

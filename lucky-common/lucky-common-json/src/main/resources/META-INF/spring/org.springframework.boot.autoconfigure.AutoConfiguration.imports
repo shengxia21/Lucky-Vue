@@ -1,0 +1,2 @@
+com.lucky.common.json.config.JacksonConfig
+com.lucky.common.json.config.JsonEnhancementConfig

@@ -1,165 +1,322 @@
 package com.lucky.system.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.lucky.common.core.constant.UserConstants;
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjectUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.constant.CacheNames;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.dto.DictDataDTO;
-import com.lucky.common.core.enums.DataStatus;
+import com.lucky.common.core.domain.dto.DictTypeDTO;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.service.DictService;
 import com.lucky.common.core.utils.MapstructUtils;
+import com.lucky.common.core.utils.SpringUtils;
+import com.lucky.common.core.utils.StreamUtils;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
+import com.lucky.common.mybatis.core.query.QueryBuilder;
+import com.lucky.common.redis.utils.CacheUtils;
 import com.lucky.system.domain.SysDictData;
 import com.lucky.system.domain.SysDictType;
-import com.lucky.system.domain.query.dict.SysDictDataQuery;
-import com.lucky.system.domain.query.dict.SysDictTypeQuery;
-import com.lucky.system.domain.query.dict.SysDictTypeSaveQuery;
-import com.lucky.system.domain.vo.dict.SysDictDataVO;
-import com.lucky.system.domain.vo.dict.SysDictTypeVO;
+import com.lucky.system.domain.bo.SysDictTypeBo;
+import com.lucky.system.domain.vo.SysDictDataVo;
+import com.lucky.system.domain.vo.SysDictTypeVo;
 import com.lucky.system.mapper.SysDictDataMapper;
 import com.lucky.system.mapper.SysDictTypeMapper;
 import com.lucky.system.service.ISysDictTypeService;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.Resource;
+import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * 字典 业务层处理
  *
- * @author lucky
+ * @author Lion Li
  */
+@RequiredArgsConstructor
 @Service
-public class SysDictTypeServiceImpl implements ISysDictTypeService {
+public class SysDictTypeServiceImpl implements ISysDictTypeService, DictService {
 
-    @Resource
-    private SysDictTypeMapper dictTypeMapper;
-
-    @Resource
-    private SysDictDataMapper dictDataMapper;
-
-    @Resource
-    private DictService dictService;
+    private final SysDictTypeMapper dictTypeMapper;
+    private final SysDictDataMapper dictDataMapper;
 
     /**
-     * 项目启动时，初始化字典到缓存
+     * 分页查询字典类型列表
+     *
+     * @param dictType  查询条件
+     * @param pageQuery 分页参数
+     * @return 字典类型分页列表
      */
-    @PostConstruct
-    public void init() {
-        loadingDictCache();
+    @Override
+    public PageResult<SysDictTypeVo> selectPageDictTypeList(SysDictTypeBo dictType, PageQuery pageQuery) {
+        LambdaQueryWrapper<SysDictType> lqw = buildQueryWrapper(dictType);
+        Page<SysDictTypeVo> page = dictTypeMapper.selectVoPage(pageQuery.build(), lqw);
+        return PageResult.build(page.getRecords(), page.getTotal());
     }
 
+    /**
+     * 根据条件分页查询字典类型
+     *
+     * @param dictType 字典类型信息
+     * @return 字典类型集合信息
+     */
     @Override
-    public SysDictTypeVO selectDictTypeById(Long dictId) {
-        return dictTypeMapper.selectVoById(dictId);
+    public List<SysDictTypeVo> selectDictTypeList(SysDictTypeBo dictType) {
+        LambdaQueryWrapper<SysDictType> lqw = buildQueryWrapper(dictType);
+        return dictTypeMapper.selectVoList(lqw);
     }
 
-    @Override
-    public TableDataInfo<SysDictTypeVO> selectDictTypeList(PageQuery pageQuery, SysDictTypeQuery query) {
-        IPage<SysDictTypeVO> page = dictTypeMapper.selectPage(pageQuery.build(), query);
-        return TableDataInfo.build(page);
+    /**
+     * 构造字典类型列表查询条件。
+     *
+     * @param bo 字典类型筛选条件
+     * @return 包含名称、类型与创建时间区间的查询包装器
+     */
+    private LambdaQueryWrapper<SysDictType> buildQueryWrapper(SysDictTypeBo bo) {
+        return QueryBuilder.lambda(SysDictType.class)
+            .likeIfText(SysDictType::getDictName, bo.getDictName())
+            .likeIfText(SysDictType::getDictType, bo.getDictType())
+            .orderByAsc(SysDictType::getDictId)
+            .build();
     }
 
+    /**
+     * 根据所有字典类型
+     *
+     * @return 字典类型集合信息
+     */
     @Override
-    public List<SysDictType> selectDictTypeList(SysDictTypeQuery query) {
-        return dictTypeMapper.selectList(query);
-    }
-
-    @Override
-    public List<SysDictTypeVO> selectDictTypeAll() {
+    public List<SysDictTypeVo> selectDictTypeAll() {
         return dictTypeMapper.selectVoList();
     }
 
+    /**
+     * 根据字典类型查询字典数据
+     *
+     * @param dictType 字典类型
+     * @return 字典数据集合信息
+     */
+    @Cacheable(cacheNames = CacheNames.SYS_DICT, key = "#dictType")
     @Override
-    public List<SysDictDataVO> selectDictDataByType(String dictType) {
-        List<DictDataDTO> dictDatas = dictService.getDictCache(dictType);
-        if (StringUtils.isNotEmpty(dictDatas)) {
-            List<SysDictData> convertList = BeanUtil.copyToList(dictDatas, SysDictData.class);
-            return MapstructUtils.convert(convertList, SysDictDataVO.class);
-        }
-        List<SysDictData> sysDictData = dictDataMapper.selectListByType(dictType);
-        if (StringUtils.isNotEmpty(sysDictData)) {
-            List<DictDataDTO> convertList = BeanUtil.copyToList(sysDictData, DictDataDTO.class);
-            dictService.setDictCache(dictType, convertList);
-            return MapstructUtils.convert(sysDictData, SysDictDataVO.class);
-        }
-        return null;
+    public List<SysDictDataVo> selectDictDataByType(String dictType) {
+        List<SysDictDataVo> dictDatas = dictDataMapper.selectDictDataByType(dictType);
+        return CollUtil.isNotEmpty(dictDatas) ? dictDatas : Collections.emptyList();
     }
 
+    /**
+     * 根据字典类型ID查询信息
+     *
+     * @param dictId 字典类型ID
+     * @return 字典类型
+     */
     @Override
-    public void deleteDictTypeByIds(Long[] dictIds) {
-        for (Long dictId : dictIds) {
-            SysDictType dictType = dictTypeMapper.selectById(dictId);
-            if (dictDataMapper.countByType(dictType.getDictType()) > 0) {
-                throw new ServiceException(String.format("%1$s已分配,不能删除", dictType.getDictName()));
+    public SysDictTypeVo selectDictTypeById(Long dictId) {
+        return dictTypeMapper.selectVoById(dictId);
+    }
+
+    /**
+     * 根据字典类型查询信息
+     *
+     * @param dictType 字典类型
+     * @return 字典类型
+     */
+    @Cacheable(cacheNames = CacheNames.SYS_DICT_TYPE, key = "#dictType")
+    @Override
+    public SysDictTypeVo selectDictTypeByType(String dictType) {
+        return dictTypeMapper.lambda().eq(SysDictType::getDictType, dictType).voOne();
+    }
+
+    /**
+     * 批量删除字典类型信息
+     *
+     * @param dictIds 需要删除的字典ID
+     */
+    @Override
+    public void deleteDictTypeByIds(Collection<Long> dictIds) {
+        List<SysDictType> list = dictTypeMapper.selectByIds(dictIds);
+        list.forEach(x -> {
+            boolean assigned = dictDataMapper.lambda().eq(SysDictData::getDictType, x.getDictType()).exists();
+            if (assigned) {
+                throw new ServiceException("{}已分配,不能删除", x.getDictName());
             }
-            dictTypeMapper.deleteById(dictId);
-            dictService.removeDictCache(dictType.getDictType());
-        }
+        });
+        dictTypeMapper.deleteByIds(dictIds);
+        list.forEach(x -> {
+            CacheUtils.evict(CacheNames.SYS_DICT, x.getDictType());
+            CacheUtils.evict(CacheNames.SYS_DICT_TYPE, x.getDictType());
+        });
     }
 
-    @Override
-    public void loadingDictCache() {
-        SysDictDataQuery query = new SysDictDataQuery();
-        query.setStatus(DataStatus.OK.getCode());
-        Map<String, List<SysDictData>> dictDataMap = dictDataMapper.selectList(query).stream().collect(Collectors.groupingBy(SysDictData::getDictType));
-        for (Map.Entry<String, List<SysDictData>> entry : dictDataMap.entrySet()) {
-            List<DictDataDTO> dtoList = BeanUtil.copyToList(entry.getValue(), DictDataDTO.class);
-            dictService.setDictCache(entry.getKey(), dtoList.stream().sorted(Comparator.comparing(DictDataDTO::getDictSort)).collect(Collectors.toList()));
-        }
-    }
-
-    @Override
-    public void clearDictCache() {
-        dictService.clearDictCache();
-    }
-
+    /**
+     * 重置字典缓存数据
+     */
     @Override
     public void resetDictCache() {
-        clearDictCache();
-        loadingDictCache();
+        CacheUtils.clear(CacheNames.SYS_DICT);
+        CacheUtils.clear(CacheNames.SYS_DICT_TYPE);
     }
 
+    /**
+     * 新增保存字典类型信息
+     *
+     * @param bo 字典类型信息
+     * @return 结果
+     */
+    @CachePut(cacheNames = CacheNames.SYS_DICT, key = "#bo.dictType")
     @Override
-    public int insertDictType(SysDictTypeSaveQuery dictType) {
-        SysDictType sysDictType = MapstructUtils.convert(dictType, SysDictType.class);
-        int row = dictTypeMapper.insert(sysDictType);
+    public List<SysDictDataVo> insertDictType(SysDictTypeBo bo) {
+        SysDictType dict = MapstructUtils.convert(bo, SysDictType.class);
+        int row = dictTypeMapper.insert(dict);
         if (row > 0) {
-            dictService.setDictCache(dictType.getDictType(), null);
+            // 新增 type 下无 data 数据 返回空防止缓存穿透
+            return new ArrayList<>();
         }
-        return row;
+        throw new ServiceException("操作失败");
     }
 
+    /**
+     * 修改保存字典类型信息
+     *
+     * @param bo 字典类型信息
+     * @return 结果
+     */
+    @CachePut(cacheNames = CacheNames.SYS_DICT, key = "#bo.dictType")
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public int updateDictType(SysDictTypeSaveQuery dictType) {
-        SysDictType oldDict = dictTypeMapper.selectById(dictType.getDictId());
-        dictDataMapper.updateByDictType(oldDict.getDictType(), dictType.getDictType());
-        SysDictType sysDictType = MapstructUtils.convert(dictType, SysDictType.class);
-        int row = dictTypeMapper.updateById(sysDictType);
+    public List<SysDictDataVo> updateDictType(SysDictTypeBo bo) {
+        SysDictType dict = MapstructUtils.convert(bo, SysDictType.class);
+        SysDictType oldDict = dictTypeMapper.selectById(dict.getDictId());
+        dictDataMapper.lambda()
+            .set(SysDictData::getDictType, dict.getDictType())
+            .eq(SysDictData::getDictType, oldDict.getDictType())
+            .update();
+        int row = dictTypeMapper.updateById(dict);
         if (row > 0) {
-            List<SysDictData> dictDatas = dictDataMapper.selectListByType(dictType.getDictType());
-            List<DictDataDTO> convertList = BeanUtil.copyToList(dictDatas, DictDataDTO.class);
-            dictService.setDictCache(dictType.getDictType(), convertList);
+            CacheUtils.evict(CacheNames.SYS_DICT, oldDict.getDictType());
+            CacheUtils.evict(CacheNames.SYS_DICT_TYPE, oldDict.getDictType());
+            return dictDataMapper.selectDictDataByType(dict.getDictType());
         }
-        return row;
+        throw new ServiceException("操作失败");
     }
 
+    /**
+     * 校验字典类型称是否唯一
+     *
+     * @param dictType 字典类型
+     * @return 结果
+     */
     @Override
-    public boolean checkDictTypeUnique(Long dictId, String dictType) {
-        long newDictId = StringUtils.isNull(dictId) ? -1L : dictId;
-        SysDictTypeVO sysDictType = dictTypeMapper.checkDictTypeUnique(dictType);
-        if (StringUtils.isNotNull(sysDictType) && sysDictType.getDictId() != newDictId) {
-            return UserConstants.NOT_UNIQUE;
+    public boolean checkDictTypeUnique(SysDictTypeBo dictType) {
+        boolean exist = dictTypeMapper.lambda()
+            .eq(SysDictType::getDictType, dictType.getDictType())
+            .neIfPresent(SysDictType::getDictId, dictType.getDictId())
+            .exists();
+        return !exist;
+    }
+
+    /**
+     * 根据字典类型和字典值获取字典标签
+     *
+     * @param dictType  字典类型
+     * @param dictValue 字典值
+     * @param separator 分隔符
+     * @return 转换后的字典标签，支持按分隔符批量转换
+     */
+    @Override
+    public String getDictLabel(String dictType, String dictValue, String separator) {
+        List<SysDictDataVo> datas = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
+        if (CollUtil.isEmpty(datas)) {
+            return StringUtils.EMPTY;
         }
-        return UserConstants.UNIQUE;
+        Map<String, String> map = StreamUtils.toMap(datas, SysDictDataVo::getDictValue, SysDictDataVo::getDictLabel);
+        if (StringUtils.containsAny(dictValue, separator)) {
+            return Arrays.stream(dictValue.split(separator))
+                .map(v -> map.getOrDefault(v, StringUtils.EMPTY))
+                .collect(Collectors.joining(separator));
+        } else {
+            return map.getOrDefault(dictValue, StringUtils.EMPTY);
+        }
+    }
+
+    /**
+     * 根据字典类型和字典标签获取字典值
+     *
+     * @param dictType  字典类型
+     * @param dictLabel 字典标签
+     * @param separator 分隔符
+     * @return 转换后的字典值，支持按分隔符批量转换
+     */
+    @Override
+    public String getDictValue(String dictType, String dictLabel, String separator) {
+        List<SysDictDataVo> datas = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
+        if (CollUtil.isEmpty(datas)) {
+            return StringUtils.EMPTY;
+        }
+        Map<String, String> map = StreamUtils.toMap(datas, SysDictDataVo::getDictLabel, SysDictDataVo::getDictValue);
+        if (StringUtils.containsAny(dictLabel, separator)) {
+            return Arrays.stream(dictLabel.split(separator))
+                .map(l -> map.getOrDefault(l, StringUtils.EMPTY))
+                .collect(Collectors.joining(separator));
+        } else {
+            return map.getOrDefault(dictLabel, StringUtils.EMPTY);
+        }
+    }
+
+    /**
+     * 获取字典下所有的字典值与标签
+     *
+     * @param dictType 字典类型
+     * @return dictValue为key，dictLabel为值组成的Map
+     */
+    @Override
+    public Map<String, String> getAllDictByDictType(String dictType) {
+        List<SysDictDataVo> list = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
+        if (CollUtil.isEmpty(list)) {
+            return new HashMap<>();
+        }
+        // 保证顺序
+        LinkedHashMap<String, String> map = new LinkedHashMap<>();
+        for (SysDictDataVo vo : list) {
+            map.put(vo.getDictValue(), vo.getDictLabel());
+        }
+        return map;
+    }
+
+    /**
+     * 根据字典类型查询详细信息
+     *
+     * @param dictType 字典类型
+     * @return 字典类型详细信息
+     */
+    @Override
+    public DictTypeDTO getDictType(String dictType) {
+        SysDictTypeVo vo = SpringUtils.getAopProxy(this).selectDictTypeByType(dictType);
+        if (ObjectUtil.isNull(vo)) {
+            return null;
+        }
+        return BeanUtil.toBean(vo, DictTypeDTO.class);
+    }
+
+    /**
+     * 根据字典类型查询字典数据列表
+     *
+     * @param dictType 字典类型
+     * @return 字典数据列表
+     */
+    @Override
+    public List<DictDataDTO> getDictData(String dictType) {
+        List<SysDictDataVo> list = SpringUtils.getAopProxy(this).selectDictDataByType(dictType);
+        if (CollUtil.isEmpty(list)) {
+            return new ArrayList<>();
+        }
+        return BeanUtil.copyToList(list, DictDataDTO.class);
     }
 
 }

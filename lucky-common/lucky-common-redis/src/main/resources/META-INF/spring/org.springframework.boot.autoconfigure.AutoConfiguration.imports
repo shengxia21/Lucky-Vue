@@ -1,3 +1,5 @@
 com.lucky.common.redis.config.RedisConfig
-com.lucky.common.redis.aspectj.RateLimiterAspect
-com.lucky.common.redis.utils.RedisCache
+com.lucky.common.redis.config.CacheConfig
+com.lucky.common.redis.config.IdempotentConfig
+com.lucky.common.redis.config.RateLimiterConfig
+com.lucky.common.redis.config.Lock4jConfig

@@ -1,19 +1,20 @@
 package com.lucky.system.controller.monitor;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.baomidou.lock.annotation.Lock4j;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
-import com.lucky.common.excel.utils.ExcelUtil;
+import com.lucky.common.excel.utils.ExcelBuilder;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
-import com.lucky.common.mybatis.core.controller.BaseController;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysOperLog;
-import com.lucky.system.domain.query.operLog.SysOperLogQuery;
-import com.lucky.system.domain.vo.operLog.SysOperLogVO;
+import com.lucky.common.web.core.BaseController;
+import com.lucky.system.domain.bo.SysOperLogBo;
+import com.lucky.system.domain.vo.SysOperLogVo;
 import com.lucky.system.service.ISysOperLogService;
-import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,54 +22,67 @@ import java.util.List;
 /**
  * 操作日志记录
  *
- * @author ruoyi
+ * @author Lion Li
  */
+@Validated
+@RequiredArgsConstructor
 @RestController
-@RequestMapping("/monitor/operLog")
-public class SysOperLogController extends BaseController {
+@RequestMapping("/monitor/operlog")
+public class SysOperlogController extends BaseController {
 
-    @Resource
-    private ISysOperLogService operLogService;
+    private final ISysOperLogService operLogService;
 
     /**
-     * 查询操作日志列表
+     * 分页查询操作日志记录。
+     *
+     * @param operLog   查询条件
+     * @param pageQuery 分页参数
+     * @return 操作日志分页结果
      */
-    @SaCheckPermission("monitor:operLog:list")
+    @SaCheckPermission("monitor:operlog:list")
     @GetMapping("/list")
-    public TableDataInfo<SysOperLogVO> list(PageQuery pageQuery, SysOperLogQuery query) {
-        return operLogService.selectOperLogList(pageQuery, query);
+    public R<PageResult<SysOperLogVo>> list(SysOperLogBo operLog, PageQuery pageQuery) {
+        return R.ok(operLogService.selectPageOperLogList(operLog, pageQuery));
     }
 
     /**
-     * 导出操作日志列表
+     * 导出操作日志记录列表。
+     *
+     * @param operLog  查询条件
+     * @param response HTTP 响应
      */
     @Log(title = "操作日志", businessType = BusinessType.EXPORT)
-    @SaCheckPermission("monitor:operLog:export")
+    @SaCheckPermission("monitor:operlog:export")
     @PostMapping("/export")
-    public void export(HttpServletResponse response, SysOperLogQuery query) {
-        List<SysOperLog> list = operLogService.selectOperLogList(query);
-        ExcelUtil<SysOperLog> util = new ExcelUtil<>(SysOperLog.class);
-        util.exportExcel(response, list, "操作日志");
+    public void export(SysOperLogBo operLog, HttpServletResponse response) {
+        List<SysOperLogVo> list = operLogService.selectOperLogList(operLog);
+        ExcelBuilder.of(list, SysOperLogVo.class).sheetName("操作日志").toResponse(response);
     }
 
     /**
-     * 删除操作日志
+     * 批量删除操作日志记录
+     *
+     * @param operIds 日志ids
+     * @return 操作结果
      */
     @Log(title = "操作日志", businessType = BusinessType.DELETE)
-    @SaCheckPermission("monitor:operLog:remove")
+    @SaCheckPermission("monitor:operlog:remove")
     @DeleteMapping("/{operIds}")
     public R<Void> remove(@PathVariable Long[] operIds) {
         return toAjax(operLogService.deleteOperLogByIds(operIds));
     }
 
     /**
-     * 清空操作日志
+     * 清空操作日志记录。
+     *
+     * @return 操作结果
      */
     @Log(title = "操作日志", businessType = BusinessType.CLEAN)
-    @SaCheckPermission("monitor:operLog:remove")
+    @SaCheckPermission("monitor:operlog:remove")
+    @Lock4j
     @DeleteMapping("/clean")
     public R<Void> clean() {
-        return toAjax(operLogService.cleanOperLog());
+        operLogService.cleanOperLog();
+        return R.ok();
     }
-
 }

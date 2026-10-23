@@ -1,2 +1,2 @@
-com.lucky.common.security.config.SaTokenConfig
+com.lucky.common.security.handler.AllUrlHandler
 com.lucky.common.security.config.SecurityConfig

@@ -1,27 +1,37 @@
 package com.lucky.system.service;
 
-import com.lucky.system.domain.SysDept;
-import com.lucky.system.domain.query.dept.SysDeptQuery;
-import com.lucky.system.domain.query.dept.SysDeptSaveQuery;
-import com.lucky.system.domain.vo.TreeSelect;
-import com.lucky.system.domain.vo.dept.SysDeptVO;
+import cn.hutool.core.lang.tree.Tree;
+import com.lucky.common.core.domain.PageResult;
+import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.system.domain.bo.SysDeptBo;
+import com.lucky.system.domain.vo.SysDeptVo;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 部门管理 服务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysDeptService {
 
     /**
-     * 查询部门管理数据
+     * 分页查询部门管理数据
      *
-     * @param query 部门信息
+     * @param dept      部门信息
+     * @param pageQuery 分页对象
      * @return 部门信息集合
      */
-    List<SysDeptVO> selectDeptList(SysDeptQuery query);
+    PageResult<SysDeptVo> selectPageDeptList(SysDeptBo dept, PageQuery pageQuery);
+
+    /**
+     * 查询部门管理数据
+     *
+     * @param dept 部门信息
+     * @return 部门信息集合
+     */
+    List<SysDeptVo> selectDeptList(SysDeptBo dept);
 
     /**
      * 查询部门树结构信息
@@ -29,15 +39,7 @@ public interface ISysDeptService {
      * @param dept 部门信息
      * @return 部门树信息集合
      */
-    List<TreeSelect> selectDeptTreeList(SysDeptQuery dept);
-
-    /**
-     * 构建前端所需要树结构
-     *
-     * @param depts 部门列表
-     * @return 树结构列表
-     */
-    List<SysDept> buildDeptTree(List<SysDept> depts);
+    List<Tree<Long>> selectDeptTreeList(SysDeptBo dept);
 
     /**
      * 构建前端所需要下拉树结构
@@ -45,7 +47,7 @@ public interface ISysDeptService {
      * @param depts 部门列表
      * @return 下拉树结构列表
      */
-    List<TreeSelect> buildDeptTreeSelect(List<SysDept> depts);
+    List<Tree<Long>> buildDeptTreeSelect(List<SysDeptVo> depts);
 
     /**
      * 根据角色ID查询部门树信息
@@ -61,15 +63,23 @@ public interface ISysDeptService {
      * @param deptId 部门ID
      * @return 部门信息
      */
-    SysDeptVO selectDeptById(Long deptId);
+    SysDeptVo selectDeptById(Long deptId);
 
     /**
-     * 根据ID查询所有子部门（正常状态）
+     * 通过部门ID串查询部门
+     *
+     * @param deptIds 部门id串
+     * @return 部门列表信息
+     */
+    List<SysDeptVo> selectDeptByIds(Collection<Long> deptIds);
+
+    /**
+     * 根据ID查询所有子部门数（正常状态）
      *
      * @param deptId 部门ID
      * @return 子部门数
      */
-    Long selectNormalChildrenDeptById(Long deptId);
+    long selectNormalChildrenDeptById(Long deptId);
 
     /**
      * 是否存在部门子节点
@@ -93,7 +103,7 @@ public interface ISysDeptService {
      * @param dept 部门信息
      * @return 结果
      */
-    boolean checkDeptNameUnique(SysDeptSaveQuery dept);
+    boolean checkDeptNameUnique(SysDeptBo dept);
 
     /**
      * 校验部门是否有数据权限
@@ -105,26 +115,18 @@ public interface ISysDeptService {
     /**
      * 新增保存部门信息
      *
-     * @param dept 部门信息
+     * @param bo 部门信息
      * @return 结果
      */
-    int insertDept(SysDeptSaveQuery dept);
+    int insertDept(SysDeptBo bo);
 
     /**
      * 修改保存部门信息
      *
-     * @param dept 部门信息
+     * @param bo 部门信息
      * @return 结果
      */
-    int updateDept(SysDeptSaveQuery dept);
-
-    /**
-     * 保存部门排序
-     *
-     * @param deptIds   部门ID数组
-     * @param orderNums 排序数组
-     */
-    void updateDeptSort(String[] deptIds, String[] orderNums);
+    int updateDept(SysDeptBo bo);
 
     /**
      * 删除部门管理信息
@@ -133,5 +135,4 @@ public interface ISysDeptService {
      * @return 结果
      */
     int deleteDeptById(Long deptId);
-
 }

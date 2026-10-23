@@ -1,10 +1,10 @@
 package com.lucky.common.mybatis.enums;
 
-import com.lucky.common.core.domain.model.LoginUser;
-import com.lucky.common.core.utils.StringUtils;
-import com.lucky.common.mybatis.helper.DataPermissionHelper;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.mybatis.helper.DataPermissionHelper;
+import com.lucky.system.api.model.LoginUser;
 
 /**
  * 数据权限类型枚举
@@ -13,9 +13,9 @@ import lombok.Getter;
  * 内置数据：
  * - {@code user}: 当前登录用户信息，参考 {@link LoginUser}
  * 内置服务：
- * - {@code dataScope}: 系统数据权限服务，参考 DataScopeService
+ * - {@code sdss}: 系统数据权限服务，参考 ISysDataScopeService
  * 如需扩展数据，可以通过 {@link DataPermissionHelper} 进行操作
- * 如需扩展服务，可以通过 DataScopeService 自行编写
+ * 如需扩展服务，可以通过 ISysDataScopeService 自行编写
  * </p>
  *
  * @author Lion Li
@@ -33,7 +33,7 @@ public enum DataScopeType {
     /**
      * 自定数据权限
      */
-    CUSTOM("2", " #{#deptName} IN ( #{@dataScope.getRoleCustom( #user.roleId )} ) ", " 1 = 0 "),
+    CUSTOM("2", " #{#deptName} IN ( #{@sdss.getRoleCustom( #roleId )} ) ", " 1 = 0 "),
 
     /**
      * 部门数据权限
@@ -43,7 +43,7 @@ public enum DataScopeType {
     /**
      * 部门及以下数据权限
      */
-    DEPT_AND_CHILD("4", " #{#deptName} IN ( #{@dataScope.getDeptAndChild( #user.deptId )} )", " 1 = 0 "),
+    DEPT_AND_CHILD("4", " #{#deptName} IN ( #{@sdss.getDeptAndChild( #user.deptId )} )", " 1 = 0 "),
 
     /**
      * 仅本人数据权限
@@ -53,10 +53,10 @@ public enum DataScopeType {
     /**
      * 部门及以下或本人数据权限
      */
-    DEPT_AND_CHILD_OR_SELF("6", " #{#deptName} IN ( #{@dataScope.getDeptAndChild( #user.deptId )} ) OR #{#userName} = #{#user.userId} ", " 1 = 0 ");
+    DEPT_AND_CHILD_OR_SELF("6", " #{#deptName} IN ( #{@sdss.getDeptAndChild( #user.deptId )} ) OR #{#userName} = #{#user.userId} ", " 1 = 0 ");
 
     /**
-     * 枚举代码
+     * 数据权限类型编码。
      */
     private final String code;
 
@@ -87,5 +87,4 @@ public enum DataScopeType {
         }
         return null;
     }
-
 }

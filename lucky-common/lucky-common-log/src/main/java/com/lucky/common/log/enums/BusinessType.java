@@ -3,7 +3,7 @@ package com.lucky.common.log.enums;
 /**
  * 业务操作类型
  *
- * @author ruoyi
+ * @author lucky
  */
 public enum BusinessType {
     /**

@@ -1,62 +1,81 @@
 package com.lucky.system.mapper;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucky.common.core.utils.StringUtils;
-import com.lucky.common.mybatis.core.mapper.BaseMapperX;
+import com.github.yulichang.base.MPJBaseMapper;
+import com.lucky.common.mybatis.annotation.DataColumn;
+import com.lucky.common.mybatis.annotation.DataPermission;
+import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
+import com.lucky.common.mybatis.core.query.QueryBuilder;
 import com.lucky.system.domain.SysPost;
-import com.lucky.system.domain.query.post.SysPostQuery;
-import com.lucky.system.domain.vo.post.SysPostVO;
+import com.lucky.system.domain.SysUserPost;
+import com.lucky.system.domain.vo.SysPostVo;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 岗位信息 数据层
  *
- * @author lucky
+ * @author Lion Li
  */
-public interface SysPostMapper extends BaseMapperX<SysPost, SysPostVO> {
+public interface SysPostMapper extends BaseMapperPlus<SysPost, SysPostVo>, MPJBaseMapper<SysPost> {
 
     /**
-     * 根据用户ID获取岗位ID列表
+     * 分页查询岗位列表
+     *
+     * @param page         分页对象
+     * @param queryWrapper 查询条件
+     * @return 包含岗位信息的分页结果
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default Page<SysPostVo> selectPagePostList(Page<SysPost> page, Wrapper<SysPost> queryWrapper) {
+        return this.selectVoPage(page, queryWrapper);
+    }
+
+    /**
+     * 查询岗位列表
+     *
+     * @param queryWrapper 查询条件
+     * @return 岗位信息列表
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default List<SysPostVo> selectPostList(Wrapper<SysPost> queryWrapper) {
+        return this.selectVoList(queryWrapper);
+    }
+
+    /**
+     * 根据岗位ID集合查询岗位数量
+     *
+     * @param postIds 岗位ID列表
+     * @return 匹配的岗位数量
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default long selectPostCount(Collection<Long> postIds) {
+        return this.lambda().in(SysPost::getPostId, postIds).count();
+    }
+
+    /**
+     * 根据用户ID查询其关联的岗位列表
      *
      * @param userId 用户ID
-     * @return 岗位ID列表
+     * @return 岗位信息列表
      */
-    List<Long> selectPostIdsByUserId(Long userId);
-
-    /**
-     * 根据用户名获取岗位列表
-     *
-     * @param userName 用户名
-     * @return 岗位列表
-     */
-    List<SysPostVO> selectPostsByUserName(String userName);
-
-    default IPage<SysPostVO> selectPage(Page<SysPost> page, SysPostQuery query) {
-        return selectVoPage(page, buildWrapper(query));
-    }
-
-    default List<SysPost> selectList(SysPostQuery query) {
-        return selectList(buildWrapper(query));
-    }
-
-    default Wrapper<SysPost> buildWrapper(SysPostQuery query) {
-        return Wrappers.<SysPost>lambdaQuery()
-                .like(StringUtils.isNotBlank(query.getPostCode()), SysPost::getPostCode, query.getPostCode())
-                .like(StringUtils.isNotBlank(query.getPostName()), SysPost::getPostName, query.getPostName())
-                .eq(StringUtils.isNotBlank(query.getStatus()), SysPost::getStatus, query.getStatus())
-                .orderByAsc(SysPost::getPostSort);
-    }
-
-    default SysPostVO selectByPostCode(String postCode) {
-        return selectVoOne(Wrappers.<SysPost>lambdaQuery().eq(SysPost::getPostCode, postCode), false);
-    }
-
-    default SysPostVO selectByPostName(String postName) {
-        return selectVoOne(Wrappers.<SysPost>lambdaQuery().eq(SysPost::getPostName, postName), false);
+    default List<SysPostVo> selectPostsByUserId(Long userId) {
+        return this.selectJoinList(SysPostVo.class, QueryBuilder.lambdaJoin("p", SysPost.class)
+            .selectAll(SysPost.class)
+            .leftJoin(SysUserPost.class, "sup", SysUserPost::getPostId, SysPost::getPostId)
+            .eq("sup", SysUserPost::getUserId, userId)
+            .build());
     }
 
 }

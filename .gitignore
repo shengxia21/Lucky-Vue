@@ -25,18 +25,8 @@ target/
 *.iml
 *.ipr
 
-### VS Code ###
-.vscode/
-
-### Trae ###
-.trae/
-
-### Qoder ###
-.qoder/
-
-### WorkBuddy ###
-.workbuddy/
-docs/
+### VS CODE ###
+.vscode
 
 ### JRebel ###
 rebel.xml
@@ -45,16 +35,25 @@ rebel.xml
 nbproject/private/
 build/*
 nbbuild/
-dist/
 nbdist/
 .nb-gradle/
+
+### AI CODING ###
+.claude/
+.codex/
+.trae/
+.workbuddy/
 
 ######################################################################
 # Others
 *.log
+*.log.gz
 *.xml.versionsBackup
 *.swp
 
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml
+
+application-local.yml
+application-ga.yml

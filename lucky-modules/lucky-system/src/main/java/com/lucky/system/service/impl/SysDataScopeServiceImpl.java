@@ -3,59 +3,70 @@ package com.lucky.system.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.util.ObjectUtil;
-import com.lucky.common.core.service.DataScopeService;
-import com.lucky.common.core.utils.StringUtils;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.constant.CacheNames;
+import com.lucky.common.core.utils.StreamUtils;
 import com.lucky.system.domain.SysRoleDept;
 import com.lucky.system.mapper.SysDeptMapper;
 import com.lucky.system.mapper.SysRoleDeptMapper;
-import jakarta.annotation.Resource;
+import com.lucky.system.service.ISysDataScopeService;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
- * 数据权限实现
+ * 数据权限 实现
  * <p>
  * 注意: 此Service内不允许调用标注`数据权限`注解的方法
- * 例如: deptMapper.selectDeptList 此 selectDeptList 方法标注了`数据权限`注解 会出现循环解析的问题
+ * 例如: deptMapper.selectList 此 selectList 方法标注了`数据权限`注解 会出现循环解析的问题
+ * 当前实现仅负责返回角色自定义部门范围以及部门树展开后的 id 串，供数据权限插件拼装 SQL 时使用。
  *
- * @author lucky
+ * @author Lion Li
  */
-@Service("dataScope")
-public class SysDataScopeServiceImpl implements DataScopeService {
+@RequiredArgsConstructor
+@Service("sdss")
+public class SysDataScopeServiceImpl implements ISysDataScopeService {
 
-    @Resource
-    private SysRoleDeptMapper roleDeptMapper;
+    private final SysRoleDeptMapper roleDeptMapper;
+    private final SysDeptMapper deptMapper;
 
-    @Resource
-    private SysDeptMapper deptMapper;
-
+    /**
+     * 获取角色自定义权限
+     *
+     * @param roleId 角色Id
+     * @return 逗号分隔的部门 id 字符串，未配置时返回 `-1`
+     */
+    @Cacheable(cacheNames = CacheNames.SYS_ROLE_CUSTOM, key = "#roleId", condition = "#roleId != null")
     @Override
     public String getRoleCustom(Long roleId) {
         if (ObjectUtil.isNull(roleId)) {
             return "-1";
         }
-        List<SysRoleDept> roleDeptList = roleDeptMapper.getRoleCustom(roleId);
-        if (CollUtil.isNotEmpty(roleDeptList)) {
-            return roleDeptList.stream().map(rd -> Convert.toStr(rd.getDeptId()))
-                    .filter(Objects::nonNull).collect(Collectors.joining(StringUtils.SEPARATOR));
+        List<SysRoleDept> list = roleDeptMapper.lambda()
+            .select(SysRoleDept::getDeptId)
+            .eq(SysRoleDept::getRoleId, roleId)
+            .list();
+        if (CollUtil.isNotEmpty(list)) {
+            return StreamUtils.join(list, rd -> Convert.toStr(rd.getDeptId()));
         }
         return "-1";
     }
 
+    /**
+     * 获取部门及以下权限
+     *
+     * @param deptId 部门Id
+     * @return 当前部门及其子部门的逗号分隔 id 字符串，未查询到时返回 `-1`
+     */
+    @Cacheable(cacheNames = CacheNames.SYS_DEPT_AND_CHILD, key = "#deptId", condition = "#deptId != null")
     @Override
     public String getDeptAndChild(Long deptId) {
         if (ObjectUtil.isNull(deptId)) {
             return "-1";
         }
         List<Long> deptIds = deptMapper.selectDeptAndChildById(deptId);
-        if (CollUtil.isNotEmpty(deptIds)) {
-            return deptIds.stream().map(Convert::toStr).filter(Objects::nonNull)
-                    .collect(Collectors.joining(StringUtils.SEPARATOR));
-        }
-        return "-1";
+        return CollUtil.isNotEmpty(deptIds) ? StreamUtils.join(deptIds, Convert::toStr) : "-1";
     }
 
 }

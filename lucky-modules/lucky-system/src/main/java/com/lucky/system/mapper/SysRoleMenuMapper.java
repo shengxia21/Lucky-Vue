@@ -1,31 +1,25 @@
 package com.lucky.system.mapper;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.lucky.common.mybatis.core.mapper.BaseMapperX;
+import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.system.domain.SysRoleMenu;
 
-import java.util.List;
+import java.util.Collection;
 
 /**
  * 角色与菜单关联表 数据层
  *
- * @author lucky
+ * @author Lion Li
  */
-public interface SysRoleMenuMapper extends BaseMapperX<SysRoleMenu, SysRoleMenu> {
+public interface SysRoleMenuMapper extends BaseMapperPlus<SysRoleMenu, SysRoleMenu> {
 
-    default Long checkMenuExistRole(Long menuId) {
-        return selectCount(Wrappers.<SysRoleMenu>lambdaQuery()
-                .eq(SysRoleMenu::getMenuId, menuId));
-    }
-
-    default int deleteByRoleId(Long roleId) {
-        return delete(Wrappers.<SysRoleMenu>lambdaQuery()
-                .eq(SysRoleMenu::getRoleId, roleId));
-    }
-
-    default int deleteByRoleIds(Long[] roleIds) {
-        return delete(Wrappers.<SysRoleMenu>lambdaQuery()
-                .in(SysRoleMenu::getRoleId, List.of(roleIds)));
+    /**
+     * 根据菜单ID串删除关联关系
+     *
+     * @param menuIds 菜单ID串
+     * @return 结果
+     */
+    default int deleteByMenuIds(Collection<Long> menuIds) {
+        return this.lambda().in(SysRoleMenu::getMenuId, menuIds).deleteCount();
     }
 
 }

@@ -1,36 +1,42 @@
 package com.lucky.system.service;
 
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysLoginInfo;
-import com.lucky.system.domain.query.loginInfo.SysLoginInfoQuery;
-import com.lucky.system.domain.vo.loginInfo.SysLoginInfoVO;
+import com.lucky.system.domain.bo.SysLoginInfoBo;
+import com.lucky.system.domain.vo.SysLoginInfoVo;
 
 import java.util.List;
 
 /**
  * 系统访问日志情况信息 服务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysLoginInfoService {
 
     /**
-     * 查询系统登录日志集合
+     * 分页查询登录日志列表
      *
-     * @param pageQuery 分页查询对象
-     * @param query 访问日志查询对象
-     * @return 登录记录集合
+     * @param loginInfo 查询条件
+     * @param pageQuery 分页参数
+     * @return 登录日志分页列表
      */
-    TableDataInfo<SysLoginInfoVO> selectLoginInfoList(PageQuery pageQuery, SysLoginInfoQuery query);
+    PageResult<SysLoginInfoVo> selectPageLoginInfoList(SysLoginInfoBo loginInfo, PageQuery pageQuery);
+
+    /**
+     * 新增系统登录日志
+     *
+     * @param bo 访问日志对象
+     */
+    void insertLoginInfo(SysLoginInfoBo bo);
 
     /**
      * 查询系统登录日志集合
      *
-     * @param query 访问日志查询对象
+     * @param loginInfo 访问日志对象
      * @return 登录记录集合
      */
-    List<SysLoginInfo> selectLoginInfoList(SysLoginInfoQuery query);
+    List<SysLoginInfoVo> selectLoginInfoList(SysLoginInfoBo loginInfo);
 
     /**
      * 批量删除系统登录日志
@@ -43,6 +49,5 @@ public interface ISysLoginInfoService {
     /**
      * 清空系统登录日志
      */
-    int cleanLoginInfo();
-
+    void cleanLoginInfo();
 }

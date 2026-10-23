@@ -1,53 +1,44 @@
 package com.lucky.system.service;
 
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysDictType;
-import com.lucky.system.domain.query.dict.SysDictTypeQuery;
-import com.lucky.system.domain.query.dict.SysDictTypeSaveQuery;
-import com.lucky.system.domain.vo.dict.SysDictDataVO;
-import com.lucky.system.domain.vo.dict.SysDictTypeVO;
+import com.lucky.system.domain.bo.SysDictTypeBo;
+import com.lucky.system.domain.vo.SysDictDataVo;
+import com.lucky.system.domain.vo.SysDictTypeVo;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 字典 业务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysDictTypeService {
 
     /**
-     * 根据字典类型ID查询信息
+     * 分页查询字典类型列表
      *
-     * @param dictId 字典类型ID
-     * @return 字典类型
-     */
-    SysDictTypeVO selectDictTypeById(Long dictId);
-
-    /**
-     * 查询字典类型列表
-     *
+     * @param dictType  查询条件
      * @param pageQuery 分页参数
-     * @param query     字典类型查询对象
-     * @return 字典类型集合
+     * @return 字典类型分页列表
      */
-    TableDataInfo<SysDictTypeVO> selectDictTypeList(PageQuery pageQuery, SysDictTypeQuery query);
+    PageResult<SysDictTypeVo> selectPageDictTypeList(SysDictTypeBo dictType, PageQuery pageQuery);
 
     /**
-     * 查询字典类型列表
+     * 根据条件分页查询字典类型
      *
-     * @param query 字典类型查询对象
-     * @return 字典类型集合
+     * @param dictType 字典类型信息
+     * @return 字典类型集合信息
      */
-    List<SysDictType> selectDictTypeList(SysDictTypeQuery query);
+    List<SysDictTypeVo> selectDictTypeList(SysDictTypeBo dictType);
 
     /**
-     * 查询字典类型所有数据
+     * 根据所有字典类型
      *
      * @return 字典类型集合信息
      */
-    List<SysDictTypeVO> selectDictTypeAll();
+    List<SysDictTypeVo> selectDictTypeAll();
 
     /**
      * 根据字典类型查询字典数据
@@ -55,40 +46,30 @@ public interface ISysDictTypeService {
      * @param dictType 字典类型
      * @return 字典数据集合信息
      */
-    List<SysDictDataVO> selectDictDataByType(String dictType);
+    List<SysDictDataVo> selectDictDataByType(String dictType);
 
     /**
-     * 新增保存字典类型信息
+     * 根据字典类型ID查询信息
      *
-     * @param dictType 字典类型信息
-     * @return 结果
+     * @param dictId 字典类型ID
+     * @return 字典类型
      */
-    int insertDictType(SysDictTypeSaveQuery dictType);
+    SysDictTypeVo selectDictTypeById(Long dictId);
 
     /**
-     * 修改保存字典类型信息
+     * 根据字典类型查询信息
      *
-     * @param dictType 字典类型信息
-     * @return 结果
+     * @param dictType 字典类型
+     * @return 字典类型
      */
-    int updateDictType(SysDictTypeSaveQuery dictType);
+    SysDictTypeVo selectDictTypeByType(String dictType);
 
     /**
-     * 批量删除字典类型信息
+     * 批量删除字典信息
      *
      * @param dictIds 需要删除的字典ID
      */
-    void deleteDictTypeByIds(Long[] dictIds);
-
-    /**
-     * 加载字典缓存数据
-     */
-    void loadingDictCache();
-
-    /**
-     * 清空字典缓存数据
-     */
-    void clearDictCache();
+    void deleteDictTypeByIds(Collection<Long> dictIds);
 
     /**
      * 重置字典缓存数据
@@ -96,11 +77,26 @@ public interface ISysDictTypeService {
     void resetDictCache();
 
     /**
+     * 新增保存字典类型信息
+     *
+     * @param bo 字典类型信息
+     * @return 结果
+     */
+    List<SysDictDataVo> insertDictType(SysDictTypeBo bo);
+
+    /**
+     * 修改保存字典类型信息
+     *
+     * @param bo 字典类型信息
+     * @return 结果
+     */
+    List<SysDictDataVo> updateDictType(SysDictTypeBo bo);
+
+    /**
      * 校验字典类型称是否唯一
      *
      * @param dictType 字典类型
      * @return 结果
      */
-    boolean checkDictTypeUnique(Long dictId, String dictType);
-
+    boolean checkDictTypeUnique(SysDictTypeBo dictType);
 }

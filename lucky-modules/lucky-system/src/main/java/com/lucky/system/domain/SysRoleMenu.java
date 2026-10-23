@@ -8,8 +8,9 @@ import lombok.Data;
 /**
  * 角色和菜单关联 sys_role_menu
  *
- * @author ruoyi
+ * @author Lion Li
  */
+
 @Data
 @TableName("sys_role_menu")
 public class SysRoleMenu {

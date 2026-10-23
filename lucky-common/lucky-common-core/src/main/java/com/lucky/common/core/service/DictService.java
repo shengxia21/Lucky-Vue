@@ -1,14 +1,15 @@
 package com.lucky.common.core.service;
 
 import com.lucky.common.core.domain.dto.DictDataDTO;
-import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.core.domain.dto.DictTypeDTO;
 
 import java.util.List;
+import java.util.Map;
 
 /**
- * 字典服务接口
+ * 通用 字典服务
  *
- * @author lucky
+ * @author Lion Li
  */
 public interface DictService {
 
@@ -18,21 +19,6 @@ public interface DictService {
     String SEPARATOR = ",";
 
     /**
-     * 设置字典缓存
-     *
-     * @param key       缓存键
-     * @param dictDatas 字典数据列表
-     */
-    void setDictCache(String key, List<DictDataDTO> dictDatas);
-
-    /**
-     * 获取字典缓存
-     *
-     * @param key 缓存键
-     */
-    List<DictDataDTO> getDictCache(String key);
-
-    /**
      * 根据字典类型和字典值获取字典标签
      *
      * @param dictType  字典类型
@@ -40,9 +26,6 @@ public interface DictService {
      * @return 字典标签
      */
     default String getDictLabel(String dictType, String dictValue) {
-        if (StringUtils.isEmpty(dictValue)) {
-            return StringUtils.EMPTY;
-        }
         return getDictLabel(dictType, dictValue, SEPARATOR);
     }
 
@@ -54,9 +37,6 @@ public interface DictService {
      * @return 字典值
      */
     default String getDictValue(String dictType, String dictLabel) {
-        if (StringUtils.isEmpty(dictLabel)) {
-            return StringUtils.EMPTY;
-        }
         return getDictValue(dictType, dictLabel, SEPARATOR);
     }
 
@@ -81,31 +61,27 @@ public interface DictService {
     String getDictValue(String dictType, String dictLabel, String separator);
 
     /**
-     * 根据字典类型获取字典所有标签
+     * 获取字典下所有的字典值与标签
      *
      * @param dictType 字典类型
-     * @return 字典值
+     * @return dictValue为key，dictLabel为值组成的Map
      */
-    String getDictLabels(String dictType);
+    Map<String, String> getAllDictByDictType(String dictType);
 
     /**
-     * 根据字典类型获取字典所有值
+     * 根据字典类型查询详细信息
      *
      * @param dictType 字典类型
-     * @return 字典值
+     * @return 字典类型详细信息
      */
-    String getDictValues(String dictType);
+    DictTypeDTO getDictType(String dictType);
 
     /**
-     * 删除指定字典缓存
+     * 根据字典类型查询字典数据列表
      *
-     * @param key 字典键
+     * @param dictType 字典类型
+     * @return 字典数据列表
      */
-    void removeDictCache(String key);
-
-    /**
-     * 清空字典缓存
-     */
-    void clearDictCache();
+    List<DictDataDTO> getDictData(String dictType);
 
 }

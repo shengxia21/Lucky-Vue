@@ -1,114 +1,157 @@
 package com.lucky.system.controller.system;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
-import com.lucky.common.excel.utils.ExcelUtil;
+import com.lucky.common.excel.utils.ExcelBuilder;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
-import com.lucky.common.mybatis.core.controller.BaseController;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysConfig;
-import com.lucky.system.domain.query.config.SysConfigQuery;
-import com.lucky.system.domain.query.config.SysConfigSaveQuery;
-import com.lucky.system.domain.vo.config.SysConfigVO;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.web.core.BaseController;
+import com.lucky.system.domain.bo.SysConfigBo;
+import com.lucky.system.domain.vo.SysConfigVo;
 import com.lucky.system.service.ISysConfigService;
-import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * 参数配置 信息操作处理
  *
- * @author ruoyi
+ * @author Lion Li
  */
+@Validated
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/system/config")
 public class SysConfigController extends BaseController {
 
-    @Resource
-    private ISysConfigService configService;
+    private final ISysConfigService configService;
 
     /**
-     * 获取参数配置列表
+     * 分页查询参数配置列表。
+     *
+     * @param config    查询条件
+     * @param pageQuery 分页参数
+     * @return 参数配置分页结果
      */
     @SaCheckPermission("system:config:list")
     @GetMapping("/list")
-    public TableDataInfo<SysConfigVO> list(PageQuery pageQuery, SysConfigQuery query) {
-        return configService.selectConfigList(pageQuery, query);
+    public R<PageResult<SysConfigVo>> list(SysConfigBo config, PageQuery pageQuery) {
+        return R.ok(configService.selectPageConfigList(config, pageQuery));
     }
 
     /**
-     * 导出参数配置列表
+     * 导出参数配置列表。
+     *
+     * @param config   查询条件
+     * @param response HTTP 响应
      */
     @Log(title = "参数管理", businessType = BusinessType.EXPORT)
     @SaCheckPermission("system:config:export")
     @PostMapping("/export")
-    public void export(HttpServletResponse response, SysConfigQuery query) {
-        List<SysConfig> list = configService.selectConfigList(query);
-        ExcelUtil<SysConfig> util = new ExcelUtil<>(SysConfig.class);
-        util.exportExcel(response, list, "参数数据");
+    public void export(SysConfigBo config, HttpServletResponse response) {
+        List<SysConfigVo> list = configService.selectConfigList(config);
+        ExcelBuilder.of(list, SysConfigVo.class).sheetName("参数数据").toResponse(response);
     }
 
     /**
      * 根据参数编号获取详细信息
+     *
+     * @param configId 参数ID
+     * @return 参数配置详情
      */
     @SaCheckPermission("system:config:query")
     @GetMapping(value = "/{configId}")
-    public R<SysConfigVO> getInfo(@PathVariable Long configId) {
+    public R<SysConfigVo> getInfo(@PathVariable Long configId) {
         return R.ok(configService.selectConfigById(configId));
     }
 
     /**
      * 根据参数键名查询参数值
+     *
+     * @param configKey 参数Key
+     * @return 参数值
      */
     @GetMapping(value = "/configKey/{configKey}")
     public R<String> getConfigKey(@PathVariable String configKey) {
-        return R.ok(configService.selectConfigByKey(configKey));
+        return R.data(configService.selectConfigByKey(configKey));
     }
 
     /**
-     * 新增参数配置
+     * 新增参数配置。
+     *
+     * @param config 参数配置
+     * @return 操作结果
      */
     @SaCheckPermission("system:config:add")
     @Log(title = "参数管理", businessType = BusinessType.INSERT)
+    @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Validated @RequestBody SysConfigSaveQuery config) {
-        if (!configService.checkConfigKeyUnique(config.getConfigId(), config.getConfigKey())) {
+    public R<Void> add(@Validated @RequestBody SysConfigBo config) {
+        if (!configService.checkConfigKeyUnique(config)) {
             return R.fail("新增参数'" + config.getConfigName() + "'失败，参数键名已存在");
         }
-        return toAjax(configService.insertConfig(config));
+        configService.insertConfig(config);
+        return R.ok();
     }
 
     /**
-     * 修改参数配置
+     * 修改参数配置。
+     *
+     * @param config 参数配置
+     * @return 操作结果
      */
     @SaCheckPermission("system:config:edit")
     @Log(title = "参数管理", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Validated @RequestBody SysConfigSaveQuery config) {
-        if (!configService.checkConfigKeyUnique(config.getConfigId(), config.getConfigKey())) {
+    public R<Void> edit(@Validated @RequestBody SysConfigBo config) {
+        if (!configService.checkConfigKeyUnique(config)) {
             return R.fail("修改参数'" + config.getConfigName() + "'失败，参数键名已存在");
         }
-        return toAjax(configService.updateConfig(config));
+        configService.updateConfig(config);
+        return R.ok();
+    }
+
+    /**
+     * 根据参数键名修改参数配置。
+     *
+     * @param config 参数配置
+     * @return 操作结果
+     */
+    @SaCheckPermission("system:config:edit")
+    @Log(title = "参数管理", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
+    @PutMapping("/updateByKey")
+    public R<Void> updateByKey(@RequestBody SysConfigBo config) {
+        configService.updateConfig(config);
+        return R.ok();
     }
 
     /**
      * 删除参数配置
+     *
+     * @param configIds 参数ID串
+     * @return 操作结果
      */
     @SaCheckPermission("system:config:remove")
     @Log(title = "参数管理", businessType = BusinessType.DELETE)
     @DeleteMapping("/{configIds}")
     public R<Void> remove(@PathVariable Long[] configIds) {
-        configService.deleteConfigByIds(configIds);
+        configService.deleteConfigByIds(Arrays.asList(configIds));
         return R.ok();
     }
 
     /**
-     * 刷新参数缓存
+     * 刷新参数缓存。
+     *
+     * @return 操作结果
      */
     @SaCheckPermission("system:config:remove")
     @Log(title = "参数管理", businessType = BusinessType.CLEAN)
@@ -117,5 +160,4 @@ public class SysConfigController extends BaseController {
         configService.resetConfigCache();
         return R.ok();
     }
-
 }

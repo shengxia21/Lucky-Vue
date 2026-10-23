@@ -14,12 +14,11 @@
     </description>
 
     <properties>
-        <revision>1.0.0-alpha.3</revision>
+        <revision>6.0.0</revision>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-
             <!-- 核心模块 -->
             <dependency>
                 <groupId>com.lucky</groupId>
@@ -27,17 +26,38 @@
                 <version>${revision}</version>
             </dependency>
 
-            <!-- excel工具 -->
+            <!-- 接口模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-doc</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- excel -->
             <dependency>
                 <groupId>com.lucky</groupId>
                 <artifactId>lucky-common-excel</artifactId>
                 <version>${revision}</version>
             </dependency>
 
-            <!-- log日志 -->
+            <!-- 调度模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-job</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 日志记录 -->
             <dependency>
                 <groupId>com.lucky</groupId>
                 <artifactId>lucky-common-log</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 邮件服务 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-mail</artifactId>
                 <version>${revision}</version>
             </dependency>
 
@@ -48,10 +68,24 @@
                 <version>${revision}</version>
             </dependency>
 
+            <!-- OSS -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-oss</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
             <!-- 缓存服务 -->
             <dependency>
                 <groupId>com.lucky</groupId>
                 <artifactId>lucky-common-redis</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- satoken -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-satoken</artifactId>
                 <version>${revision}</version>
             </dependency>
 
@@ -62,6 +96,27 @@
                 <version>${revision}</version>
             </dependency>
 
+            <!-- 短信模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-sms</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- ES搜索引擎服务 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-elasticsearch</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 授权认证 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-social</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
             <!-- web服务 -->
             <dependency>
                 <groupId>com.lucky</groupId>
@@ -69,10 +124,66 @@
                 <version>${revision}</version>
             </dependency>
 
-            <!-- ai服务 -->
+            <!-- 翻译模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-translation</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 脱敏模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-sensitive</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 序列化模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-json</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 数据库加解密模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-encrypt</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 消息推送模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-push</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- liteflow模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-liteflow</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- mqtt模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-mqtt</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- ai模块 -->
             <dependency>
                 <groupId>com.lucky</groupId>
                 <artifactId>lucky-common-ai</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- mcp模块 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-mcp</artifactId>
                 <version>${revision}</version>
             </dependency>
 

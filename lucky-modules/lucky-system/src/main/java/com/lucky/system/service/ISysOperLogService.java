@@ -1,36 +1,42 @@
 package com.lucky.system.service;
 
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysOperLog;
-import com.lucky.system.domain.query.operLog.SysOperLogQuery;
-import com.lucky.system.domain.vo.operLog.SysOperLogVO;
+import com.lucky.system.domain.bo.SysOperLogBo;
+import com.lucky.system.domain.vo.SysOperLogVo;
 
 import java.util.List;
 
 /**
  * 操作日志 服务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysOperLogService {
 
     /**
-     * 分页查询系统操作日志集合
+     * 分页查询操作日志列表
      *
-     * @param pageQuery 分页查询对象
-     * @param query     查询条件
-     * @return 操作日志分页集合
+     * @param operLog   查询条件
+     * @param pageQuery 分页参数
+     * @return 操作日志分页列表
      */
-    TableDataInfo<SysOperLogVO> selectOperLogList(PageQuery pageQuery, SysOperLogQuery query);
+    PageResult<SysOperLogVo> selectPageOperLogList(SysOperLogBo operLog, PageQuery pageQuery);
+
+    /**
+     * 新增操作日志
+     *
+     * @param bo 操作日志对象
+     */
+    void insertOperlog(SysOperLogBo bo);
 
     /**
      * 查询系统操作日志集合
      *
-     * @param query 查询条件
+     * @param operLog 操作日志对象
      * @return 操作日志集合
      */
-    List<SysOperLog> selectOperLogList(SysOperLogQuery query);
+    List<SysOperLogVo> selectOperLogList(SysOperLogBo operLog);
 
     /**
      * 批量删除系统操作日志
@@ -41,10 +47,15 @@ public interface ISysOperLogService {
     int deleteOperLogByIds(Long[] operIds);
 
     /**
-     * 清空操作日志
+     * 查询操作日志详细
      *
-     * @return 结果
+     * @param operId 操作ID
+     * @return 操作日志对象
      */
-    int cleanOperLog();
+    SysOperLogVo selectOperLogById(Long operId);
 
+    /**
+     * 清空操作日志
+     */
+    void cleanOperLog();
 }

@@ -1,52 +1,59 @@
 package com.lucky.system.service;
 
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysPost;
-import com.lucky.system.domain.query.post.SysPostQuery;
-import com.lucky.system.domain.query.post.SysPostSaveQuery;
-import com.lucky.system.domain.vo.post.SysPostVO;
+import com.lucky.system.domain.bo.SysPostBo;
+import com.lucky.system.domain.vo.SysPostVo;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
  * 岗位信息 服务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysPostService {
 
     /**
-     * 查询岗位信息集合
+     * 分页查询岗位列表
      *
+     * @param post      查询条件
      * @param pageQuery 分页参数
-     * @param query     岗位查询对象
-     * @return 岗位列表
+     * @return 岗位分页列表
      */
-    TableDataInfo<SysPostVO> selectPostList(PageQuery pageQuery, SysPostQuery query);
+    PageResult<SysPostVo> selectPagePostList(SysPostBo post, PageQuery pageQuery);
 
     /**
      * 查询岗位信息集合
      *
-     * @param query 岗位查询对象
+     * @param post 岗位信息
      * @return 岗位列表
      */
-    List<SysPost> selectPostList(SysPostQuery query);
+    List<SysPostVo> selectPostList(SysPostBo post);
+
+    /**
+     * 查询用户所属岗位组
+     *
+     * @param userId 用户ID
+     * @return 岗位列表
+     */
+    List<SysPostVo> selectPostsByUserId(Long userId);
 
     /**
      * 查询所有岗位
      *
      * @return 岗位列表
      */
-    List<SysPostVO> selectPostAll();
+    List<SysPostVo> selectPostAll();
 
     /**
      * 通过岗位ID查询岗位信息
      *
      * @param postId 岗位ID
-     * @return 角色对象信息
+     * @return 岗位信息
      */
-    SysPostVO selectPostById(Long postId);
+    SysPostVo selectPostById(Long postId);
 
     /**
      * 根据用户ID获取岗位选择框列表
@@ -54,56 +61,77 @@ public interface ISysPostService {
      * @param userId 用户ID
      * @return 选中岗位ID列表
      */
-    List<Long> selectPostIdsByUserId(Long userId);
+    List<Long> selectPostListByUserId(Long userId);
+
+    /**
+     * 通过岗位ID串查询岗位
+     *
+     * @param postIds 岗位id串
+     * @return 岗位列表信息
+     */
+    List<SysPostVo> selectPostByIds(Collection<Long> postIds);
 
     /**
      * 校验岗位名称
      *
-     * @param postId   岗位ID
-     * @param postName 岗位名称
-     * @return 结果
+     * @param post 岗位信息
+     * @return 是否唯一
      */
-    boolean checkPostNameUnique(Long postId, String postName);
+    boolean checkPostNameUnique(SysPostBo post);
 
     /**
      * 校验岗位编码
      *
-     * @param postId   岗位ID
-     * @param postCode 岗位编码
-     * @return 结果
+     * @param post 岗位信息
+     * @return 是否唯一
      */
-    boolean checkPostCodeUnique(Long postId, String postCode);
+    boolean checkPostCodeUnique(SysPostBo post);
 
     /**
      * 通过岗位ID查询岗位使用数量
      *
      * @param postId 岗位ID
-     * @return 结果
+     * @return 绑定用户数量
      */
-    Long countUserPostById(Long postId);
+    long countUserPostById(Long postId);
+
+    /**
+     * 通过部门ID查询岗位使用数量
+     *
+     * @param deptId 部门id
+     * @return 岗位数量
+     */
+    long countPostByDeptId(Long deptId);
+
+    /**
+     * 删除岗位信息
+     *
+     * @param postId 岗位ID
+     * @return 影响行数
+     */
+    int deletePostById(Long postId);
 
     /**
      * 批量删除岗位信息
      *
      * @param postIds 需要删除的岗位ID
-     * @return 结果
+     * @return 影响行数
      */
-    int deletePostByIds(Long[] postIds);
+    int deletePostByIds(Collection<Long> postIds);
 
     /**
      * 新增保存岗位信息
      *
-     * @param post 岗位信息
-     * @return 结果
+     * @param bo 岗位信息
+     * @return 影响行数
      */
-    int insertPost(SysPostSaveQuery post);
+    int insertPost(SysPostBo bo);
 
     /**
      * 修改保存岗位信息
      *
-     * @param post 岗位信息
-     * @return 结果
+     * @param bo 岗位信息
+     * @return 影响行数
      */
-    int updatePost(SysPostSaveQuery post);
-
+    int updatePost(SysPostBo bo);
 }

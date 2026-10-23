@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 路由配置信息
  *
- * @author ruoyi
+ * @author Lion Li
  */
 @Data
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -27,7 +27,7 @@ public class RouterVo {
     /**
      * 是否隐藏路由，当设置 true 的时候该路由不会再侧边栏出现
      */
-    private boolean hidden;
+    private Boolean hidden;
 
     /**
      * 重定向地址，当设置 noRedirect 的时候该路由在面包屑导航中不可被点击
@@ -43,6 +43,11 @@ public class RouterVo {
      * 路由参数：如 {"id": 1, "name": "ry"}
      */
     private String query;
+
+    /**
+     * 扩展字段
+     */
+    private String ext;
 
     /**
      * 当你一个路由下面的 children 声明的路由大于1个时，自动会变成嵌套的模式--如组件页面

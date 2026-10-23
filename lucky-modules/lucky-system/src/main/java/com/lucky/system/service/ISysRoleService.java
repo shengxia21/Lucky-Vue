@@ -1,38 +1,38 @@
 package com.lucky.system.service;
 
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
-import com.lucky.system.domain.SysRole;
 import com.lucky.system.domain.SysUserRole;
-import com.lucky.system.domain.query.role.SysRoleQuery;
-import com.lucky.system.domain.query.role.SysRoleSaveQuery;
+import com.lucky.system.domain.bo.SysRoleBo;
+import com.lucky.system.domain.vo.SysRoleVo;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
 /**
  * 角色业务层
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public interface ISysRoleService {
 
     /**
-     * 根据条件分页查询角色数据
+     * 分页查询角色列表
      *
+     * @param role      查询条件
      * @param pageQuery 分页参数
-     * @param query     查询参数
-     * @return 角色数据集合信息
+     * @return 角色分页列表
      */
-    TableDataInfo<SysRole> selectRoleList(PageQuery pageQuery, SysRoleQuery query);
+    PageResult<SysRoleVo> selectPageRoleList(SysRoleBo role, PageQuery pageQuery);
 
     /**
      * 根据条件查询角色数据
      *
-     * @param query 查询参数
-     * @return 角色数据集合信息
+     * @param role 角色信息
+     * @return 角色列表
      */
-    List<SysRole> selectRoleList(SysRoleQuery query);
+    List<SysRoleVo> selectRoleList(SysRoleBo role);
 
     /**
      * 根据用户ID查询角色列表
@@ -40,7 +40,15 @@ public interface ISysRoleService {
      * @param userId 用户ID
      * @return 角色列表
      */
-    List<SysRole> selectRolesByUserId(Long userId);
+    List<SysRoleVo> selectRolesByUserId(Long userId);
+
+    /**
+     * 根据用户ID查询角色列表(包含被授权状态)
+     *
+     * @param userId 用户ID
+     * @return 角色列表
+     */
+    List<SysRoleVo> selectRolesAuthByUserId(Long userId);
 
     /**
      * 根据用户ID查询角色权限
@@ -55,7 +63,7 @@ public interface ISysRoleService {
      *
      * @return 角色列表
      */
-    List<SysRole> selectRoleAll();
+    List<SysRoleVo> selectRoleAll();
 
     /**
      * 根据用户ID获取角色选择框列表
@@ -71,85 +79,100 @@ public interface ISysRoleService {
      * @param roleId 角色ID
      * @return 角色对象信息
      */
-    SysRole selectRoleById(Long roleId);
+    SysRoleVo selectRoleById(Long roleId);
+
+    /**
+     * 通过角色ID串查询角色
+     *
+     * @param roleIds 角色ID串
+     * @return 角色列表信息
+     */
+    List<SysRoleVo> selectRoleByIds(Collection<Long> roleIds);
 
     /**
      * 校验角色名称是否唯一
      *
-     * @param roleId   角色ID
-     * @param roleName 角色名称
-     * @return 结果
+     * @param role 角色信息
+     * @return 是否唯一
      */
-    boolean checkRoleNameUnique(Long roleId, String roleName);
+    boolean checkRoleNameUnique(SysRoleBo role);
 
     /**
      * 校验角色权限是否唯一
      *
-     * @param roleId  角色ID
-     * @param roleKey 角色权限
-     * @return 结果
+     * @param role 角色信息
+     * @return 是否唯一
      */
-    boolean checkRoleKeyUnique(Long roleId, String roleKey);
+    boolean checkRoleKeyUnique(SysRoleBo role);
 
     /**
      * 校验角色是否允许操作
      *
      * @param role 角色信息
      */
-    void checkRoleAllowed(SysRoleSaveQuery role);
+    void checkRoleAllowed(SysRoleBo role);
 
     /**
      * 校验角色是否有数据权限
      *
-     * @param roleIds 角色id
+     * @param roleId 角色id
      */
-    void checkRoleDataScope(Long... roleIds);
+    void checkRoleDataScope(Long roleId);
+
+    /**
+     * 校验角色是否有数据权限
+     *
+     * @param roleIds 角色ID列表（支持传单个ID）
+     */
+    void checkRoleDataScope(Collection<Long> roleIds);
 
     /**
      * 通过角色ID查询角色使用数量
      *
      * @param roleId 角色ID
-     * @return 结果
+     * @return 绑定用户数量
      */
-    Long countUserRoleByRoleId(Long roleId);
+    long countUserRoleByRoleId(Long roleId);
 
     /**
      * 新增保存角色信息
      *
-     * @param role 角色信息
-     * @return 结果
+     * @param bo 角色信息
+     * @return 影响行数
      */
-    boolean insertRole(SysRoleSaveQuery role);
+    int insertRole(SysRoleBo bo);
 
     /**
-     * 修改保存角色信息
+     * 修改角色基础信息（不包含菜单/数据权限）。
      *
-     * @param role 角色信息
-     * @return 结果
+     * @param bo 角色信息
+     * @return 影响行数
      */
-    boolean updateRole(SysRoleSaveQuery role);
+    int updateRoleBaseInfo(SysRoleBo bo);
+
+    /**
+     * 修改角色权限信息（菜单权限 + 数据权限）。
+     *
+     * @param bo 角色权限参数
+     * @return 影响行数
+     */
+    int updateRolePermission(SysRoleBo bo);
 
     /**
      * 修改角色状态
      *
-     * @param role 角色信息
-     * @return 结果
+     * @param roleId 角色ID
+     * @param status 角色状态
+     * @return 影响行数
      */
-    int updateRoleStatus(SysRoleSaveQuery role);
+    int updateRoleStatus(Long roleId, String status);
 
-    /**
-     * 修改数据权限信息
-     *
-     * @param role 角色信息
-     * @return 结果
-     */
-    boolean authDataScope(SysRoleSaveQuery role);
 
     /**
      * 通过角色ID删除角色
      *
      * @param roleId 角色ID
-     * @return 结果
+     * @return 影响行数
      */
     int deleteRoleById(Long roleId);
 
@@ -157,15 +180,15 @@ public interface ISysRoleService {
      * 批量删除角色信息
      *
      * @param roleIds 需要删除的角色ID
-     * @return 结果
+     * @return 影响行数
      */
-    int deleteRoleByIds(Long[] roleIds);
+    int deleteRoleByIds(Collection<Long> roleIds);
 
     /**
      * 取消授权用户角色
      *
      * @param userRole 用户和角色关联信息
-     * @return 结果
+     * @return 影响行数
      */
     int deleteAuthUser(SysUserRole userRole);
 
@@ -174,17 +197,42 @@ public interface ISysRoleService {
      *
      * @param roleId  角色ID
      * @param userIds 需要取消授权的用户数据ID
-     * @return 结果
+     * @return 影响行数
      */
-    int deleteAuthUsers(Long roleId, Long[] userIds);
+    int deleteAuthUsers(Long roleId, Collection<Long> userIds);
 
     /**
      * 批量选择授权用户角色
      *
      * @param roleId  角色ID
      * @param userIds 需要删除的用户数据ID
-     * @return 结果
+     * @return 影响行数
      */
-    boolean insertAuthUsers(Long roleId, Long[] userIds);
+    int insertAuthUsers(Long roleId, Collection<Long> userIds);
+
+    /**
+     * 根据角色ID清除该角色关联的所有在线用户的登录状态（踢出在线用户）
+     *
+     * <p>
+     * 先判断角色是否绑定用户，若无绑定则直接返回
+     * 然后遍历当前所有在线Token，查找拥有该角色的用户并强制登出
+     * 注意：在线用户量过大时，操作可能导致 Redis 阻塞，需谨慎调用
+     * </p>
+     *
+     * @param roleId 角色ID
+     */
+    void cleanOnlineUserByRole(Long roleId);
+
+    /**
+     * 根据用户ID列表清除对应在线用户的登录状态（踢出指定用户）
+     *
+     * <p>
+     * 遍历当前所有在线Token，匹配用户ID列表中的用户，强制登出
+     * 注意：在线用户量过大时，操作可能导致 Redis 阻塞，需谨慎调用
+     * </p>
+     *
+     * @param userIds 需要清除的用户ID列表
+     */
+    void cleanOnlineUser(Collection<Long> userIds);
 
 }

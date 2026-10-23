@@ -1,62 +1,139 @@
 package com.lucky.system.service.impl;
 
-import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import lombok.RequiredArgsConstructor;
+import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.utils.MapstructUtils;
+import com.lucky.common.core.utils.ObjectUtils;
+import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.mybatis.core.page.TableDataInfo;
+import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;
+import com.lucky.common.mybatis.core.query.QueryBuilder;
 import com.lucky.system.domain.SysNotice;
-import com.lucky.system.domain.query.notice.SysNoticeQuery;
-import com.lucky.system.domain.query.notice.SysNoticeSaveQuery;
-import com.lucky.system.domain.vo.notice.SysNoticeVO;
+import com.lucky.system.domain.SysUser;
+import com.lucky.system.domain.bo.SysNoticeBo;
+import com.lucky.system.domain.vo.SysNoticeVo;
+import com.lucky.system.domain.vo.SysUserVo;
 import com.lucky.system.mapper.SysNoticeMapper;
+import com.lucky.system.mapper.SysUserMapper;
 import com.lucky.system.service.ISysNoticeService;
-import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
  * 公告 服务层实现
  *
- * @author lucky
+ * @author Lion Li
  */
+@RequiredArgsConstructor
 @Service
 public class SysNoticeServiceImpl implements ISysNoticeService {
 
-    @Resource
-    private SysNoticeMapper noticeMapper;
+    private final SysNoticeMapper noticeMapper;
+    private final SysUserMapper userMapper;
 
+    /**
+     * 分页查询通知公告列表
+     *
+     * @param notice    查询条件
+     * @param pageQuery 分页参数
+     * @return 通知公告分页列表
+     */
     @Override
-    public SysNoticeVO selectNoticeById(Long noticeId) {
+    public PageResult<SysNoticeVo> selectPageNoticeList(SysNoticeBo notice, PageQuery pageQuery) {
+        LambdaQueryWrapper<SysNotice> lqw = buildQueryWrapper(notice);
+        Page<SysNoticeVo> page = noticeMapper.selectVoPage(pageQuery.build(), lqw);
+        return PageResult.build(page.getRecords(), page.getTotal());
+    }
+
+    /**
+     * 查询公告信息
+     *
+     * @param noticeId 公告ID
+     * @return 公告信息
+     */
+    @Override
+    public SysNoticeVo selectNoticeById(Long noticeId) {
         return noticeMapper.selectVoById(noticeId);
     }
 
+    /**
+     * 查询公告列表
+     *
+     * @param notice 公告信息
+     * @return 公告集合
+     */
     @Override
-    public TableDataInfo<SysNoticeVO> selectNoticeList(PageQuery pageQuery, SysNoticeQuery query) {
-        IPage<SysNoticeVO> page = noticeMapper.selectPage(pageQuery.build(), query);
-        return TableDataInfo.build(page);
+    public List<SysNoticeVo> selectNoticeList(SysNoticeBo notice) {
+        LambdaQueryWrapper<SysNotice> lqw = buildQueryWrapper(notice);
+        return noticeMapper.selectVoList(lqw);
     }
 
-    @Override
-    public int insertNotice(SysNoticeSaveQuery notice) {
-        SysNotice sysNotice = MapstructUtils.convert(notice, SysNotice.class);
-        return noticeMapper.insert(sysNotice);
+    /**
+     * 构造公告列表查询条件。
+     *
+     * @param bo 公告筛选条件
+     * @return 包含标题、类型、创建人和排序条件的查询包装器
+     */
+    private LambdaQueryWrapper<SysNotice> buildQueryWrapper(SysNoticeBo bo) {
+        LambdaQueryBuilder<SysNotice> builder = QueryBuilder.lambda(SysNotice.class)
+            .likeIfText(SysNotice::getNoticeTitle, bo.getNoticeTitle())
+            .eqIfText(SysNotice::getNoticeType, bo.getNoticeType());
+        if (StringUtils.isNotBlank(bo.getCreateByName())) {
+            SysUserVo sysUser = userMapper.lambda().eq(SysUser::getUserName, bo.getCreateByName()).voOne();
+            builder.eq(SysNotice::getCreateBy, ObjectUtils.notNullGetter(sysUser, SysUserVo::getUserId));
+        }
+        return builder.orderByAsc(SysNotice::getNoticeId).build();
     }
 
+    /**
+     * 新增公告
+     *
+     * @param bo 公告信息
+     * @return 结果
+     */
     @Override
-    public int updateNotice(SysNoticeSaveQuery notice) {
-        SysNotice sysNotice = MapstructUtils.convert(notice, SysNotice.class);
-        return noticeMapper.updateById(sysNotice);
+    public int insertNotice(SysNoticeBo bo) {
+        SysNotice notice = MapstructUtils.convert(bo, SysNotice.class);
+        int rows = noticeMapper.insert(notice);
+        bo.setNoticeId(notice.getNoticeId());
+        return rows;
     }
 
+    /**
+     * 修改公告
+     *
+     * @param bo 公告信息
+     * @return 结果
+     */
+    @Override
+    public int updateNotice(SysNoticeBo bo) {
+        SysNotice notice = MapstructUtils.convert(bo, SysNotice.class);
+        return noticeMapper.updateById(notice);
+    }
+
+    /**
+     * 删除公告对象
+     *
+     * @param noticeId 公告ID
+     * @return 结果
+     */
+    @Override
+    public int deleteNoticeById(Long noticeId) {
+        return noticeMapper.deleteById(noticeId);
+    }
+
+    /**
+     * 批量删除公告信息
+     *
+     * @param noticeIds 需要删除的公告ID
+     * @return 结果
+     */
     @Override
     public int deleteNoticeByIds(Long[] noticeIds) {
-        return noticeMapper.deleteByIds(List.of(noticeIds));
+        return noticeMapper.deleteByIds(Arrays.asList(noticeIds));
     }
-
-    @Override
-    public Long selectUnreadCount(Long userId) {
-        return noticeMapper.selectUnreadCount(userId);
-    }
-
 }

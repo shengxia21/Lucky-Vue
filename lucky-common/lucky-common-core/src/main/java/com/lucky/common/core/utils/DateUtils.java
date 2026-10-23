@@ -1,242 +1,172 @@
 package com.lucky.common.core.utils;
 
-import org.apache.commons.lang3.time.DateFormatUtils;
+import cn.hutool.core.convert.Convert;
+import cn.hutool.core.date.BetweenFormatter;
+import cn.hutool.core.date.DateUnit;
+import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.lang.Assert;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
+import com.lucky.common.core.exception.ServiceException;
 
-import java.lang.management.ManagementFactory;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
-import java.time.*;
-import java.time.format.DateTimeFormatter;
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 时间工具类
  *
- * @author ruoyi
+ * @author AprilWind
  */
-@SuppressWarnings("deprecation")
-public class DateUtils extends org.apache.commons.lang3.time.DateUtils {
-
-    private static final String[] parsePatterns = {
-            "yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM",
-            "yyyy/MM/dd", "yyyy/MM/dd HH:mm:ss", "yyyy/MM/dd HH:mm", "yyyy/MM",
-            "yyyy.MM.dd", "yyyy.MM.dd HH:mm:ss", "yyyy.MM.dd HH:mm", "yyyy.MM"};
-    public static String YYYY = "yyyy";
-    public static String YYYY_MM = "yyyy-MM";
-    public static String YYYY_MM_DD = "yyyy-MM-dd";
-    public static String YYYYMMDDHHMMSS = "yyyyMMddHHmmss";
-    public static String YYYY_MM_DD_HH_MM_SS = "yyyy-MM-dd HH:mm:ss";
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
+public class DateUtils extends DateUtil {
 
     /**
-     * 获取当前Date型日期
+     * 计算时间差并格式化（精确到秒）
      *
-     * @return Date() 当前日期
+     * @param start 开始时间(支持 Date/LocalDateTime)
+     * @param end   结束时间(支持 Date/LocalDateTime)
+     * @return 时分秒格式时间差
      */
-    public static Date getNowDate() {
-        return new Date();
+    public static String formatBetweenBySecond(Object start, Object end) {
+        return formatTimeBetween(start, end, BetweenFormatter.Level.SECOND);
     }
 
     /**
-     * 获取当前日期, 默认格式为yyyy-MM-dd
+     * 通用时间差格式化
      *
-     * @return String
+     * @param startDate 开始时间
+     * @param endDate   结束时间
+     * @param level     精度级别
+     * @return 格式化时长
      */
-    public static String getDate() {
-        return dateTimeNow(YYYY_MM_DD);
+    public static String formatTimeBetween(Object startDate, Object endDate, BetweenFormatter.Level level) {
+        // 非空校验
+        Assert.notNull(startDate, "开始时间不能为空");
+        Assert.notNull(endDate, "结束时间不能为空");
+        Assert.notNull(level, "时间精度级别不能为空");
+
+        // 统一转为Date并校验格式合法性
+        Date start = Convert.toDate(startDate);
+        Date end = Convert.toDate(endDate);
+        Assert.notNull(start, "开始时间格式错误，无法解析为时间");
+        Assert.notNull(end, "结束时间格式错误，无法解析为时间");
+
+        long diffMillis = Math.abs(end.getTime() - start.getTime());
+        return formatBetween(diffMillis, level);
     }
 
     /**
-     * 获取当前时间, 默认格式为 yyyy-MM-dd HH:mm:ss
+     * 校验日期范围及最大时间跨度
      *
-     * @return 当前时间字符串
+     * @param startDate 开始日期
+     * @param endDate   结束日期
+     * @param maxValue  最大时间跨度限制值
+     * @param unit      时间单位
      */
-    public static String getTime() {
-        return dateTimeNow(YYYY_MM_DD_HH_MM_SS);
-    }
+    public static void validateDateRange(Object startDate, Object endDate, int maxValue, TimeUnit unit) {
+        // 基础非空校验
+        Assert.notNull(startDate, "开始日期不能为空");
+        Assert.notNull(endDate, "结束日期不能为空");
+        Assert.notNull(unit, "时间单位不能为空");
 
-    /**
-     * 获取当前时间, 默认格式为 yyyyMMddHHmmss
-     *
-     * @return 当前时间字符串
-     */
-    public static String dateTimeNow() {
-        return dateTimeNow(YYYYMMDDHHMMSS);
-    }
+        // 统一转换并校验时间合法性
+        Date start = Convert.toDate(startDate);
+        Date end = Convert.toDate(endDate);
+        Assert.notNull(start, "开始日期格式错误，无法解析为时间");
+        Assert.notNull(end, "结束日期格式错误，无法解析为时间");
 
-    /**
-     * 按指定格式获取当前时间
-     *
-     * @param format 日期格式
-     * @return 格式化后的当前时间字符串
-     */
-    public static String dateTimeNow(final String format) {
-        return parseDateToStr(format, new Date());
-    }
+        // 校验结束时间不能早于开始时间
+        if (end.before(start)) {
+            throw new ServiceException("结束日期不能早于开始日期");
+        }
 
-    /**
-     * 按 yyyy-MM-dd 格式格式化日期
-     *
-     * @param date 日期
-     * @return 格式化后的日期字符串
-     */
-    public static String dateTime(final Date date) {
-        return parseDateToStr(YYYY_MM_DD, date);
-    }
+        long diffMillis = end.getTime() - start.getTime();
+        long diff = switch (unit) {
+            case DAYS -> TimeUnit.MILLISECONDS.toDays(diffMillis);
+            case HOURS -> TimeUnit.MILLISECONDS.toHours(diffMillis);
+            case MINUTES -> TimeUnit.MILLISECONDS.toMinutes(diffMillis);
+            default -> throw new IllegalArgumentException("不支持的时间单位：" + unit.name());
+        };
 
-    /**
-     * 按指定格式将 Date 格式化为字符串
-     *
-     * @param format 日期格式
-     * @param date   日期
-     * @return 格式化后的日期字符串
-     */
-    public static String parseDateToStr(final String format, final Date date) {
-        return new SimpleDateFormat(format).format(date);
-    }
-
-    /**
-     * 按指定格式将日期字符串解析为 Date
-     *
-     * @param format 日期格式
-     * @param ts     日期字符串
-     * @return 解析后的 Date
-     */
-    public static Date dateTime(final String format, final String ts) {
-        try {
-            return new SimpleDateFormat(format).parse(ts);
-        } catch (ParseException e) {
-            throw new RuntimeException(e);
+        if (diff > maxValue) {
+            String msg = String.format("最大时间跨度为 %d %s", maxValue, unit.name().toLowerCase());
+            throw new ServiceException(msg);
         }
     }
 
     /**
-     * 日期路径 即年/月/日 如2018/08/08
+     * 根据指定日期时间获取时间段（凌晨 / 上午 / 中午 / 下午 / 晚上）
+     *
+     * @param date 日期时间
+     * @return 时间段描述
      */
-    public static String datePath() {
+    public static String getTodayHour(Date date) {
+        int hour = hour(date, true);
+        if (hour <= 6) {
+            return "凌晨";
+        } else if (hour < 12) {
+            return "上午";
+        } else if (hour == 12) {
+            return "中午";
+        } else if (hour <= 18) {
+            return "下午";
+        } else {
+            return "晚上";
+        }
+    }
+
+    /**
+     * 将日期格式化为仿微信的友好时间
+     * <p>
+     * 规则说明：
+     * 1. 未来时间：yyyy-MM-dd HH:mm
+     * 2. 今天：
+     * - 1 分钟内：刚刚
+     * - 1 小时内：X 分钟前
+     * - 超过 1 小时：凌晨/上午/中午/下午/晚上 HH:mm
+     * 3. 昨天：昨天 HH:mm
+     * 4. 本周：周X HH:mm
+     * 5. 今年内：MM-dd HH:mm
+     * 6. 非今年：yyyy-MM-dd HH:mm
+     *
+     * @param date 日期时间
+     * @return 格式化后的时间描述
+     */
+    public static String formatFriendlyTime(Date date) {
+        if (date == null) {
+            return "";
+        }
         Date now = new Date();
-        return DateFormatUtils.format(now, "yyyy/MM/dd");
-    }
 
-    /**
-     * 日期路径 即年/月/日 如20180808
-     */
-    public static String dateTime() {
-        Date now = new Date();
-        return DateFormatUtils.format(now, "yyyyMMdd");
-    }
-
-    /**
-     * 获取服务器启动时间
-     */
-    public static Date getServerStartDate() {
-        long time = ManagementFactory.getRuntimeMXBean().getStartTime();
-        return new Date(time);
-    }
-
-    /**
-     * 计算相差天数
-     */
-    public static int differentDaysByMillisecond(Date date1, Date date2) {
-        return Math.abs((int) ((date2.getTime() - date1.getTime()) / (1000 * 3600 * 24)));
-    }
-
-    /**
-     * 计算时间差
-     *
-     * @param endDate   最后时间
-     * @param startTime 开始时间
-     * @return 时间差（天/小时/分钟）
-     */
-    public static String timeDistance(Date endDate, Date startTime) {
-        long nd = 1000 * 24 * 60 * 60;
-        long nh = 1000 * 60 * 60;
-        long nm = 1000 * 60;
-        // long ns = 1000;
-        // 获得两个时间的毫秒时间差异
-        long diff = endDate.getTime() - startTime.getTime();
-        // 计算差多少天
-        long day = diff / nd;
-        // 计算差多少小时
-        long hour = diff % nd / nh;
-        // 计算差多少分钟
-        long min = diff % nd % nh / nm;
-        // 计算差多少秒//输出结果
-        // long sec = diff % nd % nh % nm / ns;
-        return day + "天" + hour + "小时" + min + "分钟";
-    }
-
-    /**
-     * 日期型字符串 ==> Date
-     */
-    public static Date parseDate(Object str) {
-        if (str == null) {
-            return null;
+        // 未来时间或非今年
+        if (date.after(now) || year(date) != year(now)) {
+            return formatDateTime(date);
         }
-        try {
-            return parseDate(str.toString(), parsePatterns);
-        } catch (ParseException e) {
-            return null;
+
+        // 今天
+        if (isSameDay(date, now)) {
+            long minutes = between(date, now, DateUnit.MINUTE);
+            if (minutes < 1) {
+                return "刚刚";
+            }
+            if (minutes < 60) {
+                return minutes + "分钟前";
+            }
+            return getTodayHour(date) + " " + format(date, "HH:mm");
         }
-    }
 
-    /**
-     * 增加 LocalDateTime ==> Date
-     */
-    public static Date toDate(LocalDateTime temporalAccessor) {
-        ZonedDateTime zdt = temporalAccessor.atZone(ZoneId.systemDefault());
-        return Date.from(zdt.toInstant());
-    }
-
-    /**
-     * 增加 LocalDate ==> Date
-     */
-    public static Date toDate(LocalDate temporalAccessor) {
-        LocalDateTime localDateTime = LocalDateTime.of(temporalAccessor, LocalTime.of(0, 0, 0));
-        return toDate(localDateTime);
-    }
-
-    /**
-     * 日期字符串 ==> LocalDateTime
-     */
-    public static LocalDateTime parseLocalDateTime(Object str) {
-        if (str == null) {
-            return null;
+        // 昨天
+        if (isSameDay(date, yesterday())) {
+            return "昨天 " + format(date, "HH:mm");
         }
-        try {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern(YYYY_MM_DD_HH_MM_SS);
-            return LocalDateTime.parse(str.toString(), formatter);
-        } catch (Exception e) {
-            return null;
-        }
-    }
 
-    /**
-     * Date ==> LocalDateTime
-     */
-    public static LocalDateTime toLocalDateTime(Date date) {
-        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
-    }
-
-    /**
-     * 日期字符串 ==> LocalDate
-     */
-    public static LocalDate parseLocalDate(Object str) {
-        if (str == null) {
-            return null;
+        // 本周
+        if (isSameWeek(date, now, true)) {
+            return dayOfWeekEnum(date).toChinese("周") + " " + format(date, "HH:mm");
         }
-        try {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern(YYYY_MM_DD_HH_MM_SS);
-            return LocalDate.parse(str.toString(), formatter);
-        } catch (Exception e) {
-            return null;
-        }
-    }
 
-    /**
-     * Date ==> LocalDate
-     */
-    public static LocalDate toLocalDate(Date date) {
-        return date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+        // 今年内其它时间
+        return format(date, "MM-dd HH:mm");
     }
 
 }

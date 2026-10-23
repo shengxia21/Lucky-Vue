@@ -1,75 +1,76 @@
 package com.lucky.system.controller.system;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.lucky.common.core.config.LuckyConfig;
-import com.lucky.common.core.domain.AjaxResult;
+import cn.hutool.crypto.digest.BCrypt;
+import jakarta.validation.constraints.NotBlank;
+import lombok.RequiredArgsConstructor;
 import com.lucky.common.core.domain.R;
-import com.lucky.common.core.domain.dto.UserDTO;
-import com.lucky.common.core.domain.model.LoginUser;
 import com.lucky.common.core.utils.StringUtils;
-import com.lucky.common.core.utils.file.FileUploadUtils;
-import com.lucky.common.core.utils.file.FileUtils;
-import com.lucky.common.core.utils.file.MimeTypeUtils;
+import com.lucky.common.encrypt.annotation.ApiEncrypt;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
-import com.lucky.common.mybatis.core.controller.BaseController;
-import com.lucky.common.security.utils.SecurityUtils;
-import com.lucky.system.domain.SysUser;
+import com.lucky.common.mybatis.helper.DataPermissionHelper;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.satoken.utils.LoginHelper;
+import com.lucky.common.web.core.BaseController;
+import com.lucky.system.domain.bo.SysUserBo;
+import com.lucky.system.domain.bo.SysUserProfileBo;
+import com.lucky.system.domain.vo.ProfileUserVo;
+import com.lucky.system.domain.vo.SysUserVo;
 import com.lucky.system.service.ISysUserService;
-import jakarta.annotation.Resource;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
-
-import java.time.LocalDateTime;
-import java.util.Map;
 
 /**
  * 个人信息 业务处理
  *
- * @author ruoyi
+ * @author Lion Li
  */
+@Validated
+@RequiredArgsConstructor
 @RestController
 @RequestMapping("/system/user/profile")
 public class SysProfileController extends BaseController {
 
-    @Resource
-    private ISysUserService userService;
+    private final ISysUserService userService;
 
     /**
-     * 个人信息
+     * 获取当前登录用户的个人中心信息。
+     *
+     * @return 用户信息、角色组和岗位组
      */
     @GetMapping
-    public AjaxResult profile() {
-        LoginUser loginUser = SecurityUtils.getLoginUser();
-        UserDTO user = loginUser.getUser();
-        AjaxResult ajax = AjaxResult.success(user);
-        ajax.put("roleGroup", userService.selectUserRoleGroup(loginUser.getUserName()));
-        ajax.put("postGroup", userService.selectUserPostGroup(loginUser.getUserName()));
-        return ajax;
+    public R<ProfileVo> profile() {
+        SysUserVo user = userService.selectUserById(LoginHelper.getUserId());
+        String roleGroup = userService.selectUserRoleGroup(user.getUserId());
+        String postGroup = userService.selectUserPostGroup(user.getUserId());
+        // 单独做一个vo专门给个人中心用 避免数据被脱敏
+        ProfileUserVo profileUser = BeanUtil.toBean(user, ProfileUserVo.class);
+        ProfileVo profileVo = new ProfileVo(profileUser, roleGroup, postGroup);
+        return R.ok(profileVo);
     }
 
     /**
-     * 修改用户
+     * 修改当前登录用户的个人资料。
+     *
+     * @param profile 个人资料参数
+     * @return 操作结果
      */
+    @RepeatSubmit
     @Log(title = "个人信息", businessType = BusinessType.UPDATE)
     @PutMapping
-    public R<Void> updateProfile(@RequestBody SysUser user) {
-        LoginUser loginUser = SecurityUtils.getLoginUser();
-        UserDTO currentUser = loginUser.getUser();
-        currentUser.setNickName(user.getNickName());
-        currentUser.setEmail(user.getEmail());
-        currentUser.setPhoneNumber(user.getPhoneNumber());
-        currentUser.setSex(user.getSex());
-        if (StringUtils.isNotEmpty(user.getPhoneNumber()) && !userService.checkPhoneUnique(currentUser.getUserId(), user.getPhoneNumber())) {
-            return R.fail("修改用户'" + loginUser.getUserName() + "'失败，手机号码已存在");
+    public R<Void> updateProfile(@Validated @RequestBody SysUserProfileBo profile) {
+        SysUserBo user = BeanUtil.toBean(profile, SysUserBo.class);
+        user.setUserId(LoginHelper.getUserId());
+        String username = LoginHelper.getUsername();
+        if (StringUtils.isNotEmpty(user.getPhoneNumber()) && !userService.checkPhoneUnique(user)) {
+            return R.fail("修改用户'" + username + "'失败，手机号码已存在");
         }
-        if (StringUtils.isNotEmpty(user.getEmail()) && !userService.checkEmailUnique(currentUser.getUserId(), user.getEmail())) {
-            return R.fail("修改用户'" + loginUser.getUserName() + "'失败，邮箱账号已存在");
+        if (StringUtils.isNotEmpty(user.getEmail()) && !userService.checkEmailUnique(user)) {
+            return R.fail("修改用户'" + username + "'失败，邮箱账号已存在");
         }
-        SysUser sysUser = BeanUtil.toBean(currentUser, SysUser.class);
-        if (userService.updateUserProfile(sysUser) > 0) {
-            // 更新用户信息
-            SecurityUtils.refreshLoginUser(loginUser);
+        int rows = DataPermissionHelper.ignore(() -> userService.updateUserProfile(user));
+        if (rows > 0) {
             return R.ok();
         }
         return R.fail("修改个人信息异常，请联系管理员");
@@ -77,56 +78,49 @@ public class SysProfileController extends BaseController {
 
     /**
      * 重置密码
+     *
+     * @param bo 新旧密码
+     * @return 操作结果
      */
+    @RepeatSubmit
+    @ApiEncrypt
     @Log(title = "个人信息", businessType = BusinessType.UPDATE)
     @PutMapping("/updatePwd")
-    public R<Void> updatePwd(@RequestBody Map<String, String> params) {
-        String oldPassword = params.get("oldPassword");
-        String newPassword = params.get("newPassword");
-        LoginUser loginUser = SecurityUtils.getLoginUser();
-        Long userId = loginUser.getUserId();
-        SysUser user = userService.selectUserById(userId);
+    public R<Void> updatePwd(@Validated @RequestBody SysUserPasswordBo bo) {
+        SysUserVo user = userService.selectUserById(LoginHelper.getUserId());
         String password = user.getPassword();
-        if (!SecurityUtils.matchesPassword(oldPassword, password)) {
+        if (!BCrypt.checkpw(bo.oldPassword(), password)) {
             return R.fail("修改密码失败，旧密码错误");
         }
-        if (SecurityUtils.matchesPassword(newPassword, password)) {
+        if (BCrypt.checkpw(bo.newPassword(), password)) {
             return R.fail("新密码不能与旧密码相同");
         }
-        newPassword = SecurityUtils.encryptPassword(newPassword);
-        if (userService.resetUserPwd(userId, newPassword) > 0) {
-            // 更新用户密码&密码最后更新时间
-            loginUser.getUser().setPwdUpdateDate(LocalDateTime.now());
-            loginUser.getUser().setPassword(newPassword);
-            SecurityUtils.refreshLoginUser(loginUser);
+        int rows = DataPermissionHelper.ignore(() -> userService.resetUserPwd(user.getUserId(), BCrypt.hashpw(bo.newPassword())));
+        if (rows > 0) {
             return R.ok();
         }
         return R.fail("修改密码异常，请联系管理员");
     }
 
     /**
-     * 头像上传
+     * 用户个人信息
+     *
+     * @param user      用户信息
+     * @param roleGroup 用户所属角色组
+     * @param postGroup 用户所属岗位组
      */
-    @Log(title = "用户头像", businessType = BusinessType.UPDATE)
-    @PostMapping("/avatar")
-    public AjaxResult avatar(@RequestParam("avatarfile") MultipartFile file) throws Exception {
-        if (!file.isEmpty()) {
-            LoginUser loginUser = SecurityUtils.getLoginUser();
-            String avatar = FileUploadUtils.upload(LuckyConfig.getAvatarPath(), file, MimeTypeUtils.IMAGE_EXTENSION, true);
-            if (userService.updateUserAvatar(loginUser.getUserId(), avatar)) {
-                String oldAvatar = loginUser.getUser().getAvatar();
-                if (StringUtils.isNotEmpty(oldAvatar)) {
-                    FileUtils.deleteFile(LuckyConfig.getProfile() + FileUtils.stripPrefix(oldAvatar));
-                }
-                AjaxResult ajax = AjaxResult.success();
-                ajax.put("imgUrl", avatar);
-                // 更新用户头像
-                loginUser.getUser().setAvatar(avatar);
-                SecurityUtils.refreshLoginUser(loginUser);
-                return ajax;
-            }
-        }
-        return AjaxResult.error("上传图片异常，请联系管理员");
+    public record ProfileVo(ProfileUserVo user, String roleGroup, String postGroup) {
+    }
+
+    /**
+     * 用户密码修改
+     *
+     * @param oldPassword 旧密码
+     * @param newPassword 新密码
+     */
+    public record SysUserPasswordBo(
+        @NotBlank(message = "旧密码不能为空") String oldPassword,
+        @NotBlank(message = "新密码不能为空") String newPassword) {
     }
 
 }

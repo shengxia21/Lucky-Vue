@@ -1,0 +1,6 @@
+com.lucky.common.translation.config.TranslationConfig
+com.lucky.common.translation.core.impl.DeptNameTranslationImpl
+com.lucky.common.translation.core.impl.DictTypeTranslationImpl
+com.lucky.common.translation.core.impl.OssUrlTranslationImpl
+com.lucky.common.translation.core.impl.UserNameTranslationImpl
+com.lucky.common.translation.core.impl.NicknameTranslationImpl

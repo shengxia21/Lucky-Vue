@@ -1,37 +1,31 @@
 package com.lucky.common.core.xss;
 
-import com.lucky.common.core.utils.StringUtils;
+import cn.hutool.core.util.ReUtil;
+import cn.hutool.http.HtmlUtil;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import com.lucky.common.core.utils.StringUtils;
 
 /**
  * 自定义xss校验注解实现
  *
- * @author ruoyi
+ * @author Lion Li
  */
 public class XssValidator implements ConstraintValidator<Xss, String> {
 
-    private static final String HTML_PATTERN = "<(\\S*?)[^>]*>.*?|<.*? />";
-
-    public static boolean containsHtml(String value) {
-        StringBuilder sHtml = new StringBuilder();
-        Pattern pattern = Pattern.compile(HTML_PATTERN);
-        Matcher matcher = pattern.matcher(value);
-        while (matcher.find()) {
-            sHtml.append(matcher.group());
-        }
-        return pattern.matcher(sHtml).matches();
-    }
-
+    /**
+     * 校验字符串是否包含 HTML 标签。
+     *
+     * @param value                      待校验值
+     * @param constraintValidatorContext 校验上下文
+     * @return true 校验通过 false 包含 HTML 标签
+     */
     @Override
     public boolean isValid(String value, ConstraintValidatorContext constraintValidatorContext) {
         if (StringUtils.isBlank(value)) {
             return true;
         }
-        return !containsHtml(value);
+        return !ReUtil.contains(HtmlUtil.RE_HTML_MARK, value);
     }
 
 }

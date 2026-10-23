@@ -3,7 +3,6 @@ package com.lucky.common.core.utils;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import cn.hutool.core.util.ObjectUtil;
-import com.lucky.common.core.utils.spring.SpringUtils;
 import io.github.linpeilie.Converter;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -13,8 +12,7 @@ import java.util.Map;
 
 /**
  * Mapstruct 工具类
- * <p>
- * 参考文档：<a href="https://mapstruct.plus/introduction/quick-start.html">mapstruct-plus</a>
+ * <p>参考文档：<a href="https://mapstruct.plus/introduction/quick-start.html">mapstruct-plus</a></p>
  *
  * @author Michelle.Chung
  */

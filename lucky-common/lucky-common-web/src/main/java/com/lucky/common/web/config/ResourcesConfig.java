@@ -1,67 +1,83 @@
 package com.lucky.common.web.config;
 
-import com.lucky.common.core.config.LuckyConfig;
-import com.lucky.common.core.constant.Constants;
+import cn.hutool.core.date.DateTime;
+import com.lucky.common.core.utils.DateUtils;
+import com.lucky.common.core.utils.ObjectUtils;
+import com.lucky.common.json.enhance.JsonValueEnhancer;
+import com.lucky.common.web.advice.ResponseEnhancementAdvice;
+import com.lucky.common.web.config.properties.CorsProperties;
 import com.lucky.common.web.handler.GlobalExceptionHandler;
-import com.lucky.common.web.interceptor.RepeatSubmitInterceptor;
-import jakarta.annotation.Resource;
+import com.lucky.common.web.interceptor.PlusWebInvokeTimeInterceptor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.http.CacheControl;
+import org.springframework.format.FormatterRegistry;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import java.util.concurrent.TimeUnit;
+import java.time.LocalDateTime;
+import java.util.Date;
 
 /**
  * 通用配置
  *
- * @author lucky
+ * @author Lion Li
  */
 @AutoConfiguration
+@EnableConfigurationProperties(CorsProperties.class)
 public class ResourcesConfig implements WebMvcConfigurer {
 
-    @Resource
-    private RepeatSubmitInterceptor repeatSubmitInterceptor;
-
-    @Override
-    public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        /* 本地文件上传路径 */
-        registry.addResourceHandler(Constants.RESOURCE_PREFIX + "/**")
-                .addResourceLocations("file:" + LuckyConfig.getProfile() + "/");
-
-        /* swagger配置 */
-        registry.addResourceHandler("/swagger-ui/**")
-                .addResourceLocations("classpath:/META-INF/resources/webjars/springfox-swagger-ui/")
-                .setCacheControl(CacheControl.maxAge(5, TimeUnit.HOURS).cachePublic());
-    }
-
     /**
-     * 自定义拦截规则
+     * 注册全局拦截器。
+     *
+     * @param registry 拦截器注册表
      */
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(repeatSubmitInterceptor).addPathPatterns("/**");
+        // 全局访问性能拦截
+        registry.addInterceptor(new PlusWebInvokeTimeInterceptor());
+    }
+
+    /**
+     * 注册全局格式转换器。
+     *
+     * @param registry 格式化器注册表
+     */
+    @Override
+    public void addFormatters(FormatterRegistry registry) {
+        // 全局日期格式转换配置
+        registry.addConverter(String.class, Date.class, source -> {
+            DateTime parse = DateUtils.parse(source);
+            if (ObjectUtils.isNull(parse)) {
+                return null;
+            }
+            return parse.toJdkDate();
+        });
+        registry.addConverter(String.class, LocalDateTime.class, source -> {
+            DateTime parse = DateUtils.parse(source);
+            if (ObjectUtils.isNull(parse)) {
+                return null;
+            }
+            return parse.toLocalDateTime();
+        });
     }
 
     /**
      * 跨域配置
+     *
+     * @return 全局 Cors 过滤器
      */
     @Bean
-    public CorsFilter corsFilter() {
+    public CorsFilter corsFilter(CorsProperties corsProperties) {
         CorsConfiguration config = new CorsConfiguration();
-        // 设置访问源地址
-        config.addAllowedOriginPattern("*");
-        // 设置访问源请求头
-        config.addAllowedHeader("*");
-        // 设置访问源请求方法
-        config.addAllowedMethod("*");
-        // 有效期 1800秒
-        config.setMaxAge(1800L);
+        config.setAllowCredentials(corsProperties.getAllowCredentials());
+        config.setAllowedOriginPatterns(corsProperties.getAllowedOriginPatterns());
+        config.setAllowedHeaders(corsProperties.getAllowedHeaders());
+        config.setAllowedMethods(corsProperties.getAllowedMethods());
+        config.setMaxAge(corsProperties.getMaxAge());
         // 添加映射路径，拦截一切请求
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
@@ -71,10 +87,23 @@ public class ResourcesConfig implements WebMvcConfigurer {
 
     /**
      * 全局异常处理器
+     *
+     * @return 全局异常处理器实例
      */
     @Bean
     public GlobalExceptionHandler globalExceptionHandler() {
         return new GlobalExceptionHandler();
+    }
+
+    /**
+     * 注册响应增强处理器。
+     *
+     * @param jsonValueEnhancer JSON 字段增强器
+     * @return 响应增强处理器
+     */
+    @Bean
+    public ResponseEnhancementAdvice responseEnhancementAdvice(JsonValueEnhancer jsonValueEnhancer) {
+        return new ResponseEnhancementAdvice(jsonValueEnhancer);
     }
 
 }
