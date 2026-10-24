@@ -13,7 +13,6 @@
 
     <modules>
         <module>lucky-monitor-admin</module>
-        <module>lucky-snailai-server</module>
         <module>lucky-snailjob-server</module>
     </modules>
 

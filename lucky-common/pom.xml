@@ -30,17 +30,12 @@
         <module>lucky-common-satoken</module>
         <module>lucky-common-security</module>
         <module>lucky-common-sms</module>
-        <module>lucky-common-elasticsearch</module>
         <module>lucky-common-web</module>
         <module>lucky-common-translation</module>
         <module>lucky-common-sensitive</module>
         <module>lucky-common-json</module>
         <module>lucky-common-encrypt</module>
         <module>lucky-common-push</module>
-        <module>lucky-common-liteflow</module>
-        <module>lucky-common-mqtt</module>
-        <module>lucky-common-ai</module>
-        <module>lucky-common-mcp</module>
     </modules>
 
 </project>

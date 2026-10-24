@@ -62,12 +62,6 @@
             <artifactId>lucky-common-mail</artifactId>
         </dependency>
 
-        <!-- mcp模块 -->
-        <dependency>
-            <groupId>com.lucky</groupId>
-            <artifactId>lucky-common-mcp</artifactId>
-        </dependency>
-
         <!-- api模块 -->
         <dependency>
             <groupId>com.lucky</groupId>
@@ -84,24 +78,6 @@
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-job</artifactId>
-        </dependency>
-
-        <!-- AI业务模块 -->
-        <dependency>
-            <groupId>com.lucky</groupId>
-            <artifactId>lucky-ai</artifactId>
-        </dependency>
-
-        <!--  demo模块  -->
-        <dependency>
-            <groupId>com.lucky</groupId>
-            <artifactId>lucky-demo</artifactId>
-        </dependency>
-
-        <!--  工作流模块  -->
-        <dependency>
-            <groupId>com.lucky</groupId>
-            <artifactId>lucky-workflow</artifactId>
         </dependency>
 
         <!-- Spring Boot Admin 客户端 -->

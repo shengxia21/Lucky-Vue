@@ -16,12 +16,9 @@
     </description>
 
     <modules>
-        <module>lucky-demo</module>
         <module>lucky-generator</module>
         <module>lucky-job</module>
         <module>lucky-system</module>
-        <module>lucky-workflow</module>
-        <module>lucky-ai</module>
     </modules>
 
 </project>
