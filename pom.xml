@@ -9,7 +9,7 @@
     <version>${revision}</version>
 
     <name>Lucky-Vue</name>
-    <url>https://gitee.com/dromara/RuoYi-Vue-Plus</url>
+    <url>https://gitee.com/fushengxuyu/lucky-vue.git</url>
     <description>Lucky-Vue 后台管理系统</description>
 
     <properties>
