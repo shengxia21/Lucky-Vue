@@ -8,7 +8,7 @@ services:
       # root 密码
       MYSQL_ROOT_PASSWORD: root
       # 初始化数据库(后续的初始化sql会在这个库执行)
-      MYSQL_DATABASE: ry-vue
+      MYSQL_DATABASE: lucky-vue
     ports:
       - "3306:3306"
     volumes:
@@ -97,14 +97,13 @@ services:
     network_mode: "host"
 
   lucky-server1:
-    image: lucky/lucky-server:6.0.0
+    image: lucky/lucky-server:1.0.0
     container_name: lucky-server1
     environment:
       # 时区上海
       TZ: Asia/Shanghai
       SERVER_PORT: 8080
       SNAIL_JOB_PORT: 28080
-      SNAIL_AI_PORT: 38080
     volumes:
       # 配置文件
       - /docker/server1/logs/:/lucky/server/logs/
@@ -114,14 +113,13 @@ services:
     network_mode: "host"
 
   lucky-server2:
-    image: lucky/lucky-server:6.0.0
+    image: lucky/lucky-server:1.0.0
     container_name: lucky-server2
     environment:
       # 时区上海
       TZ: Asia/Shanghai
       SERVER_PORT: 8081
       SNAIL_JOB_PORT: 28081
-      SNAIL_AI_PORT: 38081
     volumes:
       # 配置文件
       - /docker/server2/logs/:/lucky/server/logs/
@@ -131,7 +129,7 @@ services:
     network_mode: "host"
 
   lucky-monitor-admin:
-    image: lucky/lucky-monitor-admin:6.0.0
+    image: lucky/lucky-monitor-admin:1.0.0
     container_name: lucky-monitor-admin
     environment:
       # 时区上海
@@ -143,7 +141,7 @@ services:
     network_mode: "host"
 
   lucky-snailjob-server:
-    image: lucky/lucky-snailjob-server:6.0.0
+    image: lucky/lucky-snailjob-server:1.0.0
     container_name: lucky-snailjob-server
     environment:
       # 时区上海
@@ -153,24 +151,5 @@ services:
       - "17888:17888"
     volumes:
       - /docker/snailjob/logs/:/lucky/snailjob/logs
-    privileged: true
-    network_mode: "host"
-
-  lucky-snailai-server:
-    image: lucky/lucky-snailai-server:6.0.0
-    container_name: lucky-snailai-server
-    environment:
-      # 时区上海
-      TZ: Asia/Shanghai
-      # Docling 与 PaddleOCR 服务需单独部署；host 网络模式下默认通过宿主机端口访问
-      SNAIL_AI_RAG_DOCLING_ENABLED: ${SNAIL_AI_RAG_DOCLING_ENABLED:-true}
-      SNAIL_AI_RAG_DOCLING_URL: ${SNAIL_AI_RAG_DOCLING_URL:-http://127.0.0.1:5100}
-      SNAIL_AI_RAG_DOCLING_PADDLE_OCR_ENABLED: ${SNAIL_AI_RAG_DOCLING_PADDLE_OCR_ENABLED:-true}
-      SNAIL_AI_RAG_DOCLING_PADDLE_OCR_URL: ${SNAIL_AI_RAG_DOCLING_PADDLE_OCR_URL:-http://127.0.0.1:8866/ocr}
-    ports:
-      - "8900:8900"
-      - "18888:18888"
-    volumes:
-      - /docker/snailai/logs/:/lucky/snailai/logs
     privileged: true
     network_mode: "host"
