@@ -21,26 +21,31 @@
             <groupId>com.lucky</groupId>
             <artifactId>lucky-common-core</artifactId>
         </dependency>
+
         <!-- 缓存服务 -->
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-common-redis</artifactId>
         </dependency>
+
         <!-- satoken -->
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-common-satoken</artifactId>
         </dependency>
+
         <!-- 序列化模块 -->
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-common-json</artifactId>
         </dependency>
+
         <!-- api模块 -->
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-api</artifactId>
         </dependency>
+
         <!-- WebSocket 服务 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -53,4 +58,5 @@
             </exclusions>
         </dependency>
     </dependencies>
+
 </project>

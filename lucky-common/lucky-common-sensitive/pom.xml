@@ -21,6 +21,7 @@
             <groupId>com.lucky</groupId>
             <artifactId>lucky-common-json</artifactId>
         </dependency>
+
     </dependencies>
 
 </project>

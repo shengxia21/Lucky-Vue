@@ -28,4 +28,5 @@
             <artifactId>lucky-common-redis</artifactId>
         </dependency>
     </dependencies>
+
 </project>
