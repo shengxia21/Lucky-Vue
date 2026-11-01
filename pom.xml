@@ -24,6 +24,10 @@
         <spring-boot-admin.version>4.1.2</spring-boot-admin.version>
         <springdoc.version>3.1.1</springdoc.version>
 
+        <!-- AI 能力相关依赖版本 -->
+        <langchain4j.version>1.23.0</langchain4j.version>
+        <langchain4j.beta.version>1.23.0-beta33</langchain4j.beta.version>
+
         <!-- 数据访问与持久化相关依赖版本 -->
         <mybatis.version>3.5.19</mybatis.version>
         <mybatis-plus.version>3.5.17</mybatis-plus.version>
@@ -153,6 +157,20 @@
                 <version>${revision}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <!-- LangChain4j AI 能力内核 -->
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j</artifactId>
+                <version>${langchain4j.version}</version>
+            </dependency>
+
+            <!-- OpenAI 兼容协议接入，可覆盖 DeepSeek / 通义千问 / 智谱 等厂商 -->
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-open-ai</artifactId>
+                <version>${langchain4j.version}</version>
             </dependency>
 
             <!-- 接口文档 -->

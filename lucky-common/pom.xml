@@ -19,6 +19,7 @@
         <module>lucky-common-bom</module>
         <module>lucky-common-social</module>
         <module>lucky-common-core</module>
+        <module>lucky-common-ai</module>
         <module>lucky-common-doc</module>
         <module>lucky-common-excel</module>
         <module>lucky-common-job</module>

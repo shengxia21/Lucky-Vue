@@ -6,8 +6,7 @@ FROM bellsoft/liberica-openjdk-rocky:21.0.12-cds
 LABEL maintainer="Lion Li"
 
 RUN mkdir -p /lucky/server/logs \
-    /lucky/server/temp \
-    /lucky/skywalking/agent
+    /lucky/server/temp
 
 WORKDIR /lucky/server
 
@@ -23,8 +22,5 @@ SHELL ["/bin/bash", "-c"]
 
 ENTRYPOINT java -Djava.security.egd=file:/dev/./urandom -Dserver.port=${SERVER_PORT} \
            -Dsnail-job.port=${SNAIL_JOB_PORT} \
-           # 应用名称 如果想区分集群节点监控 改成不同的名称即可
-           #-Dskywalking.agent.service_name=lucky-server \
-           #-javaagent:/lucky/skywalking/agent/skywalking-agent.jar \
            -XX:+HeapDumpOnOutOfMemoryError -XX:+UseZGC ${JAVA_OPTS} \
            -jar app.jar

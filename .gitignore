@@ -8,6 +8,9 @@
 target/
 !.mvn/wrapper/maven-wrapper.jar
 
+# Maven flatten plugin 产物
+.flattened-pom.xml
+
 ######################################################################
 # IDE
 
