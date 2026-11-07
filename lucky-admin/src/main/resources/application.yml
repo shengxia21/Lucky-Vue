@@ -177,6 +177,8 @@ springdoc:
       packages-to-scan: com.lucky.system
     - group: 3.代码生成模块
       packages-to-scan: com.lucky.gen
+    - group: 4.AI模块
+      packages-to-scan: com.lucky.ai
 
 # 防止XSS攻击
 xss:

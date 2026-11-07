@@ -50,12 +50,6 @@
             <artifactId>lucky-common-doc</artifactId>
         </dependency>
 
-        <!-- AI 能力内核 -->
-        <dependency>
-            <groupId>com.lucky</groupId>
-            <artifactId>lucky-common-ai</artifactId>
-        </dependency>
-
         <!-- 授权认证 -->
         <dependency>
             <groupId>com.lucky</groupId>
@@ -84,6 +78,12 @@
         <dependency>
             <groupId>com.lucky</groupId>
             <artifactId>lucky-job</artifactId>
+        </dependency>
+
+        <!-- AI 业务模块 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-ai</artifactId>
         </dependency>
 
         <!-- Spring Boot Admin 客户端 -->

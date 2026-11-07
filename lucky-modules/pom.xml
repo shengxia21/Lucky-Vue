@@ -19,6 +19,7 @@
         <module>lucky-generator</module>
         <module>lucky-job</module>
         <module>lucky-system</module>
+        <module>lucky-ai</module>
     </modules>
 
 </project>

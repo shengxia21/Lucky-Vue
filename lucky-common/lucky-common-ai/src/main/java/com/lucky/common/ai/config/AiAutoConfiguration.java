@@ -1,6 +1,9 @@
 package com.lucky.common.ai.config;
 
 import com.lucky.common.ai.factory.ChatModelFactory;
+import com.lucky.common.ai.gateway.AiGateway;
+import com.lucky.common.ai.spi.AiUsageSink;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -24,6 +27,12 @@ public class AiAutoConfiguration {
     @ConditionalOnMissingBean
     public ChatModelFactory chatModelFactory(AiProperties properties) {
         return new ChatModelFactory(properties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public AiGateway aiGateway(ChatModelFactory factory, ObjectProvider<AiUsageSink> sinks) {
+        return new AiGateway(factory, sinks.orderedStream().toList());
     }
 
 }

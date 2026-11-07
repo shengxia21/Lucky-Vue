@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.lucky</groupId>
+        <artifactId>lucky-modules</artifactId>
+        <version>${revision}</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>lucky-ai</artifactId>
+
+    <description>
+        lucky-ai AI 业务模块
+    </description>
+
+    <dependencies>
+        <!-- 通用工具 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-core</artifactId>
+        </dependency>
+
+        <!-- 数据库服务 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-mybatis</artifactId>
+        </dependency>
+
+        <!-- AI 能力内核 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-ai</artifactId>
+        </dependency>
+
+        <!-- 日志记录 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-log</artifactId>
+        </dependency>
+
+        <!-- 字段加解密 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-encrypt</artifactId>
+        </dependency>
+
+        <!-- Web 基类 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-web</artifactId>
+        </dependency>
+
+        <!-- 接口文档 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-doc</artifactId>
+        </dependency>
+
+    </dependencies>
+
+</project>

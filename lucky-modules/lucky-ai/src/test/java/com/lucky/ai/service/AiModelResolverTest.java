@@ -1,0 +1,152 @@
+package com.lucky.ai.service;
+
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.lucky.ai.domain.AiApiKey;
+import com.lucky.ai.domain.AiModel;
+import com.lucky.ai.domain.AiModelRoute;
+import com.lucky.ai.domain.AiProvider;
+import com.lucky.ai.mapper.AiApiKeyMapper;
+import com.lucky.ai.mapper.AiModelMapper;
+import com.lucky.ai.mapper.AiModelRouteMapper;
+import com.lucky.ai.mapper.AiProviderMapper;
+import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.core.exception.ServiceException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+/**
+ * 模型路由解析测试
+ * <p>
+ * 覆盖降级链组装、不可用模型跳过、异常场景。
+ *
+ * @author lucky
+ */
+@ExtendWith(MockitoExtension.class)
+class AiModelResolverTest {
+
+    @Mock
+    private AiProviderMapper providerMapper;
+    @Mock
+    private AiModelMapper modelMapper;
+    @Mock
+    private AiApiKeyMapper apiKeyMapper;
+    @Mock
+    private AiModelRouteMapper routeMapper;
+
+    @InjectMocks
+    private AiModelResolver resolver;
+
+    @Test
+    @DisplayName("应按主模型、备用模型顺序组装降级链")
+    void shouldBuildFallbackChainInOrder() {
+        AiModelRoute route = new AiModelRoute();
+        route.setPrimaryModelId(1L);
+        route.setFallbackModelIds("2,3");
+        route.setStatus("0");
+        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(route);
+
+        mockModel(1L, "deepseek-flash");
+        mockModel(2L, "qwen3.8-flash");
+        mockModel(3L, "glm-5.3");
+        when(providerMapper.selectById(any())).thenReturn(enabledProvider());
+        when(apiKeyMapper.selectOne(any(Wrapper.class))).thenReturn(validKey());
+
+        List<ModelConfig> chain = resolver.resolveChain("chat");
+
+        assertThat(chain).hasSize(3);
+        assertThat(chain.get(0).modelKey()).isEqualTo("deepseek-flash");
+        assertThat(chain.get(1).modelKey()).isEqualTo("qwen3.8-flash");
+        assertThat(chain.get(2).modelKey()).isEqualTo("glm-5.3");
+    }
+
+    @Test
+    @DisplayName("停用的模型应被跳过，不影响其余链路")
+    void shouldSkipDisabledModel() {
+        AiModelRoute route = new AiModelRoute();
+        route.setPrimaryModelId(1L);
+        route.setFallbackModelIds("2");
+        route.setStatus("0");
+        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(route);
+
+        AiModel disabled = model(1L, "deepseek-flash");
+        disabled.setStatus("1");
+        when(modelMapper.selectById(1L)).thenReturn(disabled);
+        mockModel(2L, "qwen3.8-flash");
+        when(providerMapper.selectById(any())).thenReturn(enabledProvider());
+        when(apiKeyMapper.selectOne(any(Wrapper.class))).thenReturn(validKey());
+
+        List<ModelConfig> chain = resolver.resolveChain("chat");
+
+        assertThat(chain).hasSize(1);
+        assertThat(chain.get(0).modelKey()).isEqualTo("qwen3.8-flash");
+    }
+
+    @Test
+    @DisplayName("场景未配置路由时应抛出明确异常")
+    void shouldThrowWhenRouteMissing() {
+        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(null);
+
+        assertThatThrownBy(() -> resolver.resolveChain("unknown"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("未配置模型路由");
+    }
+
+    @Test
+    @DisplayName("链路中没有任何可用模型时应抛出异常")
+    void shouldThrowWhenNoModelAvailable() {
+        AiModelRoute route = new AiModelRoute();
+        route.setPrimaryModelId(1L);
+        route.setStatus("0");
+        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(route);
+        when(modelMapper.selectById(1L)).thenReturn(null);
+
+        assertThatThrownBy(() -> resolver.resolveChain("chat"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("没有可用模型");
+    }
+
+    private void mockModel(Long modelId, String modelKey) {
+        when(modelMapper.selectById(modelId)).thenReturn(model(modelId, modelKey));
+    }
+
+    private AiModel model(Long modelId, String modelKey) {
+        AiModel model = new AiModel();
+        model.setModelId(modelId);
+        model.setProviderId(10L);
+        model.setModelKey(modelKey);
+        model.setStatus("0");
+        model.setTemperature(new BigDecimal("0.70"));
+        model.setMaxTokens(4096);
+        return model;
+    }
+
+    private AiProvider enabledProvider() {
+        AiProvider provider = new AiProvider();
+        provider.setProviderId(10L);
+        provider.setProviderCode("deepseek");
+        provider.setBaseUrl("https://api.deepseek.com/v1");
+        provider.setStatus("0");
+        return provider;
+    }
+
+    private AiApiKey validKey() {
+        AiApiKey key = new AiApiKey();
+        key.setProviderId(10L);
+        key.setApiKey("sk-test");
+        key.setStatus("0");
+        return key;
+    }
+
+}
