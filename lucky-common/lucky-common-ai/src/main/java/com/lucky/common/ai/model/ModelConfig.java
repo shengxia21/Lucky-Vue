@@ -8,6 +8,7 @@ import java.time.Duration;
  * 由业务层从数据库组装后传入内核，内核不感知持久化实现。
  *
  * @param modelId      模型主键
+ * @param providerId   厂商标识
  * @param providerCode 厂商编码
  * @param baseUrl      接口地址
  * @param apiKey       访问密钥
@@ -20,6 +21,7 @@ import java.time.Duration;
  */
 public record ModelConfig(
     Long modelId,
+    Long providerId,
     String providerCode,
     String baseUrl,
     String apiKey,

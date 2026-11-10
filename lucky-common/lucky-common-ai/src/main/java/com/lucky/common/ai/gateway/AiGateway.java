@@ -4,14 +4,18 @@ import com.lucky.common.ai.exception.AiException;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiUsage;
+import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.spi.AiUsageSink;
+import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.ChatResponseMetadata;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import lombok.extern.slf4j.Slf4j;
 
@@ -45,9 +49,9 @@ public class AiGateway {
      * @param chain    模型降级链，按优先级从高到低
      * @param messages 消息列表
      * @param context  调用上下文
-     * @return 模型回复文本
+     * @return 包含正文、Token 用量与耗时的调用结果
      */
-    public String chat(List<ModelConfig> chain, List<ChatMessage> messages, AiCallContext context) {
+    public ChatResult chat(List<ModelConfig> chain, List<ChatMessage> messages, AiCallContext context) {
         if (chain == null || chain.isEmpty()) {
             throw new AiException("没有可用的模型配置");
         }
@@ -57,8 +61,9 @@ public class AiGateway {
             long start = System.currentTimeMillis();
             try {
                 ChatResponse response = factory.chat(config).chat(request);
+                long latencyMs = System.currentTimeMillis() - start;
                 emit(config, context, response.tokenUsage(), start, true, null);
-                return response.aiMessage().text();
+                return toResult(response, latencyMs);
             } catch (Exception e) {
                 emit(config, context, null, start, false, e.getMessage());
                 log.warn("模型调用失败，尝试降级 model={} reason={}", config.modelKey(), e.getMessage());
@@ -66,6 +71,27 @@ public class AiGateway {
             }
         }
         throw lastError != null ? lastError : new AiException("没有可用的模型配置");
+    }
+
+    /**
+     * 把内核响应转换为业务可读的结果
+     * <p>
+     * 部分思考型模型会把内容全部输出在推理字段里，导致正文为空，
+     * 因此把 Token 用量与结束原因一并带出，交由上层解释。
+     */
+    private ChatResult toResult(ChatResponse response, long latencyMs) {
+        AiMessage message = response.aiMessage();
+        String text = message == null || message.text() == null ? "" : message.text();
+        TokenUsage usage = response.tokenUsage();
+        ChatResponseMetadata metadata = response.metadata();
+        FinishReason finishReason = metadata == null ? null : metadata.finishReason();
+        return new ChatResult(
+            text,
+            intOf(usage == null ? null : usage.inputTokenCount()),
+            intOf(usage == null ? null : usage.outputTokenCount()),
+            latencyMs,
+            finishReason == null ? null : finishReason.name()
+        );
     }
 
     /**
@@ -139,6 +165,9 @@ public class AiGateway {
         AiUsage aiUsage = new AiUsage(
             context.traceId(),
             context.scene(),
+            context.userId(),
+            context.deptId(),
+            config.providerId(),
             config.modelId(),
             config.modelKey(),
             config.providerCode(),

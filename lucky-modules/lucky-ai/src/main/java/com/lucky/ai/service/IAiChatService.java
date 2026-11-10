@@ -1,6 +1,7 @@
 package com.lucky.ai.service;
 
 import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.vo.AiModelTestVo;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
@@ -23,8 +24,8 @@ public interface IAiChatService {
      *
      * @param modelId     模型ID
      * @param userMessage 用户消息
-     * @return 模型回复
+     * @return 测试结果，含正文、Token 用量与耗时
      */
-    String test(Long modelId, String userMessage);
+    AiModelTestVo test(Long modelId, String userMessage);
 
 }

@@ -175,3 +175,20 @@ insert into sys_menu values(2400000000000000403, '路由删除', 240000000000000
 
 insert into sys_menu values(2400000000000000500, '调用日志', 2400000000000000001, 5, 'log', 'ai/log/index', '', 'N', 'Y', 'C', '0', '0', 'ai:log:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志菜单');
 
+insert into sys_menu values(2400000000000000600, '对话测试', 2400000000000000001, 0, 'chat', 'ai/chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI对话演示页');
+
+-- ----------------------------
+-- 7、AI 业务字典
+-- ----------------------------
+insert into sys_dict_type values(2415000000000000001, '模型类型', 'ai_model_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 模型能力类型');
+insert into sys_dict_type values(2415000000000000002, '厂商协议', 'ai_provider_protocol', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 厂商接口协议');
+insert into sys_dict_type values(2415000000000000003, '调用状态', 'ai_invocation_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 调用结果状态');
+
+insert into sys_dict_data values(2416000000000000001, 1, '对话', 'chat', 'ai_model_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '对话模型');
+insert into sys_dict_data values(2416000000000000002, 2, '向量', 'embedding', 'ai_model_type', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '向量模型');
+insert into sys_dict_data values(2416000000000000003, 3, '重排', 'rerank', 'ai_model_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '重排模型');
+insert into sys_dict_data values(2416000000000000004, 4, '绘图', 'image', 'ai_model_type', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '绘图模型');
+insert into sys_dict_data values(2416000000000000005, 1, 'OpenAI 兼容', 'openai', 'ai_provider_protocol', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'OpenAI 兼容协议');
+insert into sys_dict_data values(2416000000000000006, 1, '成功', '0', 'ai_invocation_status', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '调用成功');
+insert into sys_dict_data values(2416000000000000007, 2, '失败', '1', 'ai_invocation_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '调用失败');
+

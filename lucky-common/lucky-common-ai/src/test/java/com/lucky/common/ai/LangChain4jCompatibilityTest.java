@@ -31,7 +31,7 @@ class LangChain4jCompatibilityTest {
 
     private ModelConfig sampleConfig() {
         return new ModelConfig(
-            1L, "deepseek", "https://api.deepseek.com/v1", "sk-placeholder", "deepseek-flash",
+            1L, 1L, "deepseek", "https://api.deepseek.com/v1", "sk-placeholder", "deepseek-flash",
             0.7, 1024, Duration.ofSeconds(30), false
         );
     }

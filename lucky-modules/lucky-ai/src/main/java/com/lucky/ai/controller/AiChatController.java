@@ -2,6 +2,7 @@ package com.lucky.ai.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.core.domain.R;
 import jakarta.validation.Valid;
@@ -43,7 +44,7 @@ public class AiChatController {
      */
     @SaCheckPermission("ai:model:test")
     @PostMapping("/test")
-    public R<String> test(@RequestParam Long modelId, @RequestParam String message) {
+    public R<AiModelTestVo> test(@RequestParam Long modelId, @RequestParam String message) {
         return R.ok(chatService.test(modelId, message));
     }
 

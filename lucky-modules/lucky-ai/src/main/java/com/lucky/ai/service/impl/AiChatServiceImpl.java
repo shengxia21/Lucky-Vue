@@ -3,12 +3,16 @@ package com.lucky.ai.service.impl;
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.service.AiModelResolver;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.satoken.utils.LoginHelper;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
@@ -42,7 +46,8 @@ public class AiChatServiceImpl implements IAiChatService {
     public SseEmitter stream(AiChatRequest request) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
-        AiCallContext context = AiCallContext.of(traceId, request.getScene());
+        // 登录态只在请求线程内有效，必须在这里取出后随上下文带入回调线程
+        AiCallContext context = AiCallContext.of(traceId, request.getScene(), currentUserId(), currentDeptId());
 
         List<ModelConfig> chain;
         try {
@@ -74,13 +79,48 @@ public class AiChatServiceImpl implements IAiChatService {
     }
 
     @Override
-    public String test(Long modelId, String userMessage) {
+    public AiModelTestVo test(Long modelId, String userMessage) {
         ModelConfig config = requireModel(modelId);
-        return aiGateway.chat(
+        ChatResult result = aiGateway.chat(
             List.of(config),
             List.of(UserMessage.from(userMessage)),
-            AiCallContext.of(IdUtil.fastSimpleUUID(), "test")
+            AiCallContext.of(IdUtil.fastSimpleUUID(), "test", currentUserId(), currentDeptId())
         );
+        if (StringUtils.isBlank(result.text())) {
+            log.warn("模型连通测试返回正文为空 model={} finishReason={} completionTokens={}",
+                config.modelKey(), result.finishReason(), result.completionTokens());
+        }
+        AiModelTestVo vo = new AiModelTestVo();
+        vo.setModelId(config.modelId());
+        vo.setModelKey(config.modelKey());
+        vo.setContent(result.text());
+        vo.setPromptTokens(result.promptTokens());
+        vo.setCompletionTokens(result.completionTokens());
+        vo.setLatencyMs(result.latencyMs());
+        vo.setFinishReason(result.finishReason());
+        return vo;
+    }
+
+    /**
+     * 读取当前登录用户，未登录或非 Web 线程时返回 null
+     */
+    private Long currentUserId() {
+        try {
+            return LoginHelper.isLogin() ? LoginHelper.getUserId() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 读取当前登录部门，未登录或非 Web 线程时返回 null
+     */
+    private Long currentDeptId() {
+        try {
+            return LoginHelper.isLogin() ? LoginHelper.getDeptId() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private ModelConfig requireModel(Long modelId) {

@@ -109,6 +109,7 @@ public class AiModelResolver {
         }
         return new ModelConfig(
             model.getModelId(),
+            provider.getProviderId(),
             provider.getProviderCode(),
             provider.getBaseUrl(),
             apiKey.getApiKey(),

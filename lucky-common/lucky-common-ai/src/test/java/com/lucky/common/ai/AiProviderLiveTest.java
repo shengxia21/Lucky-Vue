@@ -5,6 +5,7 @@ import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiUsage;
+import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.ModelConfig;
 import dev.langchain4j.data.message.UserMessage;
 import org.junit.jupiter.api.DisplayName;
@@ -105,13 +106,13 @@ class AiProviderLiveTest {
         String apiKey = System.getenv(envName);
         assumeTrue(apiKey != null && !apiKey.isBlank(), "未配置 " + envName + "，跳过 " + providerCode);
 
-        String reply = gateway.chat(
+        ChatResult result = gateway.chat(
             List.of(config(providerCode, baseUrl, apiKey, modelKey)),
             List.of(UserMessage.from("只回复两个字：可用")),
             AiCallContext.of("live-" + providerCode, "test")
         );
 
-        assertThat(reply).as(providerCode + " 回复内容").isNotBlank();
+        assertThat(result.text()).as(providerCode + " 回复内容").isNotBlank();
         assertThat(usages).as(providerCode + " 用量应被采集").isNotEmpty();
         AiUsage last = usages.get(usages.size() - 1);
         assertThat(last.success()).isTrue();
@@ -120,7 +121,7 @@ class AiProviderLiveTest {
     }
 
     private ModelConfig config(String providerCode, String baseUrl, String apiKey, String modelKey) {
-        return new ModelConfig(1L, providerCode, baseUrl, apiKey, modelKey,
+        return new ModelConfig(1L, 1L, providerCode, baseUrl, apiKey, modelKey,
             0.3, 2048, TIMEOUT, false);
     }
 

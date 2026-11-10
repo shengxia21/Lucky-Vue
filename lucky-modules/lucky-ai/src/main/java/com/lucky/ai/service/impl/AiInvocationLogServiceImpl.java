@@ -12,7 +12,6 @@ import com.lucky.common.ai.spi.AiUsageSink;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.satoken.utils.LoginHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,6 +40,9 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
             AiInvocationLog entity = new AiInvocationLog();
             entity.setTraceId(usage.traceId());
             entity.setScene(usage.scene());
+            entity.setUserId(usage.userId());
+            entity.setDeptId(usage.deptId());
+            entity.setProviderId(usage.providerId());
             entity.setModelId(usage.modelId());
             entity.setModelKey(usage.modelKey());
             entity.setPromptTokens(usage.promptTokens());
@@ -50,10 +52,6 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
             entity.setStatus(usage.success() ? "0" : "1");
             entity.setErrorMsg(truncate(usage.errorMsg()));
             entity.setCreateTime(LocalDateTime.now());
-            if (LoginHelper.isLogin()) {
-                entity.setUserId(LoginHelper.getUserId());
-                entity.setDeptId(LoginHelper.getDeptId());
-            }
             logMapper.insert(entity);
         } catch (Exception e) {
             log.error("AI 调用日志写入失败，traceId={}", usage.traceId(), e);

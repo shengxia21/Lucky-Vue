@@ -5,6 +5,9 @@ package com.lucky.common.ai.model;
  *
  * @param traceId          链路标识，用于串联业务请求与审计日志
  * @param scene            业务场景
+ * @param userId           发起用户，异步线程读不到登录态时由调用方预先带入
+ * @param deptId           发起部门
+ * @param providerId       厂商标识
  * @param modelId          模型主键
  * @param modelKey         模型标识
  * @param providerCode     厂商编码
@@ -18,6 +21,9 @@ package com.lucky.common.ai.model;
 public record AiUsage(
     String traceId,
     String scene,
+    Long userId,
+    Long deptId,
+    Long providerId,
     Long modelId,
     String modelKey,
     String providerCode,
