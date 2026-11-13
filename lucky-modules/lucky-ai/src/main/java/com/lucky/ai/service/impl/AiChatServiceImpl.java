@@ -1,14 +1,17 @@
 package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;
 import com.lucky.ai.domain.vo.AiModelTestVo;
+import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.ChatResult;
+import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -39,8 +42,19 @@ public class AiChatServiceImpl implements IAiChatService {
 
     private static final long SSE_TIMEOUT_MS = 5 * 60 * 1000L;
 
+    /**
+     * 模型类型：向量模型。对话与向量两套接口协议不同，连通性测试必须分开走
+     */
+    private static final String MODEL_TYPE_EMBEDDING = "embedding";
+
+    /**
+     * 向量模型探活文本，取短句，避免触发厂商长度限制
+     */
+    private static final String PROBE_TEXT = "连通性测试";
+
     private final AiModelResolver modelResolver;
     private final AiGateway aiGateway;
+    private final AiModelMapper modelMapper;
 
     @Override
     public SseEmitter stream(AiChatRequest request) {
@@ -80,7 +94,15 @@ public class AiChatServiceImpl implements IAiChatService {
 
     @Override
     public AiModelTestVo test(Long modelId, String userMessage) {
+        AiModel model = modelMapper.selectById(modelId);
+        if (model == null) {
+            throw new ServiceException("模型不存在：" + modelId);
+        }
         ModelConfig config = requireModel(modelId);
+        // 向量模型走 /embeddings，对话模型走 /chat/completions，两者协议不同不能互测
+        if (MODEL_TYPE_EMBEDDING.equals(model.getModelType())) {
+            return testEmbedding(model, config);
+        }
         ChatResult result = aiGateway.chat(
             List.of(config),
             List.of(UserMessage.from(userMessage)),
@@ -98,6 +120,31 @@ public class AiChatServiceImpl implements IAiChatService {
         vo.setCompletionTokens(result.completionTokens());
         vo.setLatencyMs(result.latencyMs());
         vo.setFinishReason(result.finishReason());
+        return vo;
+    }
+
+    /**
+     * 向量模型连通性测试
+     * <p>
+     * 只验证「接口可达 + 密钥有效 + 模型存在」，并回带实际维度供前端与配置值比对。
+     * 维度不一致时模型本身仍可用，但建库会失败，因此不在后端中断，交由前端提示。
+     */
+    private AiModelTestVo testEmbedding(AiModel model, ModelConfig config) {
+        EmbeddingResult result = aiGateway.embedding(config, List.of(PROBE_TEXT), 1,
+            AiCallContext.of(IdUtil.fastSimpleUUID(), "test", currentUserId(), currentDeptId()));
+        int dimension = result.vectors().isEmpty() ? 0 : result.vectors().get(0).length;
+        if (dimension <= 0) {
+            log.warn("向量模型连通测试未返回向量 model={}", config.modelKey());
+        }
+        AiModelTestVo vo = new AiModelTestVo();
+        vo.setModelId(config.modelId());
+        vo.setModelKey(config.modelKey());
+        vo.setContent("");
+        vo.setPromptTokens(result.promptTokens());
+        vo.setCompletionTokens(0);
+        vo.setLatencyMs(result.latencyMs());
+        vo.setVectorDimension(dimension);
+        vo.setExpectedDimension(model.getDimension());
         return vo;
     }
 

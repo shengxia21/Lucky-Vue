@@ -51,4 +51,14 @@ public class AiModelTestVo implements Serializable {
      */
     private String finishReason;
 
+    /**
+     * 向量模型实际返回的向量维度，仅 embedding 模型返回
+     */
+    private Integer vectorDimension;
+
+    /**
+     * 模型配置的向量维度，用于与实际返回值比对，仅 embedding 模型返回
+     */
+    private Integer expectedDimension;
+
 }
