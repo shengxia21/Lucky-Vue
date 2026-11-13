@@ -54,6 +54,9 @@ nbdist/
 *.xml.versionsBackup
 *.swp
 
+# 知识库文档原始文件存放目录
+data/
+
 !*/build/*.java
 !*/build/*.html
 !*/build/*.xml
