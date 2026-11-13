@@ -1,0 +1,245 @@
+package com.lucky.ai.vector.pgvector;
+
+import com.lucky.ai.vector.ChunkHit;
+import com.lucky.ai.vector.ChunkVector;
+import com.lucky.ai.vector.VectorSpace;
+import com.lucky.ai.vector.VectorStore;
+import com.lucky.ai.vector.config.VectorProperties;
+import com.lucky.common.core.exception.ServiceException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+/**
+ * pgvector 实现
+ * <p>
+ * 直接使用 JdbcTemplate 操作 pgvector，避免 ORM 对 vector 类型映射的额外封装。
+ * 每个 embedding 模型独占一个集合（物理表），表在首次使用时按模型声明的维度创建，
+ * 因此不同维度的模型可以共存。
+ * <p>
+ * 所有查询都强制带上可见知识库范围，权限过滤在检索前完成。
+ *
+ * @author lucky
+ */
+@Slf4j
+@Component
+@ConditionalOnProperty(prefix = "lucky.ai.vector", name = "type", havingValue = "pgvector", matchIfMissing = true)
+public class PgVectorStore implements VectorStore {
+
+    private static final Pattern TABLE_NAME = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
+
+    private final VectorProperties properties;
+    private final JdbcTemplate jdbcTemplate;
+
+    /**
+     * 已完成建表的集合，避免每次读写都重复执行 DDL
+     */
+    private final Set<String> readySpaces = ConcurrentHashMap.newKeySet();
+
+    public PgVectorStore(VectorProperties properties, @Qualifier("vectorJdbcTemplate") JdbcTemplate jdbcTemplate) {
+        this.properties = properties;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    /**
+     * 确保集合（表与索引）存在
+     * <p>
+     * 建表失败直接抛出：集合不存在时写入与检索都没有意义，提前失败比返回空结果更利于定位。
+     */
+    @Override
+    public void ensureSpace(VectorSpace space) {
+        if (!properties.isEnabled()) {
+            throw new ServiceException("向量库未启用，请检查 lucky.ai.vector.enabled 配置");
+        }
+        if (readySpaces.contains(space.collection())) {
+            return;
+        }
+        if (!TABLE_NAME.matcher(space.collection()).matches()) {
+            throw new IllegalArgumentException("向量表名非法：" + space.collection());
+        }
+        synchronized (this) {
+            if (readySpaces.contains(space.collection())) {
+                return;
+            }
+            jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector");
+            jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS %s (
+                    chunk_id     bigint primary key,
+                    kb_id        bigint not null,
+                    doc_id       bigint not null,
+                    chunk_index  int    not null,
+                    content      text   not null,
+                    token_count  int    default 0,
+                    meta         jsonb,
+                    embedding    vector(%d),
+                    create_time  timestamp default now()
+                )
+                """.formatted(space.collection(), space.dimension()));
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
+                + "_kb ON " + space.collection() + " (kb_id)");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
+                + "_doc ON " + space.collection() + " (doc_id)");
+            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
+                + "_embedding ON " + space.collection()
+                + " USING hnsw (embedding vector_cosine_ops)");
+            readySpaces.add(space.collection());
+            log.info("向量集合初始化完成：{}（维度 {}）", space.collection(), space.dimension());
+        }
+    }
+
+    /**
+     * 批量写入分片
+     */
+    @Override
+    public void insertBatch(VectorSpace space, List<ChunkVector> chunks) {
+        if (chunks == null || chunks.isEmpty()) {
+            return;
+        }
+        ensureSpace(space);
+        String sql = "INSERT INTO " + space.collection()
+            + " (chunk_id, kb_id, doc_id, chunk_index, content, token_count, meta, embedding)"
+            + " VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS vector))";
+        List<Object[]> args = new ArrayList<>(chunks.size());
+        for (ChunkVector chunk : chunks) {
+            args.add(new Object[]{
+                chunk.chunkId(),
+                chunk.kbId(),
+                chunk.docId(),
+                chunk.chunkIndex(),
+                chunk.content(),
+                chunk.tokenCount(),
+                chunk.meta() == null ? "{}" : chunk.meta(),
+                toVectorLiteral(chunk.embedding())
+            });
+        }
+        jdbcTemplate.batchUpdate(sql, args);
+    }
+
+    /**
+     * 按文档删除分片
+     */
+    @Override
+    public int deleteByDoc(VectorSpace space, long docId) {
+        ensureSpace(space);
+        return jdbcTemplate.update("DELETE FROM " + space.collection() + " WHERE doc_id = ?", docId);
+    }
+
+    /**
+     * 按知识库删除分片
+     */
+    @Override
+    public int deleteByKb(VectorSpace space, long kbId) {
+        ensureSpace(space);
+        return jdbcTemplate.update("DELETE FROM " + space.collection() + " WHERE kb_id = ?", kbId);
+    }
+
+    /**
+     * 统计知识库下的分片数
+     */
+    @Override
+    public int countByKb(VectorSpace space, long kbId) {
+        ensureSpace(space);
+        Integer count = jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM " + space.collection() + " WHERE kb_id = ?", Integer.class, kbId);
+        return count == null ? 0 : count;
+    }
+
+    /**
+     * 向量召回
+     */
+    @Override
+    public List<ChunkHit> vectorSearch(VectorSpace space, List<Long> kbIds, float[] embedding, int topK) {
+        if (kbIds == null || kbIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        ensureSpace(space);
+        String inClause = placeholders(kbIds.size());
+        String sql = "SELECT chunk_id, kb_id, doc_id, chunk_index, content,"
+            + " 1 - (embedding <=> CAST(? AS vector)) AS score"
+            + " FROM " + space.collection()
+            + " WHERE kb_id IN (" + inClause + ")"
+            + " ORDER BY embedding <=> CAST(? AS vector) LIMIT ?";
+
+        List<Object> args = new ArrayList<>(kbIds.size() + 3);
+        args.add(toVectorLiteral(embedding));
+        args.addAll(kbIds);
+        args.add(toVectorLiteral(embedding));
+        args.add(topK);
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new ChunkHit(
+            rs.getLong("chunk_id"),
+            rs.getLong("kb_id"),
+            rs.getLong("doc_id"),
+            rs.getInt("chunk_index"),
+            rs.getString("content"),
+            rs.getDouble("score")
+        ), args.toArray());
+    }
+
+    /**
+     * 关键词召回
+     * <p>
+     * 使用 ILIKE 做短语匹配。中文未做分词，命中率有限，主要用于补足专有名词与数字的精确匹配。
+     */
+    @Override
+    public List<ChunkHit> keywordSearch(VectorSpace space, List<Long> kbIds, String keyword, int topK) {
+        if (kbIds == null || kbIds.isEmpty() || keyword == null || keyword.isBlank()) {
+            return Collections.emptyList();
+        }
+        ensureSpace(space);
+        String inClause = placeholders(kbIds.size());
+        String sql = "SELECT chunk_id, kb_id, doc_id, chunk_index, content, 0.5 AS score"
+            + " FROM " + space.collection()
+            + " WHERE kb_id IN (" + inClause + ") AND content ILIKE ? LIMIT ?";
+
+        List<Object> args = new ArrayList<>(kbIds.size() + 2);
+        args.addAll(kbIds);
+        args.add("%" + escapeLike(keyword.trim()) + "%");
+        args.add(topK);
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new ChunkHit(
+            rs.getLong("chunk_id"),
+            rs.getLong("kb_id"),
+            rs.getLong("doc_id"),
+            rs.getInt("chunk_index"),
+            rs.getString("content"),
+            rs.getDouble("score")
+        ), args.toArray());
+    }
+
+    private String placeholders(int size) {
+        return IntStream.range(0, size).mapToObj(i -> "?").collect(Collectors.joining(","));
+    }
+
+    private String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /**
+     * float 数组转 pgvector 字面量
+     */
+    private String toVectorLiteral(float[] vector) {
+        StringBuilder builder = new StringBuilder(vector.length * 8 + 2);
+        builder.append('[');
+        for (int i = 0; i < vector.length; i++) {
+            if (i > 0) {
+                builder.append(',');
+            }
+            builder.append(vector[i]);
+        }
+        builder.append(']');
+        return builder.toString();
+    }
+
+}

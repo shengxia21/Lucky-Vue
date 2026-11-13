@@ -1,0 +1,176 @@
+package com.lucky.ai.rag;
+
+import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.vo.RagAnswer;
+import com.lucky.ai.rag.retrieve.HybridRetriever;
+import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.support.AiModelResolver;
+import com.lucky.common.ai.gateway.AiGateway;
+import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.core.exception.ServiceException;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * RAG 问答服务
+ * <p>
+ * 检索与生成解耦：先召回分片，再拼装带引用的提示词交给模型。
+ * 提示词中明确要求「资料中没有就说明没有」，降低幻觉。
+ *
+ * @author lucky
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class RagService {
+
+    private static final long SSE_TIMEOUT_MS = 5 * 60 * 1000L;
+    private static final int MAX_CONTEXT_CHARS = 6000;
+    private static final int DEFAULT_TOP_K = 5;
+
+    private static final String SYSTEM_PROMPT = """
+        你是一名企业知识库助手。请严格依据用户提供的【参考资料】回答问题。
+
+        要求：
+        1. 只使用参考资料中的信息，不得编造或引入外部知识。
+        2. 如果参考资料中没有答案，直接回答「根据现有资料无法回答该问题」，不要猜测。
+        3. 引用信息时在句末标注来源编号，如 [1]。
+        4. 回答使用简体中文，条理清晰，不要重复资料原文的长段落。
+        """;
+
+    private final HybridRetriever hybridRetriever;
+    private final AiModelResolver modelResolver;
+    private final AiGateway aiGateway;
+
+    /**
+     * 同步问答
+     */
+    public RagAnswer ask(RagRequest request) {
+        List<RetrievedChunk> chunks = hybridRetriever.retrieve(
+            request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
+        if (chunks.isEmpty()) {
+            return new RagAnswer("根据现有资料无法回答该问题。", List.of());
+        }
+        String answer = aiGateway.chat(
+            resolveChain(request.getScene()),
+            buildMessages(request.getQuestion(), chunks),
+            AiCallContext.of(IdUtil.fastSimpleUUID(), request.getScene())
+        ).text();
+        return new RagAnswer(answer, chunks);
+    }
+
+    /**
+     * 流式问答
+     * <p>
+     * 先推送 references 事件（引用分片），再推送 message 事件（增量内容）。
+     */
+    public SseEmitter stream(RagRequest request) {
+        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        String traceId = IdUtil.fastSimpleUUID();
+        emitter.onTimeout(emitter::complete);
+        emitter.onError(e -> log.warn("RAG SSE 异常 traceId={}", traceId, e));
+
+        List<RetrievedChunk> chunks;
+        List<ModelConfig> chain;
+        try {
+            chunks = hybridRetriever.retrieve(
+                request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
+            chain = resolveChain(request.getScene());
+        } catch (Exception e) {
+            send(emitter, "error", Map.of("message", e.getMessage()));
+            emitter.complete();
+            return emitter;
+        }
+
+        send(emitter, "references", chunks);
+
+        if (chunks.isEmpty()) {
+            send(emitter, "message", Map.of("content", "根据现有资料无法回答该问题。"));
+            send(emitter, "done", Map.of("traceId", traceId));
+            emitter.complete();
+            return emitter;
+        }
+
+        aiGateway.stream(
+            chain,
+            buildMessages(request.getQuestion(), chunks),
+            AiCallContext.of(traceId, request.getScene()),
+            token -> send(emitter, "message", Map.of("content", token)),
+            () -> {
+                send(emitter, "done", Map.of("traceId", traceId));
+                emitter.complete();
+            },
+            error -> {
+                log.warn("RAG 生成失败 traceId={}", traceId, error);
+                send(emitter, "error", Map.of("message", error.getMessage()));
+                emitter.complete();
+            }
+        );
+        return emitter;
+    }
+
+    private int resolveTopK(Integer topK) {
+        if (topK == null || topK <= 0) {
+            return DEFAULT_TOP_K;
+        }
+        return Math.min(topK, 20);
+    }
+
+    private List<ModelConfig> resolveChain(String scene) {
+        String target = scene == null || scene.isBlank() ? "rag" : scene;
+        try {
+            return modelResolver.resolveChain(target);
+        } catch (Exception e) {
+            if (!"chat".equals(target)) {
+                log.warn("场景 {} 未配置路由，回退到 chat", target);
+                return modelResolver.resolveChain("chat");
+            }
+            throw new ServiceException("对话模型未配置，请先在路由管理中配置 chat 场景");
+        }
+    }
+
+    private List<ChatMessage> buildMessages(String question, List<RetrievedChunk> chunks) {
+        return List.of(
+            SystemMessage.from(SYSTEM_PROMPT),
+            UserMessage.from(buildUserPrompt(question, chunks))
+        );
+    }
+
+    private String buildUserPrompt(String question, List<RetrievedChunk> chunks) {
+        StringBuilder builder = new StringBuilder();
+        builder.append("【参考资料】\n");
+        int used = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            RetrievedChunk chunk = chunks.get(i);
+            String block = "[" + (i + 1) + "] 来源：《" + chunk.docName() + "》第 " + (chunk.chunkIndex() + 1) + " 段\n"
+                + chunk.content() + "\n\n";
+            if (used + block.length() > MAX_CONTEXT_CHARS) {
+                break;
+            }
+            builder.append(block);
+            used += block.length();
+        }
+        builder.append("【问题】\n").append(question);
+        return builder.toString();
+    }
+
+    private void send(SseEmitter emitter, String name, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
+        } catch (Exception e) {
+            log.debug("SSE 推送失败：{}", name);
+        }
+    }
+
+}

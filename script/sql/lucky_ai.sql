@@ -1,7 +1,12 @@
 -- ----------------------------
 -- Lucky AI 模块表结构
--- 版本：1.0.0
--- 说明：向量库表（知识库/分片）在后续阶段补充
+-- 版本：1.1.0
+-- 说明：
+--   1. 菜单只在 sys_menu 中声明，具体权限由角色在「角色管理」中分配。
+--   2. 超级管理员（superadmin，角色 ID 1761300000000000001）默认拥有全部权限，
+--      因此本脚本不向 sys_role_menu 写入超管授权记录。
+--   3. 如需给普通角色默认开放，请显式指定普通角色 ID（如演示角色 1761300000000000003），
+--      不要使用超管 ID。
 -- ----------------------------
 
 -- ----------------------------
@@ -42,6 +47,7 @@ create table ai_model (
     support_vision    char(1)         default '0'                comment '支持多模态（0否 1是）',
     temperature       decimal(3,2)    default null               comment '默认温度',
     max_tokens        int(11)         default null               comment '最大输出Token',
+    dimension         int(11)         default null               comment '向量维度（embedding 模型专用）',
     status            char(1)         default '0'                comment '状态（0正常 1停用）',
     sort_order        int(4)          default 0                  comment '排序',
     create_dept       bigint(20)      default null               comment '创建部门',
@@ -136,9 +142,11 @@ insert into ai_provider values(2100000000000000003, 'zhipu', '智谱 AI', 'https
 --   智谱      glm-5.3
 -- 三家默认开启思考模式，max_tokens 需预留推理 token，故不低于 8192
 -- ----------------------------
-insert into ai_model values(2200000000000000001, 2100000000000000001, 'DeepSeek V4.1 Flash', 'deepseek-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, '0', 1, null, null, sysdate(), null, null, '通用对话，默认思考模式');
-insert into ai_model values(2200000000000000002, 2100000000000000002, '通义千问 3.8 Flash', 'qwen3.8-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, '0', 2, null, null, sysdate(), null, null, '通用对话，旗舰可换 qwen3.8-max');
-insert into ai_model values(2200000000000000003, 2100000000000000003, 'GLM-5.3', 'glm-5.3', 'chat', 1048576, '1', '1', '0', 0.70, 8192, '0', 3, null, null, sysdate(), null, null, '通用对话，默认思考模式');
+insert into ai_model values(2200000000000000001, 2100000000000000001, 'DeepSeek V4.1 Flash', 'deepseek-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, '0', 1, null, null, sysdate(), null, null, '通用对话，默认思考模式');
+insert into ai_model values(2200000000000000002, 2100000000000000002, '通义千问 3.8 Flash', 'qwen3.8-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, '0', 2, null, null, sysdate(), null, null, '通用对话，旗舰可换 qwen3.8-max');
+insert into ai_model values(2200000000000000003, 2100000000000000003, 'GLM-5.3', 'glm-5.3', 'chat', 1048576, '1', '1', '0', 0.70, 8192, null, '0', 3, null, null, sysdate(), null, null, '通用对话，默认思考模式');
+-- 向量模型：RAG 知识库依赖，维度必须与模型实际输出一致，否则写入向量表会失败
+insert into ai_model values(2200000000000000004, 2100000000000000002, '通义千问 3.7 文本向量', 'qwen3.7-text-embedding-flash', 'embedding', 8192, '0', '0', '0', null, null, 1024, '0', 4, null, null, sysdate(), null, null, 'RAG 知识库默认向量模型，1024 维');
 
 -- ----------------------------
 -- 初始化-默认路由（chat 场景，DeepSeek 主用，通义与智谱兜底）
@@ -183,12 +191,84 @@ insert into sys_menu values(2400000000000000600, '对话测试', 240000000000000
 insert into sys_dict_type values(2415000000000000001, '模型类型', 'ai_model_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 模型能力类型');
 insert into sys_dict_type values(2415000000000000002, '厂商协议', 'ai_provider_protocol', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 厂商接口协议');
 insert into sys_dict_type values(2415000000000000003, '调用状态', 'ai_invocation_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 调用结果状态');
+insert into sys_dict_type values(2415000000000000004, '知识库可见范围', 'ai_kb_scope_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 知识库可见范围');
+insert into sys_dict_type values(2415000000000000005, '文档解析状态', 'ai_doc_parse_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 知识库文档解析状态');
 
 insert into sys_dict_data values(2416000000000000001, 1, '对话', 'chat', 'ai_model_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '对话模型');
 insert into sys_dict_data values(2416000000000000002, 2, '向量', 'embedding', 'ai_model_type', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '向量模型');
-insert into sys_dict_data values(2416000000000000003, 3, '重排', 'rerank', 'ai_model_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '重排模型');
-insert into sys_dict_data values(2416000000000000004, 4, '绘图', 'image', 'ai_model_type', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '绘图模型');
+insert into sys_dict_data values(2416000000000000003, 3, '重排（规划中）', 'rerank', 'ai_model_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '重排模型，规划中，当前无调用链');
+insert into sys_dict_data values(2416000000000000004, 4, '绘图（规划中）', 'image', 'ai_model_type', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '绘图模型，规划中，当前无调用链');
 insert into sys_dict_data values(2416000000000000005, 1, 'OpenAI 兼容', 'openai', 'ai_provider_protocol', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'OpenAI 兼容协议');
 insert into sys_dict_data values(2416000000000000006, 1, '成功', '0', 'ai_invocation_status', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '调用成功');
 insert into sys_dict_data values(2416000000000000007, 2, '失败', '1', 'ai_invocation_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '调用失败');
+insert into sys_dict_data values(2416000000000000008, 1, '全员可见', '0', 'ai_kb_scope_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '所有用户可见');
+insert into sys_dict_data values(2416000000000000009, 2, '指定部门', '1', 'ai_kb_scope_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '仅指定部门可见');
+insert into sys_dict_data values(2416000000000000010, 3, '仅创建人', '2', 'ai_kb_scope_type', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '仅创建人本人可见');
+insert into sys_dict_data values(2416000000000000011, 1, '待解析', '0', 'ai_doc_parse_status', '', 'info', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '已上传待解析');
+insert into sys_dict_data values(2416000000000000012, 2, '解析中', '1', 'ai_doc_parse_status', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '正在解析与向量化');
+insert into sys_dict_data values(2416000000000000013, 3, '已就绪', '2', 'ai_doc_parse_status', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '解析完成可检索');
+insert into sys_dict_data values(2416000000000000014, 4, '失败', '3', 'ai_doc_parse_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '解析失败');
+
+
+-- ----------------------------
+-- 8、AI 知识库表（P1）
+-- ----------------------------
+drop table if exists ai_knowledge_base;
+create table ai_knowledge_base (
+    kb_id              bigint(20)     not null                   comment '知识库ID',
+    kb_name            varchar(128)   not null                   comment '知识库名称',
+    embedding_model_id bigint(20)     not null                   comment '向量模型ID',
+    dimension          int(11)        default 1024               comment '向量维度',
+    chunk_size         int(11)        default 500                comment '分片长度',
+    chunk_overlap      int(11)        default 80                 comment '分片重叠长度',
+    top_k              int(11)        default 5                  comment '召回数量',
+    scope_type         char(1)        default '0'                comment '可见范围（0全员 1指定部门 2仅创建人）',
+    dept_ids           varchar(500)   default null               comment '可见部门ID，英文逗号分隔',
+    status             char(1)        default '0'                comment '状态（0正常 1停用）',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (kb_id)
+) engine=innodb comment = 'AI知识库表';
+
+-- ----------------------------
+-- 9、AI 知识库文档表
+-- ----------------------------
+drop table if exists ai_document;
+create table ai_document (
+    doc_id             bigint(20)     not null                   comment '文档ID',
+    kb_id              bigint(20)     not null                   comment '知识库ID',
+    doc_name           varchar(255)   not null                   comment '文档名称',
+    file_type          varchar(32)    default null               comment '文件类型',
+    file_size          bigint(20)     default 0                  comment '文件大小（字节）',
+    oss_id             bigint(20)     default null               comment '对象存储ID',
+    storage_path       varchar(500)   default null               comment '本地存储路径',
+    parse_status       char(1)        default '0'                comment '解析状态（0待解析 1解析中 2成功 3失败）',
+    chunk_count        int(11)        default 0                  comment '分片数量',
+    char_count         int(11)        default 0                  comment '字符数量',
+    error_msg          varchar(1000)  default null               comment '失败原因',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (doc_id),
+    key idx_kb (kb_id)
+) engine=innodb comment = 'AI知识库文档表';
+
+-- ----------------------------
+-- 10、知识库菜单
+-- ----------------------------
+insert into sys_menu values(2400000000000000700, '知识库', 2400000000000000001, 1, 'knowledge', 'ai/knowledge/index', '', 'N', 'Y', 'C', '0', '0', 'ai:kb:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI知识库菜单');
+insert into sys_menu values(2400000000000000701, '知识库新增', 2400000000000000700, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000702, '知识库修改', 2400000000000000700, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000703, '知识库删除', 2400000000000000700, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000704, '文档上传', 2400000000000000700, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:upload', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000705, '检索测试', 2400000000000000700, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:search', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+insert into sys_menu values(2400000000000000800, '知识库问答', 2400000000000000001, 2, 'rag', 'ai/rag/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'RAG知识库问答');
 

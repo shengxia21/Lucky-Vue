@@ -75,6 +75,11 @@ public class AiModel extends BaseEntity {
     private Integer maxTokens;
 
     /**
+     * 向量维度（embedding 模型专用）
+     */
+    private Integer dimension;
+
+    /**
      * 状态（0正常 1停用）
      */
     private String status;

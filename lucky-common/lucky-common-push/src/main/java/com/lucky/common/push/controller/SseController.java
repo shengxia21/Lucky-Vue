@@ -5,6 +5,7 @@ import cn.dev33.satoken.stp.StpUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.utils.ServletUtils;
 import com.lucky.common.push.annotation.ConditionalOnMessageTransport;
 import com.lucky.common.push.core.SseEmitterSessionManager;
 import com.lucky.common.satoken.utils.LoginHelper;
@@ -33,7 +34,7 @@ public class SseController implements DisposableBean {
      */
     @GetMapping(value = "${message.path:/resource/message}", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter connect(HttpServletResponse response) {
-        prepareSseResponse(response);
+        ServletUtils.prepareSseResponse(response);
         String tokenValue = StpUtil.getTokenValue();
         Long userId = LoginHelper.getUserId();
         return sessionManager.connect(userId, tokenValue);
@@ -51,18 +52,6 @@ public class SseController implements DisposableBean {
         Long userId = LoginHelper.getUserId();
         sessionManager.disconnect(userId, tokenValue);
         return R.ok();
-    }
-
-    /**
-     * 设置 SSE 响应头，覆盖统一鉴权成功路径中的默认 JSON 响应类型。
-     *
-     * @param response 当前响应
-     */
-    private void prepareSseResponse(HttpServletResponse response) {
-        response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("X-Accel-Buffering", "no");
     }
 
     // 以下为demo仅供参考 禁止使用 请在业务逻辑中使用工具发送而不是用接口发送

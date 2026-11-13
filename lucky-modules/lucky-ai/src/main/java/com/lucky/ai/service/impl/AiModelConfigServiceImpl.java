@@ -3,6 +3,7 @@ package com.lucky.ai.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiApiKey;
+import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;
 import com.lucky.ai.domain.AiProvider;
@@ -15,6 +16,7 @@ import com.lucky.ai.domain.vo.AiModelRouteVo;
 import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.domain.vo.AiProviderVo;
 import com.lucky.ai.mapper.AiApiKeyMapper;
+import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
@@ -33,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -50,6 +52,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
     private final AiModelMapper modelMapper;
     private final AiApiKeyMapper apiKeyMapper;
     private final AiModelRouteMapper routeMapper;
+    private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final ChatModelFactory chatModelFactory;
 
     // ------------------------------------------------------------------ 厂商
@@ -140,12 +143,14 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public Boolean insertModel(AiModelBo bo) {
+        checkDimension(bo);
         AiModel entity = MapstructUtils.convert(bo, AiModel.class);
         return modelMapper.insert(entity) > 0;
     }
 
     @Override
     public Boolean updateModel(AiModelBo bo) {
+        checkDimension(bo);
         AiModel entity = MapstructUtils.convert(bo, AiModel.class);
         boolean ok = modelMapper.updateById(entity) > 0;
         evictModels();
@@ -347,6 +352,31 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
             return Long.parseLong(value);
         } catch (NumberFormatException e) {
             return -1L;
+        }
+    }
+
+    /**
+     * 向量模型的维度是知识库建库与向量表写入的前提，缺失会导致上传文档时才失败，因此在保存时前置校验。
+     * 维度一旦被知识库使用就不能再改：向量表按模型固定维度，改动会让存量分片全部无法写入。
+     */
+    private void checkDimension(AiModelBo bo) {
+        if (!"embedding".equals(bo.getModelType())) {
+            return;
+        }
+        if (bo.getDimension() == null || bo.getDimension() <= 0) {
+            throw new ServiceException("向量模型必须填写向量维度，且需与模型实际输出维度一致");
+        }
+        if (bo.getModelId() == null) {
+            return;
+        }
+        AiModel existing = modelMapper.selectById(bo.getModelId());
+        if (existing == null || Objects.equals(existing.getDimension(), bo.getDimension())) {
+            return;
+        }
+        long used = knowledgeBaseMapper.selectCount(new LambdaQueryWrapper<AiKnowledgeBase>()
+            .eq(AiKnowledgeBase::getEmbeddingModelId, bo.getModelId()));
+        if (used > 0) {
+            throw new ServiceException("该向量模型已被 " + used + " 个知识库使用，向量维度不可修改");
         }
     }
 

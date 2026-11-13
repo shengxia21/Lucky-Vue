@@ -69,10 +69,10 @@ services:
     environment:
       # 时区上海
       TZ: Asia/Shanghai
-      # 业务库
-      POSTGRES_DB: lucky_ai
-      POSTGRES_USER: lucky
-      POSTGRES_PASSWORD: lucky123
+      # 与 application-dev.yml 中 lucky.ai.vector 的连接参数保持一致
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "123456"
     ports:
       - "5432:5432"
     volumes:
@@ -81,7 +81,7 @@ services:
       # 初始化脚本，首次启动时创建 vector 扩展
       - ./pgvector-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U lucky -d lucky_ai" ]
+      test: [ "CMD-SHELL", "pg_isready -U postgres -d postgres" ]
       interval: 10s
       timeout: 5s
       retries: 5

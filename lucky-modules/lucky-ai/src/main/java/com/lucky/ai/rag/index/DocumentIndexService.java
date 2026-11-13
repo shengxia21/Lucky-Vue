@@ -1,0 +1,143 @@
+package com.lucky.ai.rag.index;
+
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.lucky.ai.domain.AiDocument;
+import com.lucky.ai.domain.AiKnowledgeBase;
+import com.lucky.ai.enums.DocParseStatus;
+import com.lucky.ai.mapper.AiDocumentMapper;
+import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
+import com.lucky.ai.rag.EmbeddingService;
+import com.lucky.ai.rag.parse.DocumentParser;
+import com.lucky.ai.rag.parse.ParsedDocument;
+import com.lucky.ai.rag.parse.TextSplitter;
+import com.lucky.ai.rag.storage.DocumentStorage;
+import com.lucky.ai.vector.ChunkVector;
+import com.lucky.ai.vector.VectorSpace;
+import com.lucky.ai.vector.VectorStore;
+import com.lucky.ai.vector.config.VectorProperties;
+import com.lucky.common.core.exception.ServiceException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 文档索引服务
+ * <p>
+ * 负责把一份文档变成可分片检索的向量：解析 → 分片 → 向量化 → 写入向量库。
+ * 整个过程是可重入的，重新解析会先清空旧分片再写入，避免重复数据。
+ *
+ * @author lucky
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DocumentIndexService {
+
+    private static final int ERROR_MSG_MAX_LENGTH = 1000;
+
+    private final AiDocumentMapper documentMapper;
+    private final AiKnowledgeBaseMapper knowledgeBaseMapper;
+    private final DocumentStorage documentStorage;
+    private final DocumentParser documentParser;
+    private final TextSplitter textSplitter;
+    private final EmbeddingService embeddingService;
+    private final VectorStore vectorStore;
+    private final VectorProperties vectorProperties;
+
+    /**
+     * 异步索引，供上传接口调用
+     */
+    @Async
+    public void indexAsync(Long docId) {
+        index(docId);
+    }
+
+    /**
+     * 执行索引
+     *
+     * @param docId 文档ID
+     */
+    public void index(Long docId) {
+        AiDocument document = documentMapper.selectById(docId);
+        if (document == null) {
+            log.warn("文档不存在，跳过索引：{}", docId);
+            return;
+        }
+        long startAt = System.currentTimeMillis();
+        try {
+            AiKnowledgeBase knowledgeBase = knowledgeBaseMapper.selectById(document.getKbId());
+            if (knowledgeBase == null) {
+                throw new ServiceException("知识库不存在");
+            }
+            markStatus(document, DocParseStatus.PARSING, null, null, null);
+
+            byte[] bytes = documentStorage.read(document.getStoragePath());
+            ParsedDocument parsed = documentParser.parse(bytes, document.getDocName());
+            List<String> chunks = textSplitter.split(parsed.text(),
+                knowledgeBase.getChunkSize(), knowledgeBase.getChunkOverlap());
+            if (chunks.isEmpty()) {
+                throw new ServiceException("分片结果为空，请检查文档内容");
+            }
+
+            List<float[]> vectors = embeddingService.embedAll(knowledgeBase.getEmbeddingModelId(), chunks);
+            if (vectors.size() != chunks.size()) {
+                throw new ServiceException("向量数量与分片数量不一致，请检查向量模型配置");
+            }
+
+            VectorSpace space = VectorSpace.of(vectorProperties.getTable(),
+                knowledgeBase.getEmbeddingModelId(), knowledgeBase.getDimension());
+            for (float[] vector : vectors) {
+                if (vector.length != space.dimension()) {
+                    throw new ServiceException("向量维度与模型配置不一致：期望 " + space.dimension()
+                        + " 维，实际 " + vector.length + " 维，请核对模型的向量维度");
+                }
+            }
+
+            vectorStore.deleteByDoc(space, docId);
+            List<ChunkVector> chunkVectors = new ArrayList<>(chunks.size());
+            for (int i = 0; i < chunks.size(); i++) {
+                chunkVectors.add(new ChunkVector(
+                    IdWorker.getId(),
+                    knowledgeBase.getKbId(),
+                    docId,
+                    i,
+                    chunks.get(i),
+                    chunks.get(i).length(),
+                    null,
+                    vectors.get(i)
+                ));
+            }
+            vectorStore.insertBatch(space, chunkVectors);
+
+            markStatus(document, DocParseStatus.READY, null, chunkVectors.size(), parsed.charCount());
+            log.info("文档索引完成 docId={} 分片={} 耗时={}ms", docId, chunkVectors.size(),
+                System.currentTimeMillis() - startAt);
+        } catch (Exception e) {
+            log.error("文档索引失败 docId={}", docId, e);
+            markStatus(document, DocParseStatus.FAILED, e.getMessage(), 0, 0);
+        }
+    }
+
+    private void markStatus(AiDocument document, DocParseStatus status, String errorMsg,
+                            Integer chunkCount, Integer charCount) {
+        document.setParseStatus(status.getCode());
+        if (errorMsg != null) {
+            document.setErrorMsg(errorMsg.length() > ERROR_MSG_MAX_LENGTH
+                ? errorMsg.substring(0, ERROR_MSG_MAX_LENGTH) : errorMsg);
+        } else if (status == DocParseStatus.READY) {
+            document.setErrorMsg(null);
+        }
+        if (chunkCount != null) {
+            document.setChunkCount(chunkCount);
+        }
+        if (charCount != null) {
+            document.setCharCount(charCount);
+        }
+        documentMapper.updateById(document);
+    }
+
+}

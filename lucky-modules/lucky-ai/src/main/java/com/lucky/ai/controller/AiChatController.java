@@ -5,6 +5,7 @@ import com.lucky.ai.domain.dto.AiChatRequest;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.utils.ServletUtils;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,23 +38,8 @@ public class AiChatController {
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@Valid @RequestBody AiChatRequest request, HttpServletResponse response) {
-        prepareSseResponse(response);
+        ServletUtils.prepareSseResponse(response);
         return chatService.stream(request);
-    }
-
-    /**
-     * 设置 SSE 响应头
-     * <p>
-     * 全局鉴权链会先把响应类型统一设为 application/json，这里必须覆盖，
-     * 否则浏览器与网关会把流式响应当成普通 JSON 处理。
-     *
-     * @param response 当前响应
-     */
-    private void prepareSseResponse(HttpServletResponse response) {
-        response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader("Cache-Control", "no-cache");
-        response.setHeader("X-Accel-Buffering", "no");
     }
 
     /**

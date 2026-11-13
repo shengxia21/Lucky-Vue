@@ -230,6 +230,21 @@ public class ServletUtils extends JakartaServletUtil {
     }
 
     /**
+     * 设置 SSE 响应头
+     * <p>
+     * 统一鉴权链会先把响应类型设为 application/json，SSE 接口必须显式覆盖，
+     * 否则浏览器与网关会把流式响应当成普通 JSON 处理。
+     *
+     * @param response 当前响应
+     */
+    public static void prepareSseResponse(HttpServletResponse response) {
+        response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
+        response.setCharacterEncoding(StandardCharsets.UTF_8.toString());
+        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("X-Accel-Buffering", "no");
+    }
+
+    /**
      * 判断当前请求是否为 Ajax 异步请求
      *
      * @param request 请求对象

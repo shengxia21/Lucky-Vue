@@ -4,7 +4,7 @@ import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;
 import com.lucky.ai.domain.vo.AiModelTestVo;
-import com.lucky.ai.service.AiModelResolver;
+import com.lucky.ai.support.AiModelResolver;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;

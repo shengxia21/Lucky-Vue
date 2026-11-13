@@ -1,4 +1,4 @@
-package com.lucky.ai.service;
+package com.lucky.ai.support;
 
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.lucky.ai.domain.AiApiKey;

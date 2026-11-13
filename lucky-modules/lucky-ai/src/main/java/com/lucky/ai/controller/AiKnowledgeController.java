@@ -1,0 +1,151 @@
+package com.lucky.ai.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.lucky.ai.domain.bo.AiDocumentBo;
+import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
+import com.lucky.ai.domain.vo.AiDocumentVo;
+import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
+import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.service.IAiKnowledgeService;
+import com.lucky.common.core.domain.PageResult;
+import com.lucky.common.core.domain.R;
+import com.lucky.common.log.annotation.Log;
+import com.lucky.common.log.enums.BusinessType;
+import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.web.core.BaseController;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+
+/**
+ * AI 知识库管理
+ *
+ * @author lucky
+ */
+@Validated
+@RequiredArgsConstructor
+@RestController
+@RequestMapping("/ai/kb")
+public class AiKnowledgeController extends BaseController {
+
+    private final IAiKnowledgeService knowledgeService;
+
+    /**
+     * 分页查询知识库
+     */
+    @SaCheckPermission("ai:kb:list")
+    @GetMapping("/list")
+    public R<PageResult<AiKnowledgeBaseVo>> list(AiKnowledgeBaseBo bo, PageQuery pageQuery) {
+        return R.ok(knowledgeService.queryPage(bo, pageQuery));
+    }
+
+    /**
+     * 查询启用知识库下拉
+     */
+    @SaCheckPermission("ai:kb:list")
+    @GetMapping("/option")
+    public R<List<AiKnowledgeBaseVo>> option() {
+        return R.ok(knowledgeService.queryList());
+    }
+
+    /**
+     * 知识库详情
+     */
+    @SaCheckPermission("ai:kb:list")
+    @GetMapping("/{kbId}")
+    public R<AiKnowledgeBaseVo> getInfo(@PathVariable Long kbId) {
+        return R.ok(knowledgeService.queryById(kbId));
+    }
+
+    /**
+     * 新增知识库
+     */
+    @SaCheckPermission("ai:kb:add")
+    @Log(title = "AI知识库", businessType = BusinessType.INSERT)
+    @RepeatSubmit()
+    @PostMapping
+    public R<Void> add(@Valid @RequestBody AiKnowledgeBaseBo bo) {
+        return toAjax(knowledgeService.insert(bo));
+    }
+
+    /**
+     * 修改知识库
+     */
+    @SaCheckPermission("ai:kb:edit")
+    @Log(title = "AI知识库", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
+    @PutMapping
+    public R<Void> edit(@Valid @RequestBody AiKnowledgeBaseBo bo) {
+        return toAjax(knowledgeService.update(bo));
+    }
+
+    /**
+     * 删除知识库，级联删除文档与向量
+     */
+    @SaCheckPermission("ai:kb:remove")
+    @Log(title = "AI知识库", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{kbIds}")
+    public R<Void> remove(@PathVariable Long[] kbIds) {
+        return toAjax(knowledgeService.deleteByIds(kbIds));
+    }
+
+    /**
+     * 分页查询知识库文档
+     */
+    @SaCheckPermission("ai:kb:list")
+    @GetMapping("/doc/list")
+    public R<PageResult<AiDocumentVo>> docList(AiDocumentBo bo, PageQuery pageQuery) {
+        return R.ok(knowledgeService.queryDocPage(bo, pageQuery));
+    }
+
+    /**
+     * 上传文档并异步建立索引
+     */
+    @SaCheckPermission("ai:kb:upload")
+    @Log(title = "AI知识库文档", businessType = BusinessType.INSERT)
+    @PostMapping("/{kbId}/doc")
+    public R<Void> upload(@PathVariable Long kbId, @RequestParam("file") MultipartFile file) {
+        return toAjax(knowledgeService.upload(kbId, file));
+    }
+
+    /**
+     * 重新解析文档
+     */
+    @SaCheckPermission("ai:kb:upload")
+    @Log(title = "AI知识库文档", businessType = BusinessType.UPDATE)
+    @PostMapping("/doc/{docId}/reindex")
+    public R<Void> reindex(@PathVariable Long docId) {
+        return toAjax(knowledgeService.reindex(docId));
+    }
+
+    /**
+     * 删除文档
+     */
+    @SaCheckPermission("ai:kb:remove")
+    @Log(title = "AI知识库文档", businessType = BusinessType.DELETE)
+    @DeleteMapping("/doc/{docIds}")
+    public R<Void> removeDoc(@PathVariable Long[] docIds) {
+        boolean all = true;
+        for (Long docId : docIds) {
+            all = knowledgeService.deleteDoc(docId) && all;
+        }
+        return toAjax(all);
+    }
+
+    /**
+     * 检索测试
+     */
+    @SaCheckPermission("ai:kb:search")
+    @GetMapping("/search")
+    public R<List<RetrievedChunk>> search(@RequestParam(required = false) Long kbId,
+                                          @RequestParam String query,
+                                          @RequestParam(required = false) Integer topK) {
+        return R.ok(knowledgeService.search(kbId, query, topK));
+    }
+
+}

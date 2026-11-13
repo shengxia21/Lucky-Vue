@@ -1,4 +1,4 @@
-package com.lucky.ai.service;
+package com.lucky.ai.support;
 
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;

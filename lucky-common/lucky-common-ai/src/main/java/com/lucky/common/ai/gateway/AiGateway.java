@@ -5,20 +5,26 @@ import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.model.ChatResult;
+import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.spi.AiUsageSink;
+import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.ChatResponseMetadata;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.FinishReason;
+import dev.langchain4j.model.output.Response;
 import dev.langchain4j.model.output.TokenUsage;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -157,8 +163,65 @@ public class AiGateway {
         });
     }
 
+    /**
+     * 向量化
+     * <p>
+     * 与对话不同，向量化不做跨模型降级：不同模型的向量空间不通用，
+     * 降级写出的向量无法与查询向量比较，只会把错误从写入推迟到检索阶段。
+     * 因此这里只接受单个模型配置，失败即抛出，由调用方决定是否阻断业务。
+     * <p>
+     * 厂商对单次请求的文本条数普遍有限制（常见 10 条），故按批次串行调用，
+     * 用量按批累加后只落一条审计记录。
+     *
+     * @param config    向量模型配置
+     * @param texts     待向量化文本
+     * @param batchSize 单次请求的文本条数，小于等于 0 时一次请求发完
+     * @param context   调用上下文
+     * @return 与输入顺序一致的向量集合及用量
+     */
+    public EmbeddingResult embedding(ModelConfig config, List<String> texts, int batchSize, AiCallContext context) {
+        if (config == null) {
+            throw new AiException("没有可用的向量模型配置");
+        }
+        if (texts == null || texts.isEmpty()) {
+            return new EmbeddingResult(List.of(), 0, 0L);
+        }
+        int size = batchSize > 0 ? batchSize : texts.size();
+        EmbeddingModel model = factory.embedding(config);
+        long start = System.currentTimeMillis();
+        int promptTokens = 0;
+        List<float[]> vectors = new ArrayList<>(texts.size());
+        try {
+            for (int i = 0; i < texts.size(); i += size) {
+                List<TextSegment> batch = texts.subList(i, Math.min(i + size, texts.size()))
+                    .stream().map(TextSegment::from).toList();
+                Response<List<Embedding>> response = model.embedAll(batch);
+                for (Embedding embedding : response.content()) {
+                    vectors.add(embedding.vector());
+                }
+                TokenUsage usage = response.tokenUsage();
+                promptTokens += usage == null ? 0 : intOf(usage.inputTokenCount());
+            }
+        } catch (Exception e) {
+            emit(config, context, promptTokens, 0, start, false, e.getMessage());
+            log.warn("向量化失败 model={} reason={}", config.modelKey(), e.getMessage());
+            throw new AiException("向量模型 " + config.modelKey() + " 调用失败: " + e.getMessage(), e);
+        }
+        long latencyMs = System.currentTimeMillis() - start;
+        emit(config, context, promptTokens, 0, start, true, null);
+        return new EmbeddingResult(vectors, promptTokens, latencyMs);
+    }
+
     private void emit(ModelConfig config, AiCallContext context, TokenUsage usage, long start,
                       boolean success, String errorMsg) {
+        emit(config, context,
+            intOf(usage == null ? null : usage.inputTokenCount()),
+            intOf(usage == null ? null : usage.outputTokenCount()),
+            start, success, errorMsg);
+    }
+
+    private void emit(ModelConfig config, AiCallContext context, int promptTokens, int completionTokens,
+                      long start, boolean success, String errorMsg) {
         if (sinks.isEmpty()) {
             return;
         }
@@ -171,8 +234,8 @@ public class AiGateway {
             config.modelId(),
             config.modelKey(),
             config.providerCode(),
-            intOf(usage == null ? null : usage.inputTokenCount()),
-            intOf(usage == null ? null : usage.outputTokenCount()),
+            promptTokens,
+            completionTokens,
             System.currentTimeMillis() - start,
             success,
             errorMsg

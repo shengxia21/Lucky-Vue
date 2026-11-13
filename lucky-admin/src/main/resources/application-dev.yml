@@ -1,3 +1,31 @@
+--- # AI 能力配置（开发环境）
+lucky:
+  ai:
+    # 知识库文档原始文件存放目录，相对应用启动目录
+    rag:
+      upload-dir: ./data/ai-docs
+    # 向量库（PostgreSQL + pgvector），独立于业务主库，仅存放分片与向量
+    vector:
+      # 是否启用向量库
+      enabled: true
+      # 存储类型：pgvector（当前仅此实现，新增实现按该值条件装配）
+      type: pgvector
+      # JDBC 地址，指向独立的 pgvector 实例
+      url: jdbc:postgresql://localhost:5432/postgres
+      # 用户名
+      username: postgres
+      # 密码
+      password: 123456
+      # 分片表名前缀，实际表按向量模型隔离（如 ai_chunk_m2200000000000000004），
+      # 维度由模型自身的 dimension 决定，不再全局固定
+      table: ai_chunk
+      # 连接池大小
+      pool-size: 5
+      # 连接超时（毫秒）
+      connection-timeout: 3000
+      # 是否启动时自动建表与索引
+      auto-init: true
+
 --- # 监控中心配置
 spring.boot.admin.client:
   # 增加客户端开关
