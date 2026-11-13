@@ -4,10 +4,10 @@ import com.lucky.ai.vector.ChunkHit;
 import com.lucky.ai.vector.ChunkVector;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
+import com.lucky.ai.vector.config.VectorJdbcAccessor;
 import com.lucky.ai.vector.config.VectorProperties;
 import com.lucky.common.core.exception.ServiceException;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -47,9 +47,9 @@ public class PgVectorStore implements VectorStore {
      */
     private final Set<String> readySpaces = ConcurrentHashMap.newKeySet();
 
-    public PgVectorStore(VectorProperties properties, @Qualifier("vectorJdbcTemplate") JdbcTemplate jdbcTemplate) {
+    public PgVectorStore(VectorProperties properties, VectorJdbcAccessor vectorJdbcAccessor) {
         this.properties = properties;
-        this.jdbcTemplate = jdbcTemplate;
+        this.jdbcTemplate = vectorJdbcAccessor.jdbcTemplate();
     }
 
     /**
