@@ -1,9 +1,7 @@
 package com.lucky.ai.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiApiKey;
-import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;
 import com.lucky.ai.domain.AiProvider;
@@ -59,21 +57,13 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public PageResult<AiProviderVo> queryProviderPage(AiProviderBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiProvider> lqw = new LambdaQueryWrapper<AiProvider>()
-            .like(StringUtils.isNotBlank(bo.getProviderName()), AiProvider::getProviderName, bo.getProviderName())
-            .eq(StringUtils.isNotBlank(bo.getProviderCode()), AiProvider::getProviderCode, bo.getProviderCode())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), AiProvider::getStatus, bo.getStatus())
-            .orderByAsc(AiProvider::getSortOrder);
-        Page<AiProviderVo> page = providerMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<AiProviderVo> page = providerMapper.selectPageProviderList(pageQuery.build(), bo);
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
     @Override
     public List<AiProviderVo> queryProviderList() {
-        LambdaQueryWrapper<AiProvider> lqw = new LambdaQueryWrapper<AiProvider>()
-            .eq(AiProvider::getStatus, "0")
-            .orderByAsc(AiProvider::getSortOrder);
-        return providerMapper.selectVoList(lqw);
+        return providerMapper.selectProviderList();
     }
 
     @Override
@@ -100,38 +90,26 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean deleteProviderByIds(Long[] providerIds) {
-        long used = modelMapper.selectCount(new LambdaQueryWrapper<AiModel>()
-            .in(AiModel::getProviderId, Arrays.asList(providerIds)));
-        if (used > 0) {
+        List<Long> ids = Arrays.asList(providerIds);
+        if (modelMapper.countByProviderIds(ids) > 0) {
             throw new ServiceException("该厂商下仍有模型配置，无法删除");
         }
-        apiKeyMapper.delete(new LambdaQueryWrapper<AiApiKey>()
-            .in(AiApiKey::getProviderId, Arrays.asList(providerIds)));
-        return providerMapper.deleteByIds(Arrays.asList(providerIds)) > 0;
+        apiKeyMapper.deleteByProviderIds(ids);
+        return providerMapper.deleteByIds(ids) > 0;
     }
 
     // ------------------------------------------------------------------ 模型
 
     @Override
     public PageResult<AiModelVo> queryModelPage(AiModelBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiModel> lqw = new LambdaQueryWrapper<AiModel>()
-            .like(StringUtils.isNotBlank(bo.getModelName()), AiModel::getModelName, bo.getModelName())
-            .eq(bo.getProviderId() != null, AiModel::getProviderId, bo.getProviderId())
-            .eq(StringUtils.isNotBlank(bo.getModelType()), AiModel::getModelType, bo.getModelType())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), AiModel::getStatus, bo.getStatus())
-            .orderByAsc(AiModel::getSortOrder);
-        Page<AiModelVo> page = modelMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<AiModelVo> page = modelMapper.selectPageModelList(pageQuery.build(), bo);
         fillProviderName(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
     @Override
     public List<AiModelVo> queryModelList(String modelType) {
-        LambdaQueryWrapper<AiModel> lqw = new LambdaQueryWrapper<AiModel>()
-            .eq(AiModel::getStatus, "0")
-            .eq(StringUtils.isNotBlank(modelType), AiModel::getModelType, modelType)
-            .orderByAsc(AiModel::getSortOrder);
-        List<AiModelVo> list = modelMapper.selectVoList(lqw);
+        List<AiModelVo> list = modelMapper.selectModelList(modelType);
         fillProviderName(list);
         return list;
     }
@@ -159,9 +137,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public Boolean deleteModelByIds(Long[] modelIds) {
-        long used = routeMapper.selectCount(new LambdaQueryWrapper<AiModelRoute>()
-            .and(w -> w.in(AiModelRoute::getPrimaryModelId, Arrays.asList(modelIds))));
-        if (used > 0) {
+        if (routeMapper.countByPrimaryModelIds(Arrays.asList(modelIds)) > 0) {
             throw new ServiceException("模型正被路由配置引用，无法删除");
         }
         boolean ok = modelMapper.deleteByIds(Arrays.asList(modelIds)) > 0;
@@ -173,11 +149,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public PageResult<AiApiKeyVo> queryKeyPage(AiApiKeyBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiApiKey> lqw = new LambdaQueryWrapper<AiApiKey>()
-            .like(StringUtils.isNotBlank(bo.getKeyName()), AiApiKey::getKeyName, bo.getKeyName())
-            .eq(bo.getProviderId() != null, AiApiKey::getProviderId, bo.getProviderId())
-            .orderByDesc(AiApiKey::getCreateTime);
-        Page<AiApiKey> page = apiKeyMapper.selectPage(pageQuery.build(), lqw);
+        Page<AiApiKey> page = apiKeyMapper.selectPageKeyList(pageQuery.build(), bo);
         List<AiApiKeyVo> records = page.getRecords().stream()
             .map(this::toKeyVo)
             .toList();
@@ -187,10 +159,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public List<AiApiKeyVo> queryKeyList(Long providerId) {
-        LambdaQueryWrapper<AiApiKey> lqw = new LambdaQueryWrapper<AiApiKey>()
-            .eq(AiApiKey::getStatus, "0")
-            .eq(providerId != null, AiApiKey::getProviderId, providerId);
-        return apiKeyMapper.selectList(lqw).stream().map(this::toKeyVo).toList();
+        return apiKeyMapper.selectKeyList(providerId).stream().map(this::toKeyVo).toList();
     }
 
     @Override
@@ -224,19 +193,14 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public PageResult<AiModelRouteVo> queryRoutePage(AiModelRouteBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiModelRoute> lqw = new LambdaQueryWrapper<AiModelRoute>()
-            .like(StringUtils.isNotBlank(bo.getScene()), AiModelRoute::getScene, bo.getScene())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), AiModelRoute::getStatus, bo.getStatus())
-            .orderByDesc(AiModelRoute::getCreateTime);
-        Page<AiModelRouteVo> page = routeMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<AiModelRouteVo> page = routeMapper.selectPageRouteList(pageQuery.build(), bo);
         fillRouteModelName(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
     @Override
     public List<AiModelRouteVo> queryRouteList() {
-        List<AiModelRouteVo> list = routeMapper.selectVoList(new LambdaQueryWrapper<AiModelRoute>()
-            .eq(AiModelRoute::getStatus, "0"));
+        List<AiModelRouteVo> list = routeMapper.selectRouteList();
         fillRouteModelName(list);
         return list;
     }
@@ -268,19 +232,13 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
     }
 
     private void checkProviderCodeUnique(String code, Long excludeId) {
-        LambdaQueryWrapper<AiProvider> lqw = new LambdaQueryWrapper<AiProvider>()
-            .eq(AiProvider::getProviderCode, code)
-            .ne(excludeId != null, AiProvider::getProviderId, excludeId);
-        if (providerMapper.selectCount(lqw) > 0) {
+        if (providerMapper.countByProviderCode(code, excludeId) > 0) {
             throw new ServiceException("厂商编码已存在：" + code);
         }
     }
 
     private void checkSceneUnique(String scene, Long excludeId) {
-        LambdaQueryWrapper<AiModelRoute> lqw = new LambdaQueryWrapper<AiModelRoute>()
-            .eq(AiModelRoute::getScene, scene)
-            .ne(excludeId != null, AiModelRoute::getRouteId, excludeId);
-        if (routeMapper.selectCount(lqw) > 0) {
+        if (routeMapper.countByScene(scene, excludeId) > 0) {
             throw new ServiceException("场景标识已存在：" + scene);
         }
     }
@@ -320,16 +278,14 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
     }
 
     private Map<Long, String> providerNameMap() {
-        return providerMapper.selectList(null).stream()
-            .collect(Collectors.toMap(AiProvider::getProviderId, AiProvider::getProviderName, (a, b) -> a));
+        return providerMapper.selectProviderNameMap();
     }
 
     private void fillRouteModelName(List<AiModelRouteVo> list) {
         if (list == null || list.isEmpty()) {
             return;
         }
-        Map<Long, String> modelNameMap = modelMapper.selectList(null).stream()
-            .collect(Collectors.toMap(AiModel::getModelId, AiModel::getModelName, (a, b) -> a));
+        Map<Long, String> modelNameMap = modelMapper.selectModelNameMap();
         for (AiModelRouteVo vo : list) {
             vo.setPrimaryModelName(modelNameMap.get(vo.getPrimaryModelId()));
             vo.setFallbackModelNames(joinModelNames(vo.getFallbackModelIds(), modelNameMap));
@@ -373,8 +329,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
         if (existing == null || Objects.equals(existing.getDimension(), bo.getDimension())) {
             return;
         }
-        long used = knowledgeBaseMapper.selectCount(new LambdaQueryWrapper<AiKnowledgeBase>()
-            .eq(AiKnowledgeBase::getEmbeddingModelId, bo.getModelId()));
+        long used = knowledgeBaseMapper.countByEmbeddingModelId(bo.getModelId());
         if (used > 0) {
             throw new ServiceException("该向量模型已被 " + used + " 个知识库使用，向量维度不可修改");
         }

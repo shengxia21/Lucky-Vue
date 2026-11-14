@@ -1,30 +1,24 @@
 package com.lucky.ai.rag.retrieve;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
-import com.lucky.ai.enums.KbScopeType;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.rag.EmbeddingService;
+import com.lucky.ai.support.KbVisibilityScope;
 import com.lucky.ai.vector.ChunkHit;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
 import com.lucky.ai.vector.config.VectorProperties;
 import com.lucky.common.core.exception.ServiceException;
-import com.lucky.common.satoken.utils.LoginHelper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,7 +30,6 @@ import java.util.stream.Collectors;
  *
  * @author lucky
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class HybridRetriever {
@@ -103,35 +96,14 @@ public class HybridRetriever {
 
     /**
      * 计算当前用户可见的知识库
+     * <p>
+     * 条件由 {@link AiKnowledgeBaseMapper} 统一维护，与知识库列表页共用同一段 SQL，
+     * 避免"检索过滤了、列表没过滤"的口径分裂。
+     *
+     * @param kbId 指定知识库，为空时返回全部可见知识库
      */
     public List<AiKnowledgeBase> visibleKnowledgeBases(Long kbId) {
-        LambdaQueryWrapper<AiKnowledgeBase> wrapper = new LambdaQueryWrapper<AiKnowledgeBase>()
-            .eq(AiKnowledgeBase::getStatus, "0")
-            .eq(kbId != null, AiKnowledgeBase::getKbId, kbId)
-            .orderByDesc(AiKnowledgeBase::getCreateTime);
-        List<AiKnowledgeBase> all = knowledgeBaseMapper.selectList(wrapper);
-        if (LoginHelper.isSuperAdmin()) {
-            return all;
-        }
-        Long userId = LoginHelper.getUserId();
-        Long deptId = LoginHelper.getDeptId();
-        return all.stream().filter(kb -> visible(kb, userId, deptId)).toList();
-    }
-
-    private boolean visible(AiKnowledgeBase kb, Long userId, Long deptId) {
-        KbScopeType scope = KbScopeType.ofNullable(kb.getScopeType());
-        if (scope == null) {
-            // 非法取值按最严格策略处理，避免脏数据把知识库放成全员可见
-            log.warn("知识库可见范围取值非法，已按仅创建人处理：kbId={} scope={}", kb.getKbId(), kb.getScopeType());
-            scope = KbScopeType.CREATOR;
-        }
-        return switch (scope) {
-            case DEPT -> deptId != null && kb.getDeptIds() != null
-                && Arrays.stream(kb.getDeptIds().split(","))
-                .map(String::trim).anyMatch(id -> id.equals(String.valueOf(deptId)));
-            case CREATOR -> Objects.equals(kb.getCreateBy(), userId);
-            case ALL -> true;
-        };
+        return knowledgeBaseMapper.selectVisibleKbList(kbId, KbVisibilityScope.current());
     }
 
     /**
@@ -167,10 +139,8 @@ public class HybridRetriever {
 
         Set<Long> kbIds = topIds.stream().map(id -> hitMap.get(id).kbId()).collect(Collectors.toSet());
         Set<Long> docIds = topIds.stream().map(id -> hitMap.get(id).docId()).collect(Collectors.toSet());
-        Map<Long, String> kbNames = knowledgeBaseMapper.selectByIds(kbIds).stream()
-            .collect(Collectors.toMap(AiKnowledgeBase::getKbId, AiKnowledgeBase::getKbName, (a, b) -> a));
-        Map<Long, String> docNames = documentMapper.selectByIds(docIds).stream()
-            .collect(Collectors.toMap(AiDocument::getDocId, AiDocument::getDocName, (a, b) -> a));
+        Map<Long, String> kbNames = knowledgeBaseMapper.selectKbNameMap(kbIds);
+        Map<Long, String> docNames = documentMapper.selectDocNameMap(docIds);
 
         return topIds.stream().map(id -> {
             ChunkHit hit = hitMap.get(id);

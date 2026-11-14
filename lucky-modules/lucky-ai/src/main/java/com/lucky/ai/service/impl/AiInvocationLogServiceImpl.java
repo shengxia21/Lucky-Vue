@@ -1,6 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
@@ -10,7 +9,6 @@ import com.lucky.ai.service.IAiInvocationLogService;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.spi.AiUsageSink;
 import com.lucky.common.core.domain.PageResult;
-import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,13 +58,7 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
 
     @Override
     public PageResult<AiInvocationLogVo> queryPage(AiInvocationLogBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiInvocationLog> lqw = new LambdaQueryWrapper<AiInvocationLog>()
-            .eq(StringUtils.isNotBlank(bo.getScene()), AiInvocationLog::getScene, bo.getScene())
-            .eq(bo.getModelId() != null, AiInvocationLog::getModelId, bo.getModelId())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), AiInvocationLog::getStatus, bo.getStatus())
-            .eq(StringUtils.isNotBlank(bo.getTraceId()), AiInvocationLog::getTraceId, bo.getTraceId())
-            .orderByDesc(AiInvocationLog::getCreateTime);
-        Page<AiInvocationLogVo> page = logMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<AiInvocationLogVo> page = logMapper.selectPageLogList(pageQuery.build(), bo);
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 

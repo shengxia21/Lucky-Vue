@@ -1,6 +1,5 @@
 package com.lucky.ai.vector.config;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.vector.VectorSpace;
@@ -35,10 +34,7 @@ public class VectorSchemaInitializer implements ApplicationRunner {
         if (!properties.isEnabled() || !properties.isAutoInit()) {
             return;
         }
-        List<AiModel> models = modelMapper.selectList(new LambdaQueryWrapper<AiModel>()
-            .eq(AiModel::getModelType, "embedding")
-            .eq(AiModel::getStatus, "0")
-            .orderByAsc(AiModel::getSortOrder));
+        List<AiModel> models = modelMapper.selectEnabledModelList("embedding");
         if (models.isEmpty()) {
             log.info("未配置向量模型，跳过向量集合初始化");
             return;

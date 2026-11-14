@@ -1,7 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
@@ -19,10 +17,11 @@ import com.lucky.ai.rag.index.DocumentIndexService;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.rag.storage.DocumentStorage;
+import com.lucky.ai.service.IAiKnowledgeService;
+import com.lucky.ai.support.KbVisibilityScope;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
 import com.lucky.ai.vector.config.VectorProperties;
-import com.lucky.ai.service.IAiKnowledgeService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -36,7 +35,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -62,11 +60,8 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
 
     @Override
     public PageResult<AiKnowledgeBaseVo> queryPage(AiKnowledgeBaseBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiKnowledgeBase> lqw = new LambdaQueryWrapper<AiKnowledgeBase>()
-            .like(StringUtils.isNotBlank(bo.getKbName()), AiKnowledgeBase::getKbName, bo.getKbName())
-            .eq(StringUtils.isNotBlank(bo.getStatus()), AiKnowledgeBase::getStatus, bo.getStatus())
-            .orderByDesc(AiKnowledgeBase::getCreateTime);
-        Page<AiKnowledgeBaseVo> page = knowledgeBaseMapper.selectVoPage(pageQuery.build(), lqw);
+        Page<AiKnowledgeBaseVo> page = knowledgeBaseMapper.selectPageKbList(
+            pageQuery.build(), bo, KbVisibilityScope.current());
         fillModelName(page.getRecords());
         fillDocCount(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
@@ -74,16 +69,15 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
 
     @Override
     public List<AiKnowledgeBaseVo> queryList() {
-        List<AiKnowledgeBaseVo> list = knowledgeBaseMapper.selectVoList(new LambdaQueryWrapper<AiKnowledgeBase>()
-            .eq(AiKnowledgeBase::getStatus, "0")
-            .orderByDesc(AiKnowledgeBase::getCreateTime));
+        List<AiKnowledgeBaseVo> list = knowledgeBaseMapper.selectKbList(KbVisibilityScope.current());
         fillModelName(list);
         return list;
     }
 
     @Override
     public AiKnowledgeBaseVo queryById(Long kbId) {
-        return knowledgeBaseMapper.selectVoById(kbId);
+        AiKnowledgeBase entity = knowledgeBaseMapper.selectVisibleKbById(kbId, KbVisibilityScope.current());
+        return entity == null ? null : MapstructUtils.convert(entity, AiKnowledgeBaseVo.class);
     }
 
     @Override
@@ -103,10 +97,7 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (bo.getKbId() == null) {
             throw new ServiceException("知识库ID不能为空");
         }
-        AiKnowledgeBase existing = knowledgeBaseMapper.selectById(bo.getKbId());
-        if (existing == null) {
-            throw new ServiceException("知识库不存在");
-        }
+        AiKnowledgeBase existing = requireVisible(bo.getKbId());
         // 换向量模型等于换向量空间，历史分片无法与新向量比较，只能新建知识库重传文档
         if (bo.getEmbeddingModelId() != null && !bo.getEmbeddingModelId().equals(existing.getEmbeddingModelId())) {
             throw new ServiceException("向量模型创建后不可修改，如需更换请新建知识库并重新上传文档");
@@ -120,11 +111,15 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean deleteByIds(Long[] kbIds) {
-        List<AiKnowledgeBase> bases = knowledgeBaseMapper.selectByIds(Arrays.asList(kbIds));
+        List<Long> ids = Arrays.stream(kbIds).distinct().toList();
+        List<AiKnowledgeBase> bases = knowledgeBaseMapper.selectVisibleKbByIds(ids, KbVisibilityScope.current());
+        // 显式拒绝而不是静默跳过，避免"删了但没删干净"被误认为成功
+        if (bases.size() != ids.size()) {
+            throw new ServiceException("存在不存在或无访问权限的知识库，无法删除");
+        }
         for (AiKnowledgeBase base : bases) {
             VectorSpace space = spaceOf(base);
-            List<AiDocument> documents = documentMapper.selectList(new LambdaQueryWrapper<AiDocument>()
-                .eq(AiDocument::getKbId, base.getKbId()));
+            List<AiDocument> documents = documentMapper.selectListByKbId(base.getKbId());
             for (AiDocument document : documents) {
                 if (space != null) {
                     vectorStore.deleteByDoc(space, document.getDocId());
@@ -138,17 +133,17 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
                 vectorStore.deleteByKb(space, base.getKbId());
             }
         }
-        return knowledgeBaseMapper.deleteByIds(Arrays.asList(kbIds)) > 0;
+        return knowledgeBaseMapper.deleteByIds(ids) > 0;
     }
 
     @Override
     public PageResult<AiDocumentVo> queryDocPage(AiDocumentBo bo, PageQuery pageQuery) {
-        LambdaQueryWrapper<AiDocument> lqw = new LambdaQueryWrapper<AiDocument>()
-            .eq(bo.getKbId() != null, AiDocument::getKbId, bo.getKbId())
-            .like(StringUtils.isNotBlank(bo.getDocName()), AiDocument::getDocName, bo.getDocName())
-            .eq(StringUtils.isNotBlank(bo.getParseStatus()), AiDocument::getParseStatus, bo.getParseStatus())
-            .orderByDesc(AiDocument::getCreateTime);
-        Page<AiDocumentVo> page = documentMapper.selectVoPage(pageQuery.build(), lqw);
+        // 文档按知识库维度管理，未指定知识库时不返回任何数据，避免绕过可见范围
+        if (bo.getKbId() == null) {
+            throw new ServiceException("请先选择知识库");
+        }
+        requireVisible(bo.getKbId());
+        Page<AiDocumentVo> page = documentMapper.selectPageDocList(pageQuery.build(), bo);
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
@@ -157,17 +152,14 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (file == null || file.isEmpty()) {
             throw new ServiceException("上传文件不能为空");
         }
-        AiKnowledgeBase knowledgeBase = knowledgeBaseMapper.selectById(kbId);
-        if (knowledgeBase == null) {
-            throw new ServiceException("知识库不存在");
-        }
+        AiKnowledgeBase knowledgeBase = requireVisible(kbId);
         String fileName = file.getOriginalFilename();
         if (fileName == null || fileName.isBlank()) {
             throw new ServiceException("文件名不能为空");
         }
 
         AiDocument document = new AiDocument();
-        document.setKbId(kbId);
+        document.setKbId(knowledgeBase.getKbId());
         document.setDocName(fileName);
         document.setFileType(extension(fileName));
         document.setFileSize(file.getSize());
@@ -194,6 +186,7 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (document == null) {
             throw new ServiceException("文档不存在");
         }
+        requireVisible(document.getKbId());
         documentIndexService.indexAsync(docId);
         return true;
     }
@@ -205,8 +198,8 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (document == null) {
             return false;
         }
-        AiKnowledgeBase base = knowledgeBaseMapper.selectById(document.getKbId());
-        VectorSpace space = base == null ? null : spaceOf(base);
+        AiKnowledgeBase base = requireVisible(document.getKbId());
+        VectorSpace space = spaceOf(base);
         if (space != null) {
             vectorStore.deleteByDoc(space, docId);
         }
@@ -223,6 +216,20 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
     }
 
     // ------------------------------------------------------------------ 私有方法
+
+    /**
+     * 读取当前用户可见的知识库，不可见等同于不存在，避免暴露资源是否存在
+     */
+    private AiKnowledgeBase requireVisible(Long kbId) {
+        if (kbId == null) {
+            throw new ServiceException("知识库ID不能为空");
+        }
+        AiKnowledgeBase base = knowledgeBaseMapper.selectVisibleKbById(kbId, KbVisibilityScope.current());
+        if (base == null) {
+            throw new ServiceException("知识库不存在或无访问权限：" + kbId);
+        }
+        return base;
+    }
 
     /**
      * 定位知识库所属的向量空间；维度缺失时返回 null，调用方跳过向量清理而不阻断删除
@@ -254,8 +261,7 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (list == null || list.isEmpty()) {
             return;
         }
-        Map<Long, String> nameMap = modelMapper.selectList(null).stream()
-            .collect(java.util.stream.Collectors.toMap(AiModel::getModelId, AiModel::getModelName, (a, b) -> a));
+        Map<Long, String> nameMap = modelMapper.selectModelNameMap();
         list.forEach(vo -> vo.setEmbeddingModelName(nameMap.get(vo.getEmbeddingModelId())));
     }
 
@@ -264,18 +270,7 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
             return;
         }
         List<Long> kbIds = list.stream().map(AiKnowledgeBaseVo::getKbId).toList();
-        List<Map<String, Object>> rows = documentMapper.selectMaps(new QueryWrapper<AiDocument>()
-            .select("kb_id", "count(*) as doc_count")
-            .in("kb_id", kbIds)
-            .groupBy("kb_id"));
-        Map<Long, Integer> countMap = new HashMap<>();
-        for (Map<String, Object> row : rows) {
-            Object kbId = row.get("kb_id");
-            Object count = row.get("doc_count");
-            if (kbId != null && count != null) {
-                countMap.put(((Number) kbId).longValue(), ((Number) count).intValue());
-            }
-        }
+        Map<Long, Integer> countMap = documentMapper.selectDocCountMap(kbIds);
         list.forEach(vo -> vo.setDocCount(countMap.getOrDefault(vo.getKbId(), 0)));
     }
 

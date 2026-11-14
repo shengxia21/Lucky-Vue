@@ -1,6 +1,5 @@
 package com.lucky.ai.support;
 
-import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.lucky.ai.domain.AiApiKey;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;
@@ -24,6 +23,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 /**
@@ -55,13 +56,13 @@ class AiModelResolverTest {
         route.setPrimaryModelId(1L);
         route.setFallbackModelIds("2,3");
         route.setStatus("0");
-        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(route);
+        when(routeMapper.selectByScene(anyString())).thenReturn(route);
 
         mockModel(1L, "deepseek-flash");
         mockModel(2L, "qwen3.8-flash");
         mockModel(3L, "glm-5.3");
         when(providerMapper.selectById(any())).thenReturn(enabledProvider());
-        when(apiKeyMapper.selectOne(any(Wrapper.class))).thenReturn(validKey());
+        when(apiKeyMapper.selectEnabledByProviderId(anyLong())).thenReturn(validKey());
 
         List<ModelConfig> chain = resolver.resolveChain("chat");
 
@@ -78,14 +79,14 @@ class AiModelResolverTest {
         route.setPrimaryModelId(1L);
         route.setFallbackModelIds("2");
         route.setStatus("0");
-        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(route);
+        when(routeMapper.selectByScene(anyString())).thenReturn(route);
 
         AiModel disabled = model(1L, "deepseek-flash");
         disabled.setStatus("1");
         when(modelMapper.selectById(1L)).thenReturn(disabled);
         mockModel(2L, "qwen3.8-flash");
         when(providerMapper.selectById(any())).thenReturn(enabledProvider());
-        when(apiKeyMapper.selectOne(any(Wrapper.class))).thenReturn(validKey());
+        when(apiKeyMapper.selectEnabledByProviderId(anyLong())).thenReturn(validKey());
 
         List<ModelConfig> chain = resolver.resolveChain("chat");
 
@@ -96,7 +97,7 @@ class AiModelResolverTest {
     @Test
     @DisplayName("场景未配置路由时应抛出明确异常")
     void shouldThrowWhenRouteMissing() {
-        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(null);
+        when(routeMapper.selectByScene(anyString())).thenReturn(null);
 
         assertThatThrownBy(() -> resolver.resolveChain("unknown"))
             .isInstanceOf(ServiceException.class)
@@ -109,7 +110,7 @@ class AiModelResolverTest {
         AiModelRoute route = new AiModelRoute();
         route.setPrimaryModelId(1L);
         route.setStatus("0");
-        when(routeMapper.selectOne(any(Wrapper.class))).thenReturn(route);
+        when(routeMapper.selectByScene(anyString())).thenReturn(route);
         when(modelMapper.selectById(1L)).thenReturn(null);
 
         assertThatThrownBy(() -> resolver.resolveChain("chat"))

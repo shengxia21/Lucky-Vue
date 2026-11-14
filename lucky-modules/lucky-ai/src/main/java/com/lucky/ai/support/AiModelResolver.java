@@ -8,7 +8,6 @@ import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -45,10 +44,7 @@ public class AiModelResolver {
      * @return 模型配置链
      */
     public List<ModelConfig> resolveChain(String scene) {
-        AiModelRoute route = routeMapper.selectOne(new LambdaQueryWrapper<AiModelRoute>()
-            .eq(AiModelRoute::getScene, scene)
-            .eq(AiModelRoute::getStatus, "0")
-            .last("limit 1"));
+        AiModelRoute route = routeMapper.selectByScene(scene);
         if (route == null) {
             throw new ServiceException("场景未配置模型路由：" + scene);
         }
@@ -98,11 +94,7 @@ public class AiModelResolver {
             log.debug("厂商不可用，跳过模型：{}", modelId);
             return null;
         }
-        AiApiKey apiKey = apiKeyMapper.selectOne(new LambdaQueryWrapper<AiApiKey>()
-            .eq(AiApiKey::getProviderId, provider.getProviderId())
-            .eq(AiApiKey::getStatus, "0")
-            .orderByDesc(AiApiKey::getCreateTime)
-            .last("limit 1"));
+        AiApiKey apiKey = apiKeyMapper.selectEnabledByProviderId(provider.getProviderId());
         if (apiKey == null || StringUtils.isBlank(apiKey.getApiKey())) {
             log.debug("厂商未配置可用密钥，跳过模型：{}", modelId);
             return null;
