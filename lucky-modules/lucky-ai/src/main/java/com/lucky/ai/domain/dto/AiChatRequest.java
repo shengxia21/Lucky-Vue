@@ -1,5 +1,6 @@
 package com.lucky.ai.domain.dto;
 
+import com.lucky.ai.constant.AiScenes;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 
@@ -21,7 +22,7 @@ public class AiChatRequest implements Serializable {
     /**
      * 业务场景，用于选择模型路由
      */
-    private String scene = "chat";
+    private String scene = AiScenes.CHAT;
 
     /**
      * 指定模型ID，为空时按场景路由

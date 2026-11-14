@@ -8,6 +8,7 @@ import com.lucky.ai.domain.bo.AiDocumentBo;
 import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
 import com.lucky.ai.domain.vo.AiDocumentVo;
 import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
+import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.enums.DocParseStatus;
 import com.lucky.ai.enums.KbScopeType;
 import com.lucky.ai.mapper.AiDocumentMapper;
@@ -248,7 +249,7 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (model == null) {
             throw new ServiceException("向量模型不存在");
         }
-        if (!"embedding".equals(model.getModelType())) {
+        if (!AiModelType.EMBEDDING.is(model.getModelType())) {
             throw new ServiceException("所选模型不是向量模型，请先在模型管理中配置类型为 embedding 的模型");
         }
         if (model.getDimension() == null || model.getDimension() <= 0) {

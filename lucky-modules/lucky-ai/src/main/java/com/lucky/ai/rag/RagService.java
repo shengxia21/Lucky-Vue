@@ -1,6 +1,7 @@
 package com.lucky.ai.rag;
 
 import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.domain.dto.RagRequest;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
@@ -128,13 +129,13 @@ public class RagService {
     }
 
     private List<ModelConfig> resolveChain(String scene) {
-        String target = scene == null || scene.isBlank() ? "rag" : scene;
+        String target = scene == null || scene.isBlank() ? AiScenes.RAG : scene;
         try {
             return modelResolver.resolveChain(target);
         } catch (Exception e) {
-            if (!"chat".equals(target)) {
-                log.warn("场景 {} 未配置路由，回退到 chat", target);
-                return modelResolver.resolveChain("chat");
+            if (!AiScenes.CHAT.equals(target)) {
+                log.warn("场景 {} 未配置路由，回退到 {}", target, AiScenes.CHAT);
+                return modelResolver.resolveChain(AiScenes.CHAT);
             }
             throw new ServiceException("对话模型未配置，请先在路由管理中配置 chat 场景");
         }

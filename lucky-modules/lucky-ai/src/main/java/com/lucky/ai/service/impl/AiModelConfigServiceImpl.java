@@ -13,6 +13,7 @@ import com.lucky.ai.domain.vo.AiApiKeyVo;
 import com.lucky.ai.domain.vo.AiModelRouteVo;
 import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.domain.vo.AiProviderVo;
+import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
@@ -121,6 +122,8 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public Boolean insertModel(AiModelBo bo) {
+        // 非法类型必须在落库前拦住：否则维度校验会被跳过，问题推迟到建知识库才暴露
+        bo.setModelType(AiModelType.of(bo.getModelType()).getCode());
         checkDimension(bo);
         AiModel entity = MapstructUtils.convert(bo, AiModel.class);
         return modelMapper.insert(entity) > 0;
@@ -128,6 +131,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
 
     @Override
     public Boolean updateModel(AiModelBo bo) {
+        bo.setModelType(AiModelType.of(bo.getModelType()).getCode());
         checkDimension(bo);
         AiModel entity = MapstructUtils.convert(bo, AiModel.class);
         boolean ok = modelMapper.updateById(entity) > 0;
@@ -316,7 +320,7 @@ public class AiModelConfigServiceImpl implements IAiModelConfigService {
      * 维度一旦被知识库使用就不能再改：向量表按模型固定维度，改动会让存量分片全部无法写入。
      */
     private void checkDimension(AiModelBo bo) {
-        if (!"embedding".equals(bo.getModelType())) {
+        if (!AiModelType.EMBEDDING.is(bo.getModelType())) {
             return;
         }
         if (bo.getDimension() == null || bo.getDimension() <= 0) {

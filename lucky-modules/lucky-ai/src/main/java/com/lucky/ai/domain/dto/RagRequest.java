@@ -1,5 +1,6 @@
 package com.lucky.ai.domain.dto;
 
+import com.lucky.ai.constant.AiScenes;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
@@ -36,6 +37,6 @@ public class RagRequest implements Serializable {
     /**
      * 业务场景，用于选择对话模型
      */
-    private String scene = "rag";
+    private String scene = AiScenes.RAG;
 
 }

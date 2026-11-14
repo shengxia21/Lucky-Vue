@@ -1,6 +1,7 @@
 package com.lucky.ai.vector.config;
 
 import com.lucky.ai.domain.AiModel;
+import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
@@ -34,7 +35,7 @@ public class VectorSchemaInitializer implements ApplicationRunner {
         if (!properties.isEnabled() || !properties.isAutoInit()) {
             return;
         }
-        List<AiModel> models = modelMapper.selectEnabledModelList("embedding");
+        List<AiModel> models = modelMapper.selectEnabledModelList(AiModelType.EMBEDDING.getCode());
         if (models.isEmpty()) {
             log.info("未配置向量模型，跳过向量集合初始化");
             return;

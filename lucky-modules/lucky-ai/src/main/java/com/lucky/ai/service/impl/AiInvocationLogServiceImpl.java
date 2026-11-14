@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
+import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.service.IAiInvocationLogService;
 import com.lucky.common.ai.model.AiUsage;
@@ -47,7 +48,7 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
             entity.setCompletionTokens(usage.completionTokens());
             entity.setTotalTokens(usage.totalTokens());
             entity.setLatencyMs(usage.latencyMs());
-            entity.setStatus(usage.success() ? "0" : "1");
+            entity.setStatus(AiInvocationStatus.of(usage.success()).getCode());
             entity.setErrorMsg(truncate(usage.errorMsg()));
             entity.setCreateTime(LocalDateTime.now());
             logMapper.insert(entity);

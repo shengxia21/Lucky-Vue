@@ -1,10 +1,12 @@
 package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;
 import com.lucky.ai.domain.vo.AiModelTestVo;
+import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.ai.service.IAiChatService;
@@ -41,11 +43,6 @@ import java.util.Map;
 public class AiChatServiceImpl implements IAiChatService {
 
     private static final long SSE_TIMEOUT_MS = 5 * 60 * 1000L;
-
-    /**
-     * 模型类型：向量模型。对话与向量两套接口协议不同，连通性测试必须分开走
-     */
-    private static final String MODEL_TYPE_EMBEDDING = "embedding";
 
     /**
      * 向量模型探活文本，取短句，避免触发厂商长度限制
@@ -100,13 +97,13 @@ public class AiChatServiceImpl implements IAiChatService {
         }
         ModelConfig config = requireModel(modelId);
         // 向量模型走 /embeddings，对话模型走 /chat/completions，两者协议不同不能互测
-        if (MODEL_TYPE_EMBEDDING.equals(model.getModelType())) {
+        if (AiModelType.EMBEDDING.is(model.getModelType())) {
             return testEmbedding(model, config);
         }
         ChatResult result = aiGateway.chat(
             List.of(config),
             List.of(UserMessage.from(userMessage)),
-            AiCallContext.of(IdUtil.fastSimpleUUID(), "test", currentUserId(), currentDeptId())
+            AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.TEST, currentUserId(), currentDeptId())
         );
         if (StringUtils.isBlank(result.text())) {
             log.warn("模型连通测试返回正文为空 model={} finishReason={} completionTokens={}",
@@ -131,7 +128,7 @@ public class AiChatServiceImpl implements IAiChatService {
      */
     private AiModelTestVo testEmbedding(AiModel model, ModelConfig config) {
         EmbeddingResult result = aiGateway.embedding(config, List.of(PROBE_TEXT), 1,
-            AiCallContext.of(IdUtil.fastSimpleUUID(), "test", currentUserId(), currentDeptId()));
+            AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.TEST, currentUserId(), currentDeptId()));
         int dimension = result.vectors().isEmpty() ? 0 : result.vectors().get(0).length;
         if (dimension <= 0) {
             log.warn("向量模型连通测试未返回向量 model={}", config.modelKey());

@@ -9,6 +9,7 @@ import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
@@ -85,12 +86,12 @@ public class AiModelResolver {
      */
     public ModelConfig buildConfig(Long modelId) {
         AiModel model = modelMapper.selectById(modelId);
-        if (model == null || !"0".equals(model.getStatus())) {
+        if (model == null || !SystemConstants.NORMAL.equals(model.getStatus())) {
             log.debug("模型不可用，跳过：{}", modelId);
             return null;
         }
         AiProvider provider = providerMapper.selectById(model.getProviderId());
-        if (provider == null || !"0".equals(provider.getStatus())) {
+        if (provider == null || !SystemConstants.NORMAL.equals(provider.getStatus())) {
             log.debug("厂商不可用，跳过模型：{}", modelId);
             return null;
         }
