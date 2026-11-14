@@ -6,7 +6,7 @@
 	<a href="https://gitee.com/fushengxuyu/lucky-vue/blob/master/LICENSE"><img src="https://img.shields.io/github/license/mashape/apistatus.svg"></a>
 </p>
 
-> **当前处于 v1.0.0 重构期**：基础底座已完成，AI 能力按路线图重建中。
+> **当前进度**：P0 AI 内核与 P1 RAG 已落地，「模型接入 → 知识库 → 检索问答」链路可完整运行；P2 Agent 与工具、P3 治理待建设。
 >
 > 本项目不追求"又一个 AI 聊天产品"，而是解决 AI 能力在企业内部**接得进、管得住、算得清**三个问题。
 
@@ -26,14 +26,16 @@
 |     模块     | 能力 | 状态 |
 |:----------:|------|:---:|
 |  **基础底座**  | RBAC 权限、组织架构、部门数据权限、字典、定时任务、OSS、代码生成 | 已实现 |
-|  **模型管理**  | 多厂商模型接入、密钥管理、连通性测试 | 开发中 |
-|  **模型网关**  | 场景化路由、故障降级、限流、Token 计量 | 规划中 |
-|  **知识管理**  | 文档解析、语义分片、向量化、混合检索、引用溯源 | 规划中 |
+|  **模型管理**  | 多厂商接入（OpenAI 兼容协议）、对话/向量模型分类、密钥管理、连通性测试（含向量维度校验） | 已实现 |
+|  **模型网关**  | 场景化路由、故障降级链、Token 计量、调用日志、SSE 流式输出 | 已实现 |
+|  **知识管理**  | 文档解析（PDF/DOCX/TXT/MD）、句子边界分片、向量化、混合检索（向量 + 关键词 RRF）、引用溯源、可见范围过滤（检索链路） | 已实现 |
+|  **企业治理**  | 调用审计已落地（记录用户、部门、场景、模型、Token、耗时、状态与失败原因）；资源级授权、配额与成本核算、效果评测待补 | 部分实现 |
 |  **工具管理**  | 工具注册、MCP 协议接入、风险分级、调用审计 | 规划中 |
 |  **智能体**   | Agent 动态装配、多轮记忆、人工确认 | 规划中 |
-|  **企业治理**  | 资源级授权、全链路审计、配额、效果评测 | 规划中 |
 
-状态说明：`已实现` 可直接使用 ／ `开发中` 代码在 feature 分支 ／ `规划中` 尚未开始
+状态说明：`已实现` 可直接使用 ／ `部分实现` 有基础能力、尚未闭环 ／ `规划中` 尚未开始
+
+已知缺口（尚未实现）：模型调用限流、检索重排（rerank）、成本核算、会话持久化（对话历史当前由前端持有）。
 
 ## 🚀 快速体验
 
@@ -41,22 +43,22 @@
 
 |   平台   | 地址  | 账号 |
 |:------:|-----|---|
-|  用户端   | 待实现 | admin / admin123 |
-| 管理后台 | 暂无  | admin / admin123 |
+| 管理后台 | 暂无（见下方本地部署） | admin / admin123 |
+
+AI 能力以两种方式对外提供：管理后台内的对话、知识库与检索测试页面，以及标准 HTTP / SSE 接口（`/ai/chat`、`/ai/rag`）。业务系统直接对接接口即可，无需另建用户端。
 
 ### 项目源码
 
 | 项目模块     | GitHub 仓库                                          | Gitee 仓库                                             | GitCode 仓库                                             |
 |----------|----------------------------------------------------|------------------------------------------------------|--------------------------------------------------------|
 | 🔧 后端服务  | [lucky-vue](https://github.com/shengxia21/Lucky-Vue.git)   | [lucky-vue](https://gitee.com/fushengxuyu/lucky-vue.git)       | [lucky-vue](https://gitcode.com/aimoyudexiaoyu/lucky-vue.git)       |
-| 🎨 用户前端  | 待实现                                                | 待实现     | 待实现     |
 | 🛠️ 管理后台 | [lucky-admin](https://github.com/shengxia21/Lucky-admin.git) | [lucky-admin](https://gitee.com/fushengxuyu/lucky-admin.git) | [lucky-admin](https://gitcode.com/aimoyudexiaoyu/lucky-admin.git) |
 
 ## 🛠️ 技术架构
 
 ### 核心框架
 - **后端架构**：Spring Boot 4 + LangChain4j
-- **数据存储**：MySQL 8.0 + Redis + PostgreSQL (pgvector)
+- **数据存储**：MySQL 8.0 + Redis + PostgreSQL 17 (pgvector)
 - **前端技术**：Vue 3 + pinia + element-plus + ts
 - **安全认证**：Sa-Token + JWT 双重保障
 - **实时通信**：SSE 流式响应
@@ -67,7 +69,7 @@
 - **Maven 3.9+**：项目构建工具
 - **MySQL 8.0+**：数据库
 - **Redis 8.0+**：缓存数据库
-- **PostgreSQL 16+ (pgvector)**：向量检索，知识库功能所需
+- **PostgreSQL 17+ (pgvector)**：向量检索，知识库功能所需（需安装 pgvector 扩展）
 
 ## 🐳 部署方式
 
@@ -92,9 +94,11 @@
 
 # 2.运行script目录下的sql脚本文件
 
-# 3.修改application-dev.yml文件，配置redis和数据库连接信息
+# 3.修改application-dev.yml文件，配置redis、业务库与向量库连接信息
 
-# 4.启动后端服务
+# 4.PostgreSQL 需安装 pgvector 扩展（本地环境为 PostgreSQL 17），首次启动自动建表与索引
+
+# 5.启动后端服务
 # 后端服务地址: http://localhost:8080
 ```
 
@@ -119,7 +123,6 @@ pnpm run dev
 | 服务 | 本地部署端口 | 说明 |
 |------|--------|------|
 | 管理端 | 80     | 管理后台访问地址 |
-| 用户端 | 待实现    | 用户前端访问地址 |
 | 后端服务 | 8080   | 后端 API 服务 |
 | MySQL | 3308   | 数据库服务 |
 | Redis | 6379   | 缓存服务 |
@@ -127,7 +130,7 @@ pnpm run dev
 
 ## 历史版本截图
 
-以下截图来自 `v1.0.0-alpha`（master 分支），当前 `LangChain4j` 分支正在重构，功能尚未对齐。
+以下截图来自 `v1.0.0-alpha`（master 分支）的旧版 AI 模块，与当前 `LangChain4j` 分支的实现已不一致，仅作历史参考。
 
 <table>
     <tr>

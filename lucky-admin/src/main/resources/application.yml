@@ -176,7 +176,7 @@ springdoc:
     version: '版本号: ${project.version}'
     # 作者信息
     contact:
-      name: 小芋
+      name: 爱摸鱼的小芋(lucky)
       email: lucky@qq.com
       url: https://gitee.com/fushengxuyu/Lucky-Vue
   #这里定义了两个分组，可定义多个，也可以不定义
