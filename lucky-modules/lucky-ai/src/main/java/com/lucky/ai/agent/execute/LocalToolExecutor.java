@@ -2,6 +2,8 @@ package com.lucky.ai.agent.execute;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.lucky.ai.constant.ToolConfigKeys;
+import com.lucky.ai.constant.ToolResultLimits;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -38,8 +40,6 @@ import java.util.List;
 @Slf4j
 public class LocalToolExecutor implements ToolExecutor {
 
-    private static final int RESULT_MAX_LENGTH = 4000;
-
     private static final ParameterNameDiscoverer PARAMETER_NAME_DISCOVERER = new DefaultParameterNameDiscoverer();
 
     private static final ConversionService CONVERSION_SERVICE = DefaultConversionService.getSharedInstance();
@@ -56,8 +56,8 @@ public class LocalToolExecutor implements ToolExecutor {
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
         JSONObject config = parseConfig();
-        String beanName = config.getStr("bean");
-        String methodName = config.getStr("method");
+        String beanName = config.getStr(ToolConfigKeys.BEAN);
+        String methodName = config.getStr(ToolConfigKeys.METHOD);
         if (StringUtils.isBlank(beanName) || StringUtils.isBlank(methodName)) {
             throw new ServiceException("本地工具未配置 bean 或 method：" + tool.getToolCode());
         }
@@ -195,7 +195,8 @@ public class LocalToolExecutor implements ToolExecutor {
     }
 
     private String truncate(String value) {
-        return value.length() <= RESULT_MAX_LENGTH ? value : value.substring(0, RESULT_MAX_LENGTH) + "...(truncated)";
+        return value.length() <= ToolResultLimits.EXECUTOR_MAX_LENGTH
+            ? value : value.substring(0, ToolResultLimits.EXECUTOR_MAX_LENGTH) + "...(truncated)";
     }
 
 }

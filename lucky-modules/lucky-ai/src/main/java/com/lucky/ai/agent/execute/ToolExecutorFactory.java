@@ -1,0 +1,45 @@
+package com.lucky.ai.agent.execute;
+
+import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.ai.domain.AiTool;
+import com.lucky.ai.enums.ToolType;
+import dev.langchain4j.service.tool.ToolExecutor;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationContext;
+import org.springframework.stereotype.Service;
+
+/**
+ * 工具执行器工厂
+ * <p>
+ * 运行期装配（{@code ToolAssembler}）与审批后执行（{@code AiToolInvocationServiceImpl}）
+ * 都需要按接入方式取执行器，逻辑集中在此，避免两处各写一个 switch 而漏掉新增类型。
+ *
+ * @author lucky
+ */
+@Service
+@RequiredArgsConstructor
+public class ToolExecutorFactory {
+
+    private final McpClientManager mcpClientManager;
+
+    private final ApplicationContext applicationContext;
+
+    /**
+     * 按接入方式创建执行器
+     *
+     * @param tool 工具定义
+     * @return 执行器，接入方式无法识别时返回 null
+     */
+    public ToolExecutor create(AiTool tool) {
+        ToolType toolType = ToolType.ofNullable(tool.getToolType());
+        if (toolType == null) {
+            return null;
+        }
+        return switch (toolType) {
+            case LOCAL -> new LocalToolExecutor(tool, applicationContext);
+            case MCP -> new McpServerToolExecutor(tool, mcpClientManager);
+            case HTTP -> new HttpToolExecutor(tool);
+        };
+    }
+
+}

@@ -2,6 +2,7 @@ package com.lucky.ai.rag;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.constant.AiScenes;
+import com.lucky.ai.constant.SseEvents;
 import com.lucky.ai.domain.dto.RagRequest;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
@@ -89,16 +90,16 @@ public class RagService {
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
             chain = resolveChain(request.getScene());
         } catch (Exception e) {
-            send(emitter, "error", Map.of("message", e.getMessage()));
+            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()));
             emitter.complete();
             return emitter;
         }
 
-        send(emitter, "references", chunks);
+        send(emitter, SseEvents.REFERENCES, chunks);
 
         if (chunks.isEmpty()) {
-            send(emitter, "message", Map.of("content", "根据现有资料无法回答该问题。"));
-            send(emitter, "done", Map.of("traceId", traceId));
+            send(emitter, SseEvents.MESSAGE, Map.of("content", "根据现有资料无法回答该问题。"));
+            send(emitter, SseEvents.DONE, Map.of("traceId", traceId));
             emitter.complete();
             return emitter;
         }
@@ -107,14 +108,14 @@ public class RagService {
             chain,
             buildMessages(request.getQuestion(), chunks),
             AiCallContext.of(traceId, request.getScene()),
-            token -> send(emitter, "message", Map.of("content", token)),
+            token -> send(emitter, SseEvents.MESSAGE, Map.of("content", token)),
             () -> {
-                send(emitter, "done", Map.of("traceId", traceId));
+                send(emitter, SseEvents.DONE, Map.of("traceId", traceId));
                 emitter.complete();
             },
             error -> {
                 log.warn("RAG 生成失败 traceId={}", traceId, error);
-                send(emitter, "error", Map.of("message", error.getMessage()));
+                send(emitter, SseEvents.ERROR, Map.of("message", error.getMessage()));
                 emitter.complete();
             }
         );

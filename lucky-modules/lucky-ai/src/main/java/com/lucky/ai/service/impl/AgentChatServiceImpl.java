@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.constant.SseEvents;
 import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.dto.AgentChatRequest;
@@ -67,22 +68,22 @@ public class AgentChatServiceImpl implements IAgentChatService {
             traceId,
             agent.getAgentId(),
             agent.getAgentCode(),
-            event -> send(emitter, "tool", toToolPayload(event))
+            event -> send(emitter, SseEvents.TOOL, toToolPayload(event))
         ));
         try {
-            send(emitter, "start", Map.of(
+            send(emitter, SseEvents.START, Map.of(
                 "traceId", traceId,
                 "agentName", nullSafe(agent.getAgentName())
             ));
             String answer = agentRuntime.resolve(agent).chat(agent.getSystemPrompt(), message);
-            send(emitter, "message", Map.of("content", nullSafe(answer)));
-            send(emitter, "done", Map.of(
+            send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(answer)));
+            send(emitter, SseEvents.DONE, Map.of(
                 "traceId", traceId,
                 "elapsedMs", System.currentTimeMillis() - startAt
             ));
         } catch (Exception e) {
             log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), e);
-            send(emitter, "error", Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()));
+            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()));
         } finally {
             ToolExecutionContext.clear();
             emitter.complete();

@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.constant.AiScenes;
+import com.lucky.ai.constant.SseEvents;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;
@@ -66,7 +67,7 @@ public class AiChatServiceImpl implements IAiChatService {
                 ? List.of(requireModel(request.getModelId()))
                 : modelResolver.resolveChain(request.getScene());
         } catch (Exception e) {
-            sendEvent(emitter, "error", Map.of("message", e.getMessage()));
+            sendEvent(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()));
             emitter.complete();
             return emitter;
         }
@@ -76,14 +77,14 @@ public class AiChatServiceImpl implements IAiChatService {
 
         List<ChatMessage> messages = toMessages(request.getMessages());
         aiGateway.stream(chain, messages, context,
-            token -> sendEvent(emitter, "message", Map.of("content", token)),
+            token -> sendEvent(emitter, SseEvents.MESSAGE, Map.of("content", token)),
             () -> {
-                sendEvent(emitter, "done", Map.of("traceId", traceId));
+                sendEvent(emitter, SseEvents.DONE, Map.of("traceId", traceId));
                 emitter.complete();
             },
             error -> {
                 log.warn("对话失败 traceId={}", traceId, error);
-                sendEvent(emitter, "error", Map.of("message", error.getMessage()));
+                sendEvent(emitter, SseEvents.ERROR, Map.of("message", error.getMessage()));
                 emitter.complete();
             });
         return emitter;

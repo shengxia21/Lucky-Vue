@@ -1,6 +1,8 @@
 package com.lucky.ai.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -78,6 +80,8 @@ public class AiAgentBo implements Serializable {
     /**
      * 最大工具调用轮数
      */
+    @Min(value = 1, message = "最大工具调用轮数不能小于{value}")
+    @Max(value = 20, message = "最大工具调用轮数不能大于{value}")
     private Integer maxSteps;
 
     /**

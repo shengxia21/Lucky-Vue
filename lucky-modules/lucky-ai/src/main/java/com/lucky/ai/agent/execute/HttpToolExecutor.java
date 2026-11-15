@@ -2,6 +2,8 @@ package com.lucky.ai.agent.execute;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.lucky.ai.constant.ToolConfigKeys;
+import com.lucky.ai.constant.ToolResultLimits;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -27,7 +29,7 @@ import java.util.Map;
 @Slf4j
 public class HttpToolExecutor implements ToolExecutor {
 
-    private static final int RESULT_MAX_LENGTH = 4000;
+    private static final String DEFAULT_METHOD = "POST";
 
     private final AiTool tool;
 
@@ -55,12 +57,13 @@ public class HttpToolExecutor implements ToolExecutor {
             throw new ServiceException("工具配置格式非法：" + tool.getToolCode());
         }
 
-        String rawUrl = config.getStr("url");
+        String rawUrl = config.getStr(ToolConfigKeys.URL);
         if (StringUtils.isBlank(rawUrl)) {
             throw new ServiceException("工具未配置调用地址：" + tool.getToolCode());
         }
         String url = replace(rawUrl, args);
-        String methodName = StringUtils.isBlank(config.getStr("method")) ? "POST" : config.getStr("method").toUpperCase();
+        String methodName = StringUtils.isBlank(config.getStr(ToolConfigKeys.METHOD))
+            ? DEFAULT_METHOD : config.getStr(ToolConfigKeys.METHOD).toUpperCase();
         HttpMethod method = HttpMethod.valueOf(methodName);
         boolean bodyMethod = HttpMethod.POST.equals(method) || HttpMethod.PUT.equals(method)
             || HttpMethod.PATCH.equals(method);
@@ -75,7 +78,7 @@ public class HttpToolExecutor implements ToolExecutor {
 
         try {
             RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
-            JSONObject headers = config.getJSONObject("headers");
+            JSONObject headers = config.getJSONObject(ToolConfigKeys.HEADERS);
             if (headers != null) {
                 for (String key : headers.keySet()) {
                     spec.header(key, replace(headers.getStr(key), args));
@@ -102,7 +105,8 @@ public class HttpToolExecutor implements ToolExecutor {
     }
 
     private String truncate(String value) {
-        return value.length() <= RESULT_MAX_LENGTH ? value : value.substring(0, RESULT_MAX_LENGTH) + "...(truncated)";
+        return value.length() <= ToolResultLimits.EXECUTOR_MAX_LENGTH
+            ? value : value.substring(0, ToolResultLimits.EXECUTOR_MAX_LENGTH) + "...(truncated)";
     }
 
 }

@@ -2,6 +2,7 @@ package com.lucky.ai.agent.mcp;
 
 import com.lucky.ai.agent.execute.GuardedToolExecutor;
 import com.lucky.ai.domain.AiMcpServer;
+import com.lucky.ai.enums.McpTransportType;
 import com.lucky.ai.enums.ToolRiskLevel;
 import com.lucky.ai.mapper.AiMcpServerMapper;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
@@ -132,7 +133,11 @@ public class McpClientManager {
         if (StringUtils.isBlank(endpoint)) {
             throw new ServiceException("MCP 服务未配置连接地址：" + server.getServerCode());
         }
-        if ("stdio".equalsIgnoreCase(server.getTransport())) {
+        McpTransportType transportType = McpTransportType.ofNullable(server.getTransport());
+        if (transportType == null) {
+            throw new ServiceException("MCP 服务传输方式无法识别：" + server.getTransport());
+        }
+        if (transportType == McpTransportType.STDIO) {
             List<String> command = new ArrayList<>(List.of(endpoint.trim().split("\\s+")));
             return StdioMcpTransport.builder()
                 .command(command)

@@ -3,6 +3,7 @@ package com.lucky.ai.agent.execute;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.ai.constant.ToolConfigKeys;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -40,11 +41,11 @@ public class McpServerToolExecutor implements ToolExecutor {
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
         JSONObject config = parseConfig();
-        Long serverId = config.getLong("serverId");
+        Long serverId = config.getLong(ToolConfigKeys.SERVER_ID);
         if (serverId == null) {
             throw new ServiceException("MCP 工具未配置 serverId：" + tool.getToolCode());
         }
-        String toolName = config.getStr("toolName");
+        String toolName = config.getStr(ToolConfigKeys.TOOL_NAME);
         if (StringUtils.isBlank(toolName)) {
             toolName = tool.getToolCode();
         }

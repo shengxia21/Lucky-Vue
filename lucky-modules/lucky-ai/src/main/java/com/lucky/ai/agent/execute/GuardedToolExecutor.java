@@ -1,13 +1,16 @@
 package com.lucky.ai.agent.execute;
 
+import com.lucky.ai.agent.support.ToolExecutionContext;
+import com.lucky.ai.constant.ToolEventTypes;
+import com.lucky.ai.constant.ToolResultLimits;
+import com.lucky.ai.domain.AiTool;
+import com.lucky.ai.domain.AiToolInvocation;
+import com.lucky.ai.enums.AiApprovalStatus;
+import com.lucky.ai.enums.ToolRiskLevel;
+import com.lucky.ai.mapper.AiToolInvocationMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.extern.slf4j.Slf4j;
-import com.lucky.ai.agent.support.ToolExecutionContext;
-import com.lucky.ai.domain.AiTool;
-import com.lucky.ai.domain.AiToolInvocation;
-import com.lucky.ai.enums.ToolRiskLevel;
-import com.lucky.ai.mapper.AiToolInvocationMapper;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -25,8 +28,6 @@ import java.util.Map;
  */
 @Slf4j
 public class GuardedToolExecutor implements ToolExecutor {
-
-    private static final int RESULT_MAX_LENGTH = 2000;
 
     private final String toolCode;
 
@@ -57,7 +58,7 @@ public class GuardedToolExecutor implements ToolExecutor {
 
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
-        ToolExecutionContext.emit("call", toolCode, Map.of(
+        ToolExecutionContext.emit(ToolEventTypes.CALL, toolCode, Map.of(
             "toolName", nullSafe(toolName),
             "arguments", nullSafe(request.arguments()),
             "riskLevel", riskLevel.getCode()
@@ -65,7 +66,7 @@ public class GuardedToolExecutor implements ToolExecutor {
 
         if (riskLevel.requireApproval()) {
             Long invocationId = savePending(request);
-            ToolExecutionContext.emit("approval", toolCode, Map.of(
+            ToolExecutionContext.emit(ToolEventTypes.APPROVAL, toolCode, Map.of(
                 "invocationId", invocationId,
                 "toolName", nullSafe(toolName)
             ));
@@ -77,16 +78,16 @@ public class GuardedToolExecutor implements ToolExecutor {
         try {
             String result = delegate.execute(request, memoryId);
             long latency = System.currentTimeMillis() - startAt;
-            record(request, result, "executed", null, latency);
-            ToolExecutionContext.emit("result", toolCode, Map.of(
+            record(request, result, AiApprovalStatus.EXECUTED, null);
+            ToolExecutionContext.emit(ToolEventTypes.RESULT, toolCode, Map.of(
                 "result", truncate(result),
                 "latencyMs", latency
             ));
             return result;
         } catch (Exception e) {
             long latency = System.currentTimeMillis() - startAt;
-            record(request, null, "failed", e.getMessage(), latency);
-            ToolExecutionContext.emit("result", toolCode, Map.of(
+            record(request, null, AiApprovalStatus.FAILED, e.getMessage());
+            ToolExecutionContext.emit(ToolEventTypes.RESULT, toolCode, Map.of(
                 "result", "执行失败：" + e.getMessage(),
                 "latencyMs", latency
             ));
@@ -109,7 +110,7 @@ public class GuardedToolExecutor implements ToolExecutor {
         invocation.setToolName(toolName);
         invocation.setArguments(request.arguments());
         invocation.setRiskLevel(riskLevel.getCode());
-        invocation.setStatus("pending");
+        invocation.setStatus(AiApprovalStatus.PENDING.getCode());
         invocation.setCreateTime(LocalDateTime.now());
         try {
             invocationMapper.insert(invocation);
@@ -123,7 +124,8 @@ public class GuardedToolExecutor implements ToolExecutor {
     /**
      * 非审批类调用直接落审计记录
      */
-    private void record(ToolExecutionRequest request, String result, String status, String errorMsg, long latency) {
+    private void record(ToolExecutionRequest request, String result,
+                        AiApprovalStatus status, String errorMsg) {
         try {
             AiToolInvocation invocation = new AiToolInvocation();
             ToolExecutionContext.Context context = ToolExecutionContext.get();
@@ -137,7 +139,7 @@ public class GuardedToolExecutor implements ToolExecutor {
             invocation.setArguments(request.arguments());
             invocation.setResult(result == null ? null : truncate(result));
             invocation.setRiskLevel(riskLevel.getCode());
-            invocation.setStatus(status);
+            invocation.setStatus(status.getCode());
             invocation.setErrorMsg(errorMsg);
             invocation.setCreateTime(LocalDateTime.now());
             invocationMapper.insert(invocation);
@@ -150,7 +152,8 @@ public class GuardedToolExecutor implements ToolExecutor {
         if (value == null) {
             return "";
         }
-        return value.length() <= RESULT_MAX_LENGTH ? value : value.substring(0, RESULT_MAX_LENGTH) + "...";
+        return value.length() <= ToolResultLimits.RECORD_MAX_LENGTH
+            ? value : value.substring(0, ToolResultLimits.RECORD_MAX_LENGTH) + "...";
     }
 
     private String nullSafe(String value) {
