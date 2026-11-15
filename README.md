@@ -6,7 +6,7 @@
 	<a href="https://gitee.com/fushengxuyu/lucky-vue/blob/master/LICENSE"><img src="https://img.shields.io/github/license/mashape/apistatus.svg"></a>
 </p>
 
-> **当前进度**：P0 AI 内核与 P1 RAG 已落地，「模型接入 → 知识库 → 检索问答」链路可完整运行；P2 Agent 与工具、P3 治理待建设。
+> **当前进度**： AI 内核与 RAG 已落地，「模型接入 → 知识库 → 检索问答」链路可完整运行；Agent 与工具、治理待建设。
 >
 > 本项目不追求"又一个 AI 聊天产品"，而是解决 AI 能力在企业内部**接得进、管得住、算得清**三个问题。
 

@@ -1,0 +1,127 @@
+package com.lucky.ai.service.impl;
+
+import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.agent.support.ToolExecutionContext;
+import com.lucky.ai.domain.AiAgent;
+import com.lucky.ai.domain.dto.AgentChatRequest;
+import com.lucky.ai.mapper.AiAgentMapper;
+import com.lucky.ai.service.IAgentChatService;
+import com.lucky.common.core.constant.SystemConstants;
+import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * 智能体对话服务实现
+ * <p>
+ * 智能体调用是同步阻塞的（工具可能多轮调用），因此放到独立线程执行，
+ * 主线程立即返回 SSE 连接，再把过程事件推给前端。
+ * <p>
+ * 工具执行的线程与对话线程一致，这也是 {@link ToolExecutionContext} 采用
+ * ThreadLocal 传参的前提。
+ *
+ * @author lucky
+ */
+@Slf4j
+@Service
+public class AgentChatServiceImpl implements IAgentChatService {
+
+    private static final long SSE_TIMEOUT_MS = 10 * 60 * 1000L;
+
+    private final AiAgentMapper agentMapper;
+    private final AgentRuntime agentRuntime;
+    private final TaskExecutor taskExecutor;
+
+    public AgentChatServiceImpl(AiAgentMapper agentMapper,
+                                AgentRuntime agentRuntime,
+                                @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor) {
+        this.agentMapper = agentMapper;
+        this.agentRuntime = agentRuntime;
+        this.taskExecutor = taskExecutor;
+    }
+
+    @Override
+    public SseEmitter chat(AgentChatRequest request) {
+        AiAgent agent = resolveAgent(request);
+        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        String traceId = IdUtil.fastSimpleUUID();
+        emitter.onTimeout(emitter::complete);
+        emitter.onError(e -> log.warn("智能体 SSE 异常 traceId={}", traceId, e));
+
+        taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage()));
+        return emitter;
+    }
+
+    private void execute(SseEmitter emitter, AiAgent agent, String traceId, String message) {
+        long startAt = System.currentTimeMillis();
+        ToolExecutionContext.set(new ToolExecutionContext.Context(
+            traceId,
+            agent.getAgentId(),
+            agent.getAgentCode(),
+            event -> send(emitter, "tool", toToolPayload(event))
+        ));
+        try {
+            send(emitter, "start", Map.of(
+                "traceId", traceId,
+                "agentName", nullSafe(agent.getAgentName())
+            ));
+            String answer = agentRuntime.resolve(agent).chat(agent.getSystemPrompt(), message);
+            send(emitter, "message", Map.of("content", nullSafe(answer)));
+            send(emitter, "done", Map.of(
+                "traceId", traceId,
+                "elapsedMs", System.currentTimeMillis() - startAt
+            ));
+        } catch (Exception e) {
+            log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), e);
+            send(emitter, "error", Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()));
+        } finally {
+            ToolExecutionContext.clear();
+            emitter.complete();
+        }
+    }
+
+    private Map<String, Object> toToolPayload(ToolExecutionContext.ToolEvent event) {
+        Map<String, Object> payload = new HashMap<>(event.payload());
+        payload.put("type", event.type());
+        payload.put("toolCode", event.toolCode());
+        return payload;
+    }
+
+    private AiAgent resolveAgent(AgentChatRequest request) {
+        AiAgent agent = null;
+        if (request.getAgentId() != null) {
+            agent = agentMapper.selectById(request.getAgentId());
+        } else if (StringUtils.isNotBlank(request.getAgentCode())) {
+            agent = agentMapper.selectByAgentCode(request.getAgentCode());
+        }
+        if (agent == null) {
+            throw new ServiceException("智能体不存在，请检查 agentId 或 agentCode");
+        }
+        if (!SystemConstants.NORMAL.equals(agent.getStatus())) {
+            throw new ServiceException("智能体已停用：" + agent.getAgentName());
+        }
+        return agent;
+    }
+
+    private void send(SseEmitter emitter, String name, Object data) {
+        try {
+            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
+        } catch (Exception e) {
+            log.debug("SSE 推送失败：{}", name);
+        }
+    }
+
+    private String nullSafe(String value) {
+        return value == null ? "" : value;
+    }
+
+}

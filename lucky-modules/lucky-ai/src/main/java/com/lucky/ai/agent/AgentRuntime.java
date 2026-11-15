@@ -1,0 +1,186 @@
+package com.lucky.ai.agent;
+
+import com.lucky.ai.agent.assemble.StaticToolProvider;
+import com.lucky.ai.agent.assemble.ToolAssembler;
+import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.ai.constant.AiScenes;
+import com.lucky.ai.domain.AiAgent;
+import com.lucky.ai.rag.retrieve.HybridRetriever;
+import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.support.AiModelResolver;
+import com.lucky.common.ai.factory.ChatModelFactory;
+import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.rag.content.Content;
+import dev.langchain4j.rag.content.retriever.ContentRetriever;
+import dev.langchain4j.rag.query.Query;
+import dev.langchain4j.service.AiServices;
+import dev.langchain4j.service.tool.ToolExecutor;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 智能体运行时
+ * <p>
+ * 按数据库配置动态装配 AiServices：模型、工具、知识库三要素在运行时决定，
+ * 而不是预先写死在代码里。装配结果按配置指纹缓存，配置一变缓存自然失效。
+ *
+ * @author lucky
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AgentRuntime {
+
+    private static final int CACHE_LIMIT = 100;
+    private static final int DEFAULT_MAX_STEPS = 5;
+    private static final int RETRIEVE_TOP_K = 5;
+
+    private final AiModelResolver modelResolver;
+    private final ChatModelFactory chatModelFactory;
+    private final ToolAssembler toolAssembler;
+    private final McpClientManager mcpClientManager;
+    private final HybridRetriever hybridRetriever;
+
+    private final Map<String, AgentAssistant> cache = new ConcurrentHashMap<>();
+
+    /**
+     * 获取（或装配）智能体
+     *
+     * @param agent 智能体配置
+     */
+    public AgentAssistant resolve(AiAgent agent) {
+        String key = cacheKey(agent);
+        AgentAssistant cached = cache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        if (cache.size() >= CACHE_LIMIT) {
+            cache.clear();
+        }
+        AgentAssistant built = build(agent);
+        cache.put(key, built);
+        return built;
+    }
+
+    /**
+     * 配置变更后清理该智能体的缓存
+     */
+    public void invalidate(Long agentId) {
+        cache.keySet().removeIf(key -> key.startsWith(agentId + ":"));
+    }
+
+    public void invalidateAll() {
+        cache.clear();
+    }
+
+    private AgentAssistant build(AiAgent agent) {
+        ChatModel model = chatModelFactory.chat(resolveModel(agent));
+
+        Map<ToolSpecification, ToolExecutor> tools = new LinkedHashMap<>();
+        tools.putAll(toolAssembler.assemble(parseIds(agent.getToolIds())));
+        tools.putAll(mcpClientManager.assemble(parseIds(agent.getMcpServerIds())));
+
+        var builder = AiServices.builder(AgentAssistant.class)
+            .chatModel(model)
+            .maxSequentialToolsInvocations(
+                agent.getMaxSteps() == null || agent.getMaxSteps() <= 0 ? DEFAULT_MAX_STEPS : agent.getMaxSteps());
+
+        if (!tools.isEmpty()) {
+            builder.toolProvider(new StaticToolProvider(tools));
+        }
+
+        Long kbId = firstId(agent.getKbIds());
+        if (kbId != null) {
+            builder.contentRetriever(new AgentContentRetriever(hybridRetriever, kbId));
+        }
+
+        log.info("装配智能体 agent={} 工具数={} 知识库={}", agent.getAgentCode(), tools.size(), kbId);
+        return builder.build();
+    }
+
+    /**
+     * 解析模型：优先使用智能体指定模型，否则按场景路由取主模型
+     */
+    private ModelConfig resolveModel(AiAgent agent) {
+        if (agent.getModelId() != null) {
+            ModelConfig config = modelResolver.buildConfig(agent.getModelId());
+            if (config != null) {
+                return config;
+            }
+            log.warn("智能体指定模型不可用，回退到场景路由 agent={} modelId={}",
+                agent.getAgentCode(), agent.getModelId());
+        }
+        String scene = StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene();
+        List<ModelConfig> chain = modelResolver.resolveChain(scene);
+        if (chain.isEmpty()) {
+            throw new ServiceException("智能体没有可用模型：" + agent.getAgentCode());
+        }
+        return chain.get(0);
+    }
+
+    private String cacheKey(AiAgent agent) {
+        return agent.getAgentId() + ":"
+            + nullSafe(agent.getSystemPrompt()).hashCode() + ":"
+            + nullSafe(agent.getModelId()) + ":"
+            + nullSafe(agent.getToolIds()) + ":"
+            + nullSafe(agent.getMcpServerIds()) + ":"
+            + nullSafe(agent.getKbIds()) + ":"
+            + nullSafe(agent.getMaxSteps());
+    }
+
+    private String nullSafe(Object value) {
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    /**
+     * 解析逗号分隔的ID列表
+     */
+    public static List<Long> parseIds(String ids) {
+        if (StringUtils.isBlank(ids)) {
+            return List.of();
+        }
+        List<Long> result = new ArrayList<>();
+        for (String item : ids.split(",")) {
+            String trimmed = item.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                result.add(Long.parseLong(trimmed));
+            } catch (NumberFormatException e) {
+                log.warn("配置ID格式非法，已忽略：{}", trimmed);
+            }
+        }
+        return result;
+    }
+
+    private Long firstId(String ids) {
+        List<Long> list = parseIds(ids);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /**
+     * 知识库检索器：把混合检索结果转换为 LangChain4j 的 Content
+     */
+    private record AgentContentRetriever(HybridRetriever retriever, Long kbId) implements ContentRetriever {
+
+        @Override
+        public List<Content> retrieve(Query query) {
+            List<RetrievedChunk> chunks = retriever.retrieve(query.text(), RETRIEVE_TOP_K, kbId);
+            return chunks.stream().map(chunk -> Content.from(chunk.content())).toList();
+        }
+
+    }
+
+}

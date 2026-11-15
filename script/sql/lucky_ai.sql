@@ -2,11 +2,8 @@
 -- Lucky AI 模块表结构
 -- 版本：1.1.0
 -- 说明：
---   1. 菜单只在 sys_menu 中声明，具体权限由角色在「角色管理」中分配。
---   2. 超级管理员（superadmin，角色 ID 1761300000000000001）默认拥有全部权限，
---      因此本脚本不向 sys_role_menu 写入超管授权记录。
---   3. 如需给普通角色默认开放，请显式指定普通角色 ID（如演示角色 1761300000000000003），
---      不要使用超管 ID。
+--   1. 超级管理员默认拥有全部权限，无需授权，本脚本不向 sys_role_menu 写入任何记录。
+--   2. 菜单与按钮权限由各角色在「角色管理」中自行分配。
 -- ----------------------------
 
 -- ----------------------------
@@ -128,19 +125,164 @@ create table ai_invocation_log (
 ) engine=innodb comment = 'AI调用日志表';
 
 -- ----------------------------
--- 初始化-厂商
+-- 6、AI 知识库表
+-- ----------------------------
+drop table if exists ai_knowledge_base;
+create table ai_knowledge_base (
+    kb_id              bigint(20)     not null                   comment '知识库ID',
+    kb_name            varchar(128)   not null                   comment '知识库名称',
+    embedding_model_id bigint(20)     not null                   comment '向量模型ID',
+    dimension          int(11)        default 1024               comment '向量维度',
+    chunk_size         int(11)        default 500                comment '分片长度',
+    chunk_overlap      int(11)        default 80                 comment '分片重叠长度',
+    top_k              int(11)        default 5                  comment '召回数量',
+    scope_type         char(1)        default '0'                comment '可见范围（0全员 1指定部门 2仅创建人）',
+    dept_ids           varchar(500)   default null               comment '可见部门ID，英文逗号分隔',
+    status             char(1)        default '0'                comment '状态（0正常 1停用）',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (kb_id)
+) engine=innodb comment = 'AI知识库表';
+
+-- ----------------------------
+-- 7、AI 知识库文档表
+-- ----------------------------
+drop table if exists ai_document;
+create table ai_document (
+    doc_id             bigint(20)     not null                   comment '文档ID',
+    kb_id              bigint(20)     not null                   comment '知识库ID',
+    doc_name           varchar(255)   not null                   comment '文档名称',
+    file_type          varchar(32)    default null               comment '文件类型',
+    file_size          bigint(20)     default 0                  comment '文件大小（字节）',
+    oss_id             bigint(20)     default null               comment '对象存储ID',
+    storage_path       varchar(500)   default null               comment '本地存储路径',
+    parse_status       char(1)        default '0'                comment '解析状态（0待解析 1解析中 2成功 3失败）',
+    chunk_count        int(11)        default 0                  comment '分片数量',
+    char_count         int(11)        default 0                  comment '字符数量',
+    error_msg          varchar(1000)  default null               comment '失败原因',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (doc_id),
+    key idx_kb (kb_id)
+) engine=innodb comment = 'AI知识库文档表';
+
+-- ----------------------------
+-- 8、AI 工具表
+-- ----------------------------
+drop table if exists ai_tool;
+create table ai_tool (
+    tool_id            bigint(20)     not null                   comment '工具ID',
+    tool_code          varchar(64)    not null                   comment '工具编码，模型可见的函数名',
+    tool_name          varchar(128)   not null                   comment '工具名称',
+    tool_type          varchar(16)    default 'http'             comment '类型（local/http/mcp）',
+    description        varchar(1000)  not null                   comment '工具描述，直接影响模型调用准确率',
+    params_schema      text                                      comment '参数定义（简化 JSON 数组）',
+    config             text                                      comment '调用配置（http: url/method/headers/body）',
+    permission         varchar(100)   default null               comment '所需权限标识',
+    risk_level         varchar(16)    default 'low'              comment '风险等级（low/medium/high）',
+    status             char(1)        default '0'                comment '状态（0正常 1停用）',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (tool_id),
+    unique key uk_tool_code (tool_code)
+) engine=innodb comment = 'AI工具表';
+
+-- ----------------------------
+-- 9、AI MCP 服务表
+-- ----------------------------
+drop table if exists ai_mcp_server;
+create table ai_mcp_server (
+    server_id          bigint(20)     not null                   comment '服务ID',
+    server_code        varchar(64)    not null                   comment '服务编码',
+    server_name        varchar(128)   not null                   comment '服务名称',
+    transport          varchar(16)    default 'http'             comment '传输方式（http/stdio）',
+    endpoint           varchar(500)   not null                   comment '连接地址或启动命令',
+    headers            text                                      comment '请求头（JSON）',
+    status             char(1)        default '0'                comment '状态（0正常 1停用）',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (server_id),
+    unique key uk_server_code (server_code)
+) engine=innodb comment = 'AI MCP服务表';
+
+-- ----------------------------
+-- 10、AI 智能体表
+-- ----------------------------
+drop table if exists ai_agent;
+create table ai_agent (
+    agent_id           bigint(20)     not null                   comment '智能体ID',
+    agent_code         varchar(64)    not null                   comment '智能体编码',
+    agent_name         varchar(128)   not null                   comment '智能体名称',
+    description        varchar(500)   default null               comment '描述',
+    system_prompt      text           not null                   comment '系统提示词',
+    model_id           bigint(20)     default null               comment '指定模型ID，为空时按场景路由',
+    scene              varchar(64)    default 'chat'             comment '场景标识',
+    kb_ids             varchar(500)   default null               comment '关联知识库ID，英文逗号分隔',
+    tool_ids           varchar(500)   default null               comment '关联工具ID，英文逗号分隔',
+    mcp_server_ids     varchar(500)   default null               comment '关联MCP服务ID，英文逗号分隔',
+    max_steps          int(11)        default 5                  comment '最大工具调用轮数',
+    status             char(1)        default '0'                comment '状态（0正常 1停用）',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (agent_id),
+    unique key uk_agent_code (agent_code)
+) engine=innodb comment = 'AI智能体表';
+
+-- ----------------------------
+-- 11、AI 工具调用记录表
+-- ----------------------------
+drop table if exists ai_tool_invocation;
+create table ai_tool_invocation (
+    invocation_id      bigint(20)     not null                   comment '调用ID',
+    trace_id           varchar(64)    default null               comment '链路标识',
+    agent_id           bigint(20)     default null               comment '智能体ID',
+    agent_code         varchar(64)    default null               comment '智能体编码',
+    tool_code          varchar(64)    not null                   comment '工具编码',
+    tool_name          varchar(128)   default null               comment '工具名称',
+    arguments          text                                      comment '调用参数（JSON）',
+    result             text                                      comment '执行结果',
+    risk_level         varchar(16)    default 'low'              comment '风险等级',
+    status             varchar(16)    default 'pending'          comment '状态（pending/approved/rejected/executed/failed）',
+    approver_id        bigint(20)     default null               comment '审批人ID',
+    approve_time       datetime                                  comment '审批时间',
+    approve_remark     varchar(500)   default null               comment '审批意见',
+    error_msg          varchar(1000)  default null               comment '失败原因',
+    create_time        datetime                                  comment '创建时间',
+    primary key (invocation_id),
+    key idx_status (status),
+    key idx_agent (agent_id),
+    key idx_create_time (create_time)
+) engine=innodb comment = 'AI工具调用记录表';
+
+-- ----------------------------
+-- 初始化：AI 厂商
 -- ----------------------------
 insert into ai_provider values(2100000000000000001, 'deepseek', 'DeepSeek', 'https://api.deepseek.com/v1', 'openai', '0', 1, null, null, sysdate(), null, null, '深度求索');
 insert into ai_provider values(2100000000000000002, 'qwen', '通义千问', 'https://dashscope.aliyuncs.com/compatible-mode/v1', 'openai', '0', 2, null, null, sysdate(), null, null, '阿里云百炼');
 insert into ai_provider values(2100000000000000003, 'zhipu', '智谱 AI', 'https://open.bigmodel.cn/api/paas/v4', 'openai', '0', 3, null, null, sysdate(), null, null, 'GLM 系列');
 
 -- ----------------------------
--- 初始化-模型
--- 说明：模型标识取各厂商 2026-11 在售主力版本
---   DeepSeek  deepseek-flash（V4.1-Flash）
---   通义千问  qwen3.8-flash（3.8 代际，旗舰可换 qwen3.8-max）
---   智谱      glm-5.3
--- 三家默认开启思考模式，max_tokens 需预留推理 token，故不低于 8192
+-- 初始化：AI 模型
 -- ----------------------------
 insert into ai_model values(2200000000000000001, 2100000000000000001, 'DeepSeek V4.1 Flash', 'deepseek-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, '0', 1, null, null, sysdate(), null, null, '通用对话，默认思考模式');
 insert into ai_model values(2200000000000000002, 2100000000000000002, '通义千问 3.8 Flash', 'qwen3.8-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, '0', 2, null, null, sysdate(), null, null, '通用对话，旗舰可换 qwen3.8-max');
@@ -149,14 +291,17 @@ insert into ai_model values(2200000000000000003, 2100000000000000003, 'GLM-5.3',
 insert into ai_model values(2200000000000000004, 2100000000000000002, '通义千问 3.7 文本向量', 'qwen3.7-text-embedding-flash', 'embedding', 8192, '0', '0', '0', null, null, 1024, '0', 4, null, null, sysdate(), null, null, 'RAG 知识库默认向量模型，1024 维');
 
 -- ----------------------------
--- 初始化-默认路由（chat 场景，DeepSeek 主用，通义与智谱兜底）
+-- 初始化：AI 模型路由
+-- 说明：chat 场景 DeepSeek 主用，通义与智谱兜底
 -- ----------------------------
 insert into ai_model_route values(2300000000000000001, 'chat', '通用对话', 2200000000000000001, '2200000000000000002,2200000000000000003', '0', null, null, sysdate(), null, null, '默认对话链路');
 
 -- ----------------------------
--- 6、AI 管理菜单
+-- 初始化：AI 菜单
 -- ----------------------------
 insert into sys_menu values(2400000000000000001, 'AI 应用', 0, 2, 'ai', null, '', 'N', 'Y', 'M', '0', '0', '', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 能力目录');
+
+insert into sys_menu values(2400000000000000600, '对话测试', 2400000000000000001, 0, 'chat', 'ai/chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI对话演示页');
 
 insert into sys_menu values(2400000000000000100, '厂商管理', 2400000000000000001, 1, 'provider', 'ai/provider/index', '', 'N', 'Y', 'C', '0', '0', 'ai:provider:list', 'company', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI厂商菜单');
 insert into sys_menu values(2400000000000000101, '厂商查询', 2400000000000000100, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:provider:query', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
@@ -183,21 +328,53 @@ insert into sys_menu values(2400000000000000403, '路由删除', 240000000000000
 
 insert into sys_menu values(2400000000000000500, '调用日志', 2400000000000000001, 5, 'log', 'ai/log/index', '', 'N', 'Y', 'C', '0', '0', 'ai:log:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志菜单');
 
-insert into sys_menu values(2400000000000000600, '对话测试', 2400000000000000001, 0, 'chat', 'ai/chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI对话演示页');
+insert into sys_menu values(2400000000000000700, '知识库', 2400000000000000001, 6, 'knowledge', 'ai/knowledge/index', '', 'N', 'Y', 'C', '0', '0', 'ai:kb:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI知识库菜单');
+insert into sys_menu values(2400000000000000701, '知识库新增', 2400000000000000700, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000702, '知识库修改', 2400000000000000700, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000703, '知识库删除', 2400000000000000700, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000704, '文档上传', 2400000000000000700, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:upload', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000705, '检索测试', 2400000000000000700, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:search', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+insert into sys_menu values(2400000000000000800, '知识库问答', 2400000000000000001, 7, 'rag', 'ai/rag/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'RAG知识库问答');
+
+insert into sys_menu values(2400000000000000910, '智能体', 2400000000000000001, 8, 'agent', 'ai/agent/index', '', 'N', 'Y', 'C', '0', '0', 'ai:agent:list', 'people', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI智能体管理');
+insert into sys_menu values(2400000000000000911, '智能体新增', 2400000000000000910, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000912, '智能体修改', 2400000000000000910, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000913, '智能体删除', 2400000000000000910, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000914, '智能体对话', 2400000000000000910, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:chat', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+insert into sys_menu values(2400000000000000920, '工具管理', 2400000000000000001, 9, 'tool', 'ai/tool/index', '', 'N', 'Y', 'C', '0', '0', 'ai:tool:list', 'component', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI工具管理');
+insert into sys_menu values(2400000000000000921, '工具新增', 2400000000000000920, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:tool:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000922, '工具修改', 2400000000000000920, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:tool:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000923, '工具删除', 2400000000000000920, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:tool:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+insert into sys_menu values(2400000000000000930, 'MCP 服务', 2400000000000000001, 10, 'mcp', 'ai/mcp/index', '', 'N', 'Y', 'C', '0', '0', 'ai:mcp:list', 'server', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'MCP服务管理');
+insert into sys_menu values(2400000000000000931, 'MCP新增', 2400000000000000930, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:mcp:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000932, 'MCP修改', 2400000000000000930, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:mcp:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000933, 'MCP删除', 2400000000000000930, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:mcp:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+insert into sys_menu values(2400000000000000940, '审批中心', 2400000000000000001, 11, 'approval', 'ai/approval/index', '', 'N', 'Y', 'C', '0', '0', 'ai:approval:list', 'checkbox', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI工具调用审批');
+insert into sys_menu values(2400000000000000941, '审批处理', 2400000000000000940, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:approval:approve', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+insert into sys_menu values(2400000000000000950, '智能体对话', 2400000000000000001, 12, 'agent-chat', 'ai/agent-chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '智能体对话演示');
 
 -- ----------------------------
--- 7、AI 业务字典
+-- 初始化：AI 字典
 -- ----------------------------
 insert into sys_dict_type values(2415000000000000001, '模型类型', 'ai_model_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 模型能力类型');
 insert into sys_dict_type values(2415000000000000002, '厂商协议', 'ai_provider_protocol', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 厂商接口协议');
 insert into sys_dict_type values(2415000000000000003, '调用状态', 'ai_invocation_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 调用结果状态');
 insert into sys_dict_type values(2415000000000000004, '知识库可见范围', 'ai_kb_scope_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 知识库可见范围');
 insert into sys_dict_type values(2415000000000000005, '文档解析状态', 'ai_doc_parse_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 知识库文档解析状态');
+insert into sys_dict_type values(2415000000000000006, '工具类型', 'ai_tool_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 工具接入方式');
+insert into sys_dict_type values(2415000000000000007, '工具风险等级', 'ai_tool_risk', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 工具调用风险等级');
+insert into sys_dict_type values(2415000000000000008, '审批状态', 'ai_approval_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 工具调用审批状态');
+insert into sys_dict_type values(2415000000000000009, 'MCP传输方式', 'ai_mcp_transport', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'MCP 服务传输方式');
 
 insert into sys_dict_data values(2416000000000000001, 1, '对话', 'chat', 'ai_model_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '对话模型');
 insert into sys_dict_data values(2416000000000000002, 2, '向量', 'embedding', 'ai_model_type', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '向量模型');
-insert into sys_dict_data values(2416000000000000003, 3, '重排（规划中）', 'rerank', 'ai_model_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '重排模型，规划中，当前无调用链');
-insert into sys_dict_data values(2416000000000000004, 4, '绘图（规划中）', 'image', 'ai_model_type', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '绘图模型，规划中，当前无调用链');
+insert into sys_dict_data values(2416000000000000003, 3, '重排', 'rerank', 'ai_model_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '重排模型，当前无调用链');
+insert into sys_dict_data values(2416000000000000004, 4, '绘图', 'image', 'ai_model_type', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '绘图模型，当前无调用链');
 insert into sys_dict_data values(2416000000000000005, 1, 'OpenAI 兼容', 'openai', 'ai_provider_protocol', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'OpenAI 兼容协议');
 insert into sys_dict_data values(2416000000000000006, 1, '成功', '0', 'ai_invocation_status', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '调用成功');
 insert into sys_dict_data values(2416000000000000007, 2, '失败', '1', 'ai_invocation_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '调用失败');
@@ -209,66 +386,19 @@ insert into sys_dict_data values(2416000000000000012, 2, '解析中', '1', 'ai_d
 insert into sys_dict_data values(2416000000000000013, 3, '已就绪', '2', 'ai_doc_parse_status', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '解析完成可检索');
 insert into sys_dict_data values(2416000000000000014, 4, '失败', '3', 'ai_doc_parse_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '解析失败');
 
+insert into sys_dict_data values(2416000000000000015, 1, 'HTTP 接口', 'http', 'ai_tool_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '通过 HTTP 调用外部接口');
+insert into sys_dict_data values(2416000000000000016, 2, '本地方法', 'local', 'ai_tool_type', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '本地 Bean 方法');
+insert into sys_dict_data values(2416000000000000017, 3, 'MCP 工具', 'mcp', 'ai_tool_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'MCP 服务提供的工具');
 
--- ----------------------------
--- 8、AI 知识库表（P1）
--- ----------------------------
-drop table if exists ai_knowledge_base;
-create table ai_knowledge_base (
-    kb_id              bigint(20)     not null                   comment '知识库ID',
-    kb_name            varchar(128)   not null                   comment '知识库名称',
-    embedding_model_id bigint(20)     not null                   comment '向量模型ID',
-    dimension          int(11)        default 1024               comment '向量维度',
-    chunk_size         int(11)        default 500                comment '分片长度',
-    chunk_overlap      int(11)        default 80                 comment '分片重叠长度',
-    top_k              int(11)        default 5                  comment '召回数量',
-    scope_type         char(1)        default '0'                comment '可见范围（0全员 1指定部门 2仅创建人）',
-    dept_ids           varchar(500)   default null               comment '可见部门ID，英文逗号分隔',
-    status             char(1)        default '0'                comment '状态（0正常 1停用）',
-    create_dept        bigint(20)     default null               comment '创建部门',
-    create_by          bigint(20)     default null               comment '创建者',
-    create_time        datetime                                  comment '创建时间',
-    update_by          bigint(20)     default null               comment '更新者',
-    update_time        datetime                                  comment '更新时间',
-    remark             varchar(500)   default null               comment '备注',
-    primary key (kb_id)
-) engine=innodb comment = 'AI知识库表';
+insert into sys_dict_data values(2416000000000000018, 1, '低风险', 'low', 'ai_tool_risk', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '只读查询，直接执行');
+insert into sys_dict_data values(2416000000000000019, 2, '中风险', 'medium', 'ai_tool_risk', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '可回滚写操作，执行并记录');
+insert into sys_dict_data values(2416000000000000020, 3, '高风险', 'high', 'ai_tool_risk', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '不可逆或对外发送，必须人工确认');
 
--- ----------------------------
--- 9、AI 知识库文档表
--- ----------------------------
-drop table if exists ai_document;
-create table ai_document (
-    doc_id             bigint(20)     not null                   comment '文档ID',
-    kb_id              bigint(20)     not null                   comment '知识库ID',
-    doc_name           varchar(255)   not null                   comment '文档名称',
-    file_type          varchar(32)    default null               comment '文件类型',
-    file_size          bigint(20)     default 0                  comment '文件大小（字节）',
-    oss_id             bigint(20)     default null               comment '对象存储ID',
-    storage_path       varchar(500)   default null               comment '本地存储路径',
-    parse_status       char(1)        default '0'                comment '解析状态（0待解析 1解析中 2成功 3失败）',
-    chunk_count        int(11)        default 0                  comment '分片数量',
-    char_count         int(11)        default 0                  comment '字符数量',
-    error_msg          varchar(1000)  default null               comment '失败原因',
-    create_dept        bigint(20)     default null               comment '创建部门',
-    create_by          bigint(20)     default null               comment '创建者',
-    create_time        datetime                                  comment '创建时间',
-    update_by          bigint(20)     default null               comment '更新者',
-    update_time        datetime                                  comment '更新时间',
-    remark             varchar(500)   default null               comment '备注',
-    primary key (doc_id),
-    key idx_kb (kb_id)
-) engine=innodb comment = 'AI知识库文档表';
+insert into sys_dict_data values(2416000000000000021, 1, '待审批', 'pending', 'ai_approval_status', '', 'warning', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '等待人工确认');
+insert into sys_dict_data values(2416000000000000022, 2, '已通过', 'approved', 'ai_approval_status', '', 'primary', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '审批通过，待执行');
+insert into sys_dict_data values(2416000000000000023, 3, '已拒绝', 'rejected', 'ai_approval_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '审批拒绝');
+insert into sys_dict_data values(2416000000000000024, 4, '已执行', 'executed', 'ai_approval_status', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '审批后执行成功');
+insert into sys_dict_data values(2416000000000000025, 5, '执行失败', 'failed', 'ai_approval_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '审批后执行失败');
 
--- ----------------------------
--- 10、知识库菜单
--- ----------------------------
-insert into sys_menu values(2400000000000000700, '知识库', 2400000000000000001, 1, 'knowledge', 'ai/knowledge/index', '', 'N', 'Y', 'C', '0', '0', 'ai:kb:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI知识库菜单');
-insert into sys_menu values(2400000000000000701, '知识库新增', 2400000000000000700, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-insert into sys_menu values(2400000000000000702, '知识库修改', 2400000000000000700, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-insert into sys_menu values(2400000000000000703, '知识库删除', 2400000000000000700, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-insert into sys_menu values(2400000000000000704, '文档上传', 2400000000000000700, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:upload', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-insert into sys_menu values(2400000000000000705, '检索测试', 2400000000000000700, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:search', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
-
-insert into sys_menu values(2400000000000000800, '知识库问答', 2400000000000000001, 2, 'rag', 'ai/rag/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'RAG知识库问答');
-
+insert into sys_dict_data values(2416000000000000026, 1, 'HTTP', 'http', 'ai_mcp_transport', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'Streamable HTTP');
+insert into sys_dict_data values(2416000000000000027, 2, 'STDIO', 'stdio', 'ai_mcp_transport', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '本地子进程');

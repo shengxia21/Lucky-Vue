@@ -1,0 +1,101 @@
+package com.lucky.ai.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.lucky.ai.domain.bo.AiMcpServerBo;
+import com.lucky.ai.domain.vo.AiMcpServerVo;
+import com.lucky.ai.service.IAiAgentService;
+import com.lucky.common.core.domain.PageResult;
+import com.lucky.common.core.domain.R;
+import com.lucky.common.log.annotation.Log;
+import com.lucky.common.log.enums.BusinessType;
+import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.web.core.BaseController;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * AI MCP 服务管理
+ *
+ * @author lucky
+ */
+@Validated
+@RequiredArgsConstructor
+@RestController
+@RequestMapping("/ai/mcp")
+public class AiMcpServerController extends BaseController {
+
+    private final IAiAgentService agentService;
+
+    /**
+     * 分页查询 MCP 服务
+     */
+    @SaCheckPermission("ai:mcp:list")
+    @GetMapping("/list")
+    public R<PageResult<AiMcpServerVo>> list(AiMcpServerBo bo, PageQuery pageQuery) {
+        return R.ok(agentService.queryMcpPage(bo, pageQuery));
+    }
+
+    /**
+     * 查询启用 MCP 服务下拉
+     */
+    @SaCheckPermission("ai:mcp:list")
+    @GetMapping("/option")
+    public R<List<AiMcpServerVo>> option() {
+        return R.ok(agentService.queryMcpList());
+    }
+
+    /**
+     * 新增 MCP 服务
+     */
+    @SaCheckPermission("ai:mcp:add")
+    @Log(title = "MCP服务", businessType = BusinessType.INSERT)
+    @RepeatSubmit()
+    @PostMapping
+    public R<Void> add(@Valid @RequestBody AiMcpServerBo bo) {
+        return toAjax(agentService.insertMcp(bo));
+    }
+
+    /**
+     * 修改 MCP 服务
+     */
+    @SaCheckPermission("ai:mcp:edit")
+    @Log(title = "MCP服务", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
+    @PutMapping
+    public R<Void> edit(@Valid @RequestBody AiMcpServerBo bo) {
+        return toAjax(agentService.updateMcp(bo));
+    }
+
+    /**
+     * 删除 MCP 服务
+     */
+    @SaCheckPermission("ai:mcp:remove")
+    @Log(title = "MCP服务", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{serverIds}")
+    public R<Void> remove(@PathVariable Long[] serverIds) {
+        return toAjax(agentService.deleteMcpByIds(serverIds));
+    }
+
+    /**
+     * 预览某个 MCP 服务提供的工具列表
+     * <p>
+     * 供配置页确认连接是否正常；服务不可用时由服务层转换为业务异常抛出。
+     */
+    @SaCheckPermission("ai:mcp:list")
+    @GetMapping("/{serverId}/tools")
+    public R<List<Map<String, Object>>> tools(@PathVariable Long serverId) {
+        List<ToolSpecification> tools = agentService.listMcpTools(serverId);
+        return R.ok(tools.stream().map(tool -> Map.<String, Object>of(
+            "name", tool.name(),
+            "description", tool.description() == null ? "" : tool.description()
+        )).toList());
+    }
+
+}

@@ -1,0 +1,160 @@
+package com.lucky.ai.agent.execute;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolExecutor;
+import lombok.extern.slf4j.Slf4j;
+import com.lucky.ai.agent.support.ToolExecutionContext;
+import com.lucky.ai.domain.AiTool;
+import com.lucky.ai.domain.AiToolInvocation;
+import com.lucky.ai.enums.ToolRiskLevel;
+import com.lucky.ai.mapper.AiToolInvocationMapper;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+
+/**
+ * 带管控的工具执行器
+ * <p>
+ * 在真实执行器外再包一层，承担三件事：
+ * 高风险拦截并生成审批单、工具调用过程推送、每次调用落审计。
+ * <p>
+ * 拦截时返回的是「提示文本」而不是抛异常——模型会据此组织回复告知用户，
+ * 对话不中断，用户也能看到审批单号。
+ *
+ * @author lucky
+ */
+@Slf4j
+public class GuardedToolExecutor implements ToolExecutor {
+
+    private static final int RESULT_MAX_LENGTH = 2000;
+
+    private final String toolCode;
+
+    private final String toolName;
+
+    private final ToolExecutor delegate;
+
+    private final ToolRiskLevel riskLevel;
+
+    private final AiToolInvocationMapper invocationMapper;
+
+    public GuardedToolExecutor(AiTool tool, ToolExecutor delegate,
+                               ToolRiskLevel riskLevel, AiToolInvocationMapper invocationMapper) {
+        this(tool.getToolCode(), tool.getToolName(), delegate, riskLevel, invocationMapper);
+    }
+
+    /**
+     * 供 MCP 等无数据库记录的工具使用
+     */
+    public GuardedToolExecutor(String toolCode, String toolName, ToolExecutor delegate,
+                               ToolRiskLevel riskLevel, AiToolInvocationMapper invocationMapper) {
+        this.toolCode = toolCode;
+        this.toolName = toolName;
+        this.delegate = delegate;
+        this.riskLevel = riskLevel;
+        this.invocationMapper = invocationMapper;
+    }
+
+    @Override
+    public String execute(ToolExecutionRequest request, Object memoryId) {
+        ToolExecutionContext.emit("call", toolCode, Map.of(
+            "toolName", nullSafe(toolName),
+            "arguments", nullSafe(request.arguments()),
+            "riskLevel", riskLevel.getCode()
+        ));
+
+        if (riskLevel.requireApproval()) {
+            Long invocationId = savePending(request);
+            ToolExecutionContext.emit("approval", toolCode, Map.of(
+                "invocationId", invocationId,
+                "toolName", nullSafe(toolName)
+            ));
+            return "[需人工确认] 工具「" + toolName + "」属于高风险操作，已提交审批（单号 "
+                + invocationId + "）。请不要假设执行结果，在回复中告知用户：操作已提交，等待管理员审批后执行。";
+        }
+
+        long startAt = System.currentTimeMillis();
+        try {
+            String result = delegate.execute(request, memoryId);
+            long latency = System.currentTimeMillis() - startAt;
+            record(request, result, "executed", null, latency);
+            ToolExecutionContext.emit("result", toolCode, Map.of(
+                "result", truncate(result),
+                "latencyMs", latency
+            ));
+            return result;
+        } catch (Exception e) {
+            long latency = System.currentTimeMillis() - startAt;
+            record(request, null, "failed", e.getMessage(), latency);
+            ToolExecutionContext.emit("result", toolCode, Map.of(
+                "result", "执行失败：" + e.getMessage(),
+                "latencyMs", latency
+            ));
+            return "工具执行失败：" + e.getMessage();
+        }
+    }
+
+    /**
+     * 高风险调用生成审批单，等待人工确认
+     */
+    private Long savePending(ToolExecutionRequest request) {
+        AiToolInvocation invocation = new AiToolInvocation();
+        ToolExecutionContext.Context context = ToolExecutionContext.get();
+        if (context != null) {
+            invocation.setTraceId(context.traceId());
+            invocation.setAgentId(context.agentId());
+            invocation.setAgentCode(context.agentCode());
+        }
+        invocation.setToolCode(toolCode);
+        invocation.setToolName(toolName);
+        invocation.setArguments(request.arguments());
+        invocation.setRiskLevel(riskLevel.getCode());
+        invocation.setStatus("pending");
+        invocation.setCreateTime(LocalDateTime.now());
+        try {
+            invocationMapper.insert(invocation);
+        } catch (Exception e) {
+            log.error("审批单写入失败，按拒绝处理 tool={}", toolCode, e);
+            return -1L;
+        }
+        return invocation.getInvocationId();
+    }
+
+    /**
+     * 非审批类调用直接落审计记录
+     */
+    private void record(ToolExecutionRequest request, String result, String status, String errorMsg, long latency) {
+        try {
+            AiToolInvocation invocation = new AiToolInvocation();
+            ToolExecutionContext.Context context = ToolExecutionContext.get();
+            if (context != null) {
+                invocation.setTraceId(context.traceId());
+                invocation.setAgentId(context.agentId());
+                invocation.setAgentCode(context.agentCode());
+            }
+            invocation.setToolCode(toolCode);
+            invocation.setToolName(toolName);
+            invocation.setArguments(request.arguments());
+            invocation.setResult(result == null ? null : truncate(result));
+            invocation.setRiskLevel(riskLevel.getCode());
+            invocation.setStatus(status);
+            invocation.setErrorMsg(errorMsg);
+            invocation.setCreateTime(LocalDateTime.now());
+            invocationMapper.insert(invocation);
+        } catch (Exception e) {
+            log.error("工具审计写入失败，不影响主流程 tool={}", toolCode, e);
+        }
+    }
+
+    private String truncate(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= RESULT_MAX_LENGTH ? value : value.substring(0, RESULT_MAX_LENGTH) + "...";
+    }
+
+    private String nullSafe(String value) {
+        return value == null ? "" : value;
+    }
+
+}

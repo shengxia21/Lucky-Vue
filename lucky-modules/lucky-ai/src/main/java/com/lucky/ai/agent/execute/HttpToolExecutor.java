@@ -1,0 +1,108 @@
+package com.lucky.ai.agent.execute;
+
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
+import com.lucky.ai.domain.AiTool;
+import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolExecutor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.util.Map;
+
+/**
+ * HTTP 工具执行器
+ * <p>
+ * 把模型的调用参数转成一次 HTTP 请求：
+ * GET/DELETE 拼到查询串，POST/PUT/PATCH 作为 JSON 请求体。
+ * URL 与请求头支持 {@code ${参数名}} 占位符。
+ *
+ * @author lucky
+ */
+@Slf4j
+public class HttpToolExecutor implements ToolExecutor {
+
+    private static final int RESULT_MAX_LENGTH = 4000;
+
+    private final AiTool tool;
+
+    private final RestClient restClient;
+
+    public HttpToolExecutor(AiTool tool) {
+        this.tool = tool;
+        this.restClient = RestClient.create();
+    }
+
+    @Override
+    public String execute(ToolExecutionRequest request, Object memoryId) {
+        String arguments = StringUtils.isBlank(request.arguments()) ? "{}" : request.arguments();
+        JSONObject args;
+        try {
+            args = JSONUtil.parseObj(arguments);
+        } catch (Exception e) {
+            return "参数格式非法，应为 JSON 对象：" + arguments;
+        }
+
+        JSONObject config;
+        try {
+            config = JSONUtil.parseObj(StringUtils.isBlank(tool.getConfig()) ? "{}" : tool.getConfig());
+        } catch (Exception e) {
+            throw new ServiceException("工具配置格式非法：" + tool.getToolCode());
+        }
+
+        String rawUrl = config.getStr("url");
+        if (StringUtils.isBlank(rawUrl)) {
+            throw new ServiceException("工具未配置调用地址：" + tool.getToolCode());
+        }
+        String url = replace(rawUrl, args);
+        String methodName = StringUtils.isBlank(config.getStr("method")) ? "POST" : config.getStr("method").toUpperCase();
+        HttpMethod method = HttpMethod.valueOf(methodName);
+        boolean bodyMethod = HttpMethod.POST.equals(method) || HttpMethod.PUT.equals(method)
+            || HttpMethod.PATCH.equals(method);
+
+        if (!bodyMethod && !args.isEmpty()) {
+            UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
+            for (Map.Entry<String, Object> entry : args.entrySet()) {
+                builder.queryParam(entry.getKey(), entry.getValue());
+            }
+            url = builder.build().toUriString();
+        }
+
+        try {
+            RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
+            JSONObject headers = config.getJSONObject("headers");
+            if (headers != null) {
+                for (String key : headers.keySet()) {
+                    spec.header(key, replace(headers.getStr(key), args));
+                }
+            }
+            if (bodyMethod) {
+                spec.contentType(MediaType.APPLICATION_JSON).body(args.toString());
+            }
+            String body = spec.retrieve().body(String.class);
+            return truncate(body == null ? "" : body);
+        } catch (Exception e) {
+            log.warn("HTTP 工具调用失败 tool={} url={} reason={}", tool.getToolCode(), url, e.getMessage());
+            return "工具调用失败：" + e.getMessage();
+        }
+    }
+
+    private String replace(String template, JSONObject args) {
+        String result = template;
+        for (String key : args.keySet()) {
+            Object value = args.get(key);
+            result = result.replace("${" + key + "}", value == null ? "" : String.valueOf(value));
+        }
+        return result;
+    }
+
+    private String truncate(String value) {
+        return value.length() <= RESULT_MAX_LENGTH ? value : value.substring(0, RESULT_MAX_LENGTH) + "...(truncated)";
+    }
+
+}

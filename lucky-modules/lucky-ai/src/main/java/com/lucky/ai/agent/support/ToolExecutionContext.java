@@ -1,0 +1,70 @@
+package com.lucky.ai.agent.support;
+
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * 工具执行上下文
+ * <p>
+ * LangChain4j 的 {@code ToolExecutor} 只有 request 与 memoryId 两个入参，
+ * 无法直接拿到 traceId、当前 Agent 与 SSE 通道，因此用 ThreadLocal 传递。
+ * <p>
+ * 仅在同步调用链中使用：Agent 对话是同步执行的，工具调用也发生在同一线程。
+ * 若后续改为异步流式，需要换成显式的上下文透传。
+ *
+ * @author lucky
+ */
+public final class ToolExecutionContext {
+
+    private static final ThreadLocal<Context> HOLDER = new ThreadLocal<>();
+
+    private ToolExecutionContext() {
+    }
+
+    /**
+     * 执行上下文
+     *
+     * @param traceId   链路标识
+     * @param agentId   智能体ID
+     * @param agentCode 智能体编码
+     * @param eventSink 事件回调，用于向 SSE 推送工具调用过程
+     */
+    public record Context(String traceId, Long agentId, String agentCode,
+                          Consumer<ToolEvent> eventSink) {
+
+    }
+
+    /**
+     * 工具调用事件
+     *
+     * @param type     事件类型：call / result / approval
+     * @param toolCode 工具编码
+     * @param payload  附加信息
+     */
+    public record ToolEvent(String type, String toolCode, Map<String, Object> payload) {
+
+    }
+
+    public static void set(Context context) {
+        HOLDER.set(context);
+    }
+
+    public static Context get() {
+        return HOLDER.get();
+    }
+
+    public static void clear() {
+        HOLDER.remove();
+    }
+
+    /**
+     * 推送事件，未绑定通道时静默忽略
+     */
+    public static void emit(String type, String toolCode, Map<String, Object> payload) {
+        Context context = HOLDER.get();
+        if (context != null && context.eventSink() != null) {
+            context.eventSink().accept(new ToolEvent(type, toolCode, payload));
+        }
+    }
+
+}

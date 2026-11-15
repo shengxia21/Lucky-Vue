@@ -1,0 +1,93 @@
+package com.lucky.ai.controller;
+
+import cn.dev33.satoken.annotation.SaCheckPermission;
+import com.lucky.ai.domain.bo.AiToolBo;
+import com.lucky.ai.domain.vo.AiToolVo;
+import com.lucky.ai.service.IAiAgentService;
+import com.lucky.common.core.domain.PageResult;
+import com.lucky.common.core.domain.R;
+import com.lucky.common.log.annotation.Log;
+import com.lucky.common.log.enums.BusinessType;
+import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.common.redis.annotation.RepeatSubmit;
+import com.lucky.common.web.core.BaseController;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * AI 工具管理
+ *
+ * @author lucky
+ */
+@Validated
+@RequiredArgsConstructor
+@RestController
+@RequestMapping("/ai/tool")
+public class AiToolController extends BaseController {
+
+    private final IAiAgentService agentService;
+
+    /**
+     * 分页查询工具
+     */
+    @SaCheckPermission("ai:tool:list")
+    @GetMapping("/list")
+    public R<PageResult<AiToolVo>> list(AiToolBo bo, PageQuery pageQuery) {
+        return R.ok(agentService.queryToolPage(bo, pageQuery));
+    }
+
+    /**
+     * 查询启用工具下拉
+     */
+    @SaCheckPermission("ai:tool:list")
+    @GetMapping("/option")
+    public R<List<AiToolVo>> option() {
+        return R.ok(agentService.queryToolList());
+    }
+
+    /**
+     * 工具详情
+     */
+    @SaCheckPermission("ai:tool:list")
+    @GetMapping("/{toolId}")
+    public R<AiToolVo> getInfo(@PathVariable Long toolId) {
+        return R.ok(agentService.queryToolById(toolId));
+    }
+
+    /**
+     * 新增工具
+     */
+    @SaCheckPermission("ai:tool:add")
+    @Log(title = "AI工具", businessType = BusinessType.INSERT)
+    @RepeatSubmit()
+    @PostMapping
+    public R<Void> add(@Valid @RequestBody AiToolBo bo) {
+        return toAjax(agentService.insertTool(bo));
+    }
+
+    /**
+     * 修改工具
+     */
+    @SaCheckPermission("ai:tool:edit")
+    @Log(title = "AI工具", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
+    @PutMapping
+    public R<Void> edit(@Valid @RequestBody AiToolBo bo) {
+        return toAjax(agentService.updateTool(bo));
+    }
+
+    /**
+     * 删除工具
+     */
+    @SaCheckPermission("ai:tool:remove")
+    @Log(title = "AI工具", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{toolIds}")
+    public R<Void> remove(@PathVariable Long[] toolIds) {
+        return toAjax(agentService.deleteToolByIds(toolIds));
+    }
+
+}

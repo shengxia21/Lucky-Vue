@@ -77,6 +77,12 @@
             <artifactId>poi-ooxml</artifactId>
         </dependency>
 
+        <!-- MCP 协议客户端 -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-mcp</artifactId>
+        </dependency>
+
     </dependencies>
 
 </project>
