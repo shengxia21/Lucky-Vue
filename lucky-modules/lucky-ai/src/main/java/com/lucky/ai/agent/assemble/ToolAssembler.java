@@ -8,6 +8,7 @@ import com.lucky.ai.enums.ToolRiskLevel;
 import com.lucky.ai.enums.ToolType;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
 import com.lucky.ai.mapper.AiToolMapper;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.satoken.utils.LoginHelper;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -74,10 +75,17 @@ public class ToolAssembler {
 
     /**
      * 判断当前用户是否有权使用该工具
+     * <p>
+     * 优先使用随任务带入异步线程的用户上下文：Sa-Token 的登录态是 ThreadLocal 的，
+     * 在线程池线程里直接调用只会抛异常并被当成无权限，导致工具被静默过滤。
      */
     private boolean permitted(AiTool tool) {
         if (StringUtils.isBlank(tool.getPermission())) {
             return true;
+        }
+        AiUserContext context = AiUserContext.get();
+        if (context != null) {
+            return context.hasPermission(tool.getPermission());
         }
         try {
             if (LoginHelper.isSuperAdmin()) {

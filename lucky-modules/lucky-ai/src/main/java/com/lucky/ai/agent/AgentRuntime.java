@@ -8,6 +8,7 @@ import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
@@ -129,6 +130,12 @@ public class AgentRuntime {
         return chain.get(0);
     }
 
+    /**
+     * 装配缓存键
+     * <p>
+     * 工具按用户权限过滤，因此权限指纹必须参与键：否则先装配的人会把
+     * 自己的可见工具集缓存下来，后续用户直接复用，造成越权。
+     */
     private String cacheKey(AiAgent agent) {
         return agent.getAgentId() + ":"
             + nullSafe(agent.getSystemPrompt()).hashCode() + ":"
@@ -136,7 +143,8 @@ public class AgentRuntime {
             + nullSafe(agent.getToolIds()) + ":"
             + nullSafe(agent.getMcpServerIds()) + ":"
             + nullSafe(agent.getKbIds()) + ":"
-            + nullSafe(agent.getMaxSteps());
+            + nullSafe(agent.getMaxSteps()) + ":"
+            + AiUserContext.currentSignature();
     }
 
     private String nullSafe(Object value) {

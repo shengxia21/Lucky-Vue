@@ -8,6 +8,7 @@ import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.dto.AgentChatRequest;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.service.IAgentChatService;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -53,17 +54,20 @@ public class AgentChatServiceImpl implements IAgentChatService {
     @Override
     public SseEmitter chat(AgentChatRequest request) {
         AiAgent agent = resolveAgent(request);
+        // 登录态只在请求线程有效，先抓取快照再提交异步任务
+        AiUserContext userContext = AiUserContext.capture();
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
         emitter.onTimeout(emitter::complete);
         emitter.onError(e -> log.warn("智能体 SSE 异常 traceId={}", traceId, e));
 
-        taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage()));
+        taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage(), userContext));
         return emitter;
     }
 
-    private void execute(SseEmitter emitter, AiAgent agent, String traceId, String message) {
+    private void execute(SseEmitter emitter, AiAgent agent, String traceId, String message, AiUserContext userContext) {
         long startAt = System.currentTimeMillis();
+        AiUserContext.set(userContext);
         ToolExecutionContext.set(new ToolExecutionContext.Context(
             traceId,
             agent.getAgentId(),
@@ -86,6 +90,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
             send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()));
         } finally {
             ToolExecutionContext.clear();
+            AiUserContext.clear();
             emitter.complete();
         }
     }

@@ -20,14 +20,26 @@ public record KbVisibilityScope(Long userId, Long deptId, boolean superAdmin) {
 
     /**
      * 读取当前登录用户构造可见范围
+     * <p>
+     * 优先取异步线程上绑定的用户上下文；没有绑定时回落到 Sa-Token。
+     * 两者都拿不到（如定时任务、线程池线程）时按最小权限返回，
+     * 不能抛异常——检索链路会因此整体失败。
      *
      * @return 当前用户可见范围，未登录时返回空用户上下文
      */
     public static KbVisibilityScope current() {
-        if (!LoginHelper.isLogin()) {
+        AiUserContext context = AiUserContext.get();
+        if (context != null) {
+            return context.visibilityScope();
+        }
+        try {
+            if (!LoginHelper.isLogin()) {
+                return new KbVisibilityScope(null, null, false);
+            }
+            return new KbVisibilityScope(LoginHelper.getUserId(), LoginHelper.getDeptId(), LoginHelper.isSuperAdmin());
+        } catch (Exception e) {
             return new KbVisibilityScope(null, null, false);
         }
-        return new KbVisibilityScope(LoginHelper.getUserId(), LoginHelper.getDeptId(), LoginHelper.isSuperAdmin());
     }
 
     /**

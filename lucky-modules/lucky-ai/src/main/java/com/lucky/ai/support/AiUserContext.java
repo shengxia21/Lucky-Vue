@@ -1,0 +1,124 @@
+package com.lucky.ai.support;
+
+import cn.dev33.satoken.stp.StpUtil;
+import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.satoken.utils.LoginHelper;
+
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * AI 请求用户上下文
+ * <p>
+ * Sa-Token 的登录态存放在 ThreadLocal 中，只在处理请求的线程可见。
+ * 智能体对话会把装配与执行整体提交到线程池，此时直接调用 {@code LoginHelper}
+ * 会抛 {@code SaTokenContextException}，因此必须在请求线程内先抓取一份快照，
+ * 随任务一起带进异步线程。
+ * <p>
+ * 这里只保存业务真正需要的字段：用户、部门、是否超管、权限集合。
+ * 不复制 Sa-Token 的请求/响应对象，避免异步线程访问已回收的 Servlet 资源。
+ *
+ * @param userId      用户ID，未登录时为空
+ * @param deptId      部门ID，可为空
+ * @param superAdmin  是否超级管理员
+ * @param permissions 权限标识集合，未登录时为空集合
+ * @author lucky
+ */
+public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<String> permissions) {
+
+    private static final ThreadLocal<AiUserContext> HOLDER = new ThreadLocal<>();
+
+    /**
+     * 在请求线程内抓取当前登录用户，非 Web 线程返回匿名上下文
+     *
+     * @return 用户上下文快照
+     */
+    public static AiUserContext capture() {
+        try {
+            if (!LoginHelper.isLogin()) {
+                return anonymous();
+            }
+            List<String> permissionList = StpUtil.getPermissionList();
+            return new AiUserContext(
+                LoginHelper.getUserId(),
+                LoginHelper.getDeptId(),
+                LoginHelper.isSuperAdmin(),
+                permissionList == null ? Set.of() : Set.copyOf(permissionList)
+            );
+        } catch (Exception e) {
+            // 非 Web 线程或未登录，按最小权限处理
+            return anonymous();
+        }
+    }
+
+    /**
+     * 匿名上下文，不持有任何权限
+     */
+    public static AiUserContext anonymous() {
+        return new AiUserContext(null, null, false, Set.of());
+    }
+
+    /**
+     * 读取当前线程绑定的上下文，未绑定时返回 null
+     */
+    public static AiUserContext get() {
+        return HOLDER.get();
+    }
+
+    /**
+     * 绑定上下文到当前线程
+     */
+    public static void set(AiUserContext context) {
+        HOLDER.set(context);
+    }
+
+    /**
+     * 清理当前线程绑定，避免线程池复用导致串号
+     */
+    public static void clear() {
+        HOLDER.remove();
+    }
+
+    /**
+     * 当前线程的权限指纹，用于智能体装配缓存的键
+     * <p>
+     * 工具可见性依赖用户权限，若缓存只按智能体配置做键，
+     * 先装配的人会把结果共享给后续用户，因此把权限指纹并入缓存键。
+     */
+    public static String currentSignature() {
+        AiUserContext context = HOLDER.get();
+        return context == null ? "anon" : context.permissionSignature();
+    }
+
+    /**
+     * 是否具备指定权限，权限为空表示不校验
+     *
+     * @param permission 权限标识
+     */
+    public boolean hasPermission(String permission) {
+        if (StringUtils.isBlank(permission) || superAdmin) {
+            return true;
+        }
+        return permissions.contains(permission) || permissions.contains("*");
+    }
+
+    /**
+     * 转换为知识库可见范围
+     */
+    public KbVisibilityScope visibilityScope() {
+        return new KbVisibilityScope(userId, deptId, superAdmin);
+    }
+
+    /**
+     * 权限指纹：超管固定 root，其余按权限集合排序后取哈希
+     */
+    public String permissionSignature() {
+        if (superAdmin) {
+            return "root";
+        }
+        String joined = permissions.stream().sorted().collect(Collectors.joining(","));
+        return Integer.toHexString(joined.hashCode());
+    }
+
+}
