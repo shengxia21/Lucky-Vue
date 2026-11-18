@@ -3,6 +3,7 @@ package com.lucky.ai.agent;
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
 import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.ai.agent.support.MeteredStreamingChatModel;
 import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
@@ -10,15 +11,18 @@ import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.ai.factory.ChatModelFactory;
+import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import dev.langchain4j.agent.tool.ToolSpecification;
-import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
 import dev.langchain4j.service.AiServices;
+import dev.langchain4j.service.tool.ToolArgumentsErrorHandler;
+import dev.langchain4j.service.tool.ToolExecutionErrorHandler;
 import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +53,7 @@ public class AgentRuntime {
 
     private final AiModelResolver modelResolver;
     private final ChatModelFactory chatModelFactory;
+    private final AiGateway aiGateway;
     private final ToolAssembler toolAssembler;
     private final McpClientManager mcpClientManager;
     private final HybridRetriever hybridRetriever;
@@ -86,14 +91,19 @@ public class AgentRuntime {
     }
 
     private AgentAssistant build(AiAgent agent) {
-        ChatModel model = chatModelFactory.chat(resolveModel(agent));
+        ModelConfig config = resolveModel(agent);
+        StreamingChatModel model = new MeteredStreamingChatModel(
+            chatModelFactory.streaming(config), config, aiGateway);
 
         Map<ToolSpecification, ToolExecutor> tools = new LinkedHashMap<>();
         tools.putAll(toolAssembler.assemble(parseIds(agent.getToolIds())));
         tools.putAll(mcpClientManager.assemble(parseIds(agent.getMcpServerIds())));
 
         var builder = AiServices.builder(AgentAssistant.class)
-            .chatModel(model)
+            .streamingChatModel(model)
+            // 参数生成错误回传给模型，让它自行修正后重试；工具执行异常默认不再把内部细节抛给模型
+            .toolArgumentsErrorHandler(ToolArgumentsErrorHandler.sendExceptionMessageToLlm())
+            .toolExecutionErrorHandler(ToolExecutionErrorHandler.failInvocationUnlessVisibleToLlm())
             .maxSequentialToolsInvocations(
                 agent.getMaxSteps() == null || agent.getMaxSteps() <= 0 ? DEFAULT_MAX_STEPS : agent.getMaxSteps());
 

@@ -212,6 +212,27 @@ public class AiGateway {
         return new EmbeddingResult(vectors, promptTokens, latencyMs);
     }
 
+    /**
+     * 记录一次调用的用量
+     * <p>
+     * 供 AiServices 这类自行持有模型实例的链路使用：它们不经过 {@link #chat} / {@link #stream}，
+     * 但同样需要落审计。调用方需保证 {@code context} 与本次调用匹配。
+     *
+     * @param config    本次调用的模型配置
+     * @param context   调用上下文
+     * @param usage     Token 用量，可能为空
+     * @param start     调用开始时间戳
+     * @param success   是否成功
+     * @param errorMsg  失败原因
+     */
+    public void record(ModelConfig config, AiCallContext context, TokenUsage usage, long start,
+                       boolean success, String errorMsg) {
+        if (config == null || context == null) {
+            return;
+        }
+        emit(config, context, usage, start, success, errorMsg);
+    }
+
     private void emit(ModelConfig config, AiCallContext context, TokenUsage usage, long start,
                       boolean success, String errorMsg) {
         emit(config, context,

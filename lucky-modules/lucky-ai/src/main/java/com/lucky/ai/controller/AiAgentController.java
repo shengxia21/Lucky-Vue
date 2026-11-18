@@ -8,11 +8,13 @@ import com.lucky.ai.service.IAgentChatService;
 import com.lucky.ai.service.IAiAgentService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.utils.ServletUtils;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -102,7 +104,8 @@ public class AiAgentController extends BaseController {
      */
     @SaCheckPermission("ai:agent:chat")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter chat(@Valid @RequestBody AgentChatRequest request) {
+    public SseEmitter chat(@Valid @RequestBody AgentChatRequest request, HttpServletResponse response) {
+        ServletUtils.prepareSseResponse(response);
         return agentChatService.chat(request);
     }
 

@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.constant.SseEvents;
 import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.domain.AiAgent;
@@ -9,9 +10,12 @@ import com.lucky.ai.domain.dto.AgentChatRequest;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.service.IAgentChatService;
 import com.lucky.ai.support.AiUserContext;
+import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import dev.langchain4j.service.TokenStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
@@ -68,6 +72,9 @@ public class AgentChatServiceImpl implements IAgentChatService {
     private void execute(SseEmitter emitter, AiAgent agent, String traceId, String message, AiUserContext userContext) {
         long startAt = System.currentTimeMillis();
         AiUserContext.set(userContext);
+        AiCallContextHolder.set(AiCallContext.of(traceId,
+            StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene(),
+            userContext.userId(), userContext.deptId()));
         ToolExecutionContext.set(new ToolExecutionContext.Context(
             traceId,
             agent.getAgentId(),
@@ -79,19 +86,30 @@ public class AgentChatServiceImpl implements IAgentChatService {
                 "traceId", traceId,
                 "agentName", nullSafe(agent.getAgentName())
             ));
-            String answer = agentRuntime.resolve(agent).chat(agent.getSystemPrompt(), message);
-            send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(answer)));
-            send(emitter, SseEvents.DONE, Map.of(
-                "traceId", traceId,
-                "elapsedMs", System.currentTimeMillis() - startAt
-            ));
+            TokenStream stream = agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), message);
+            stream.onPartialResponse(token -> send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(token))))
+                .onCompleteResponse(response -> {
+                    send(emitter, SseEvents.DONE, Map.of(
+                        "traceId", traceId,
+                        "elapsedMs", System.currentTimeMillis() - startAt
+                    ));
+                    emitter.complete();
+                })
+                .onError(error -> {
+                    log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), error);
+                    send(emitter, SseEvents.ERROR,
+                        Map.of("message", error.getMessage() == null ? "执行失败" : error.getMessage()));
+                    emitter.complete();
+                })
+                .start();
         } catch (Exception e) {
             log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), e);
             send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()));
+            emitter.complete();
         } finally {
             ToolExecutionContext.clear();
             AiUserContext.clear();
-            emitter.complete();
+            AiCallContextHolder.clear();
         }
     }
 
