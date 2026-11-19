@@ -1,6 +1,8 @@
 package com.lucky.ai.service.impl;
 
+import cn.hutool.core.util.IdUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.domain.AiModel;
@@ -19,10 +21,13 @@ import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.rag.storage.DocumentStorage;
 import com.lucky.ai.service.IAiKnowledgeService;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.ai.support.KbVisibilityScope;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
 import com.lucky.ai.vector.config.VectorProperties;
+import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -213,7 +218,16 @@ public class AiKnowledgeServiceImpl implements IAiKnowledgeService {
         if (StringUtils.isBlank(query)) {
             throw new ServiceException("检索内容不能为空");
         }
-        return hybridRetriever.retrieve(query, topK == null || topK <= 0 ? 5 : Math.min(topK, 20), kbId);
+        int size = topK == null || topK <= 0 ? 5 : Math.min(topK, 20);
+        // 检索测试也会触发向量化，绑定上下文才能把用量记到当前用户名下
+        AiUserContext user = AiUserContext.capture();
+        AiCallContextHolder.set(AiCallContext.of(
+            IdUtil.fastSimpleUUID(), AiScenes.RAG, user.userId(), user.deptId()));
+        try {
+            return hybridRetriever.retrieve(query, size, kbId);
+        } finally {
+            AiCallContextHolder.clear();
+        }
     }
 
     // ------------------------------------------------------------------ 私有方法

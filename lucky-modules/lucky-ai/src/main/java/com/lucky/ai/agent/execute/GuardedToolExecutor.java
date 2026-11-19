@@ -29,6 +29,16 @@ import java.util.Map;
 @Slf4j
 public class GuardedToolExecutor implements ToolExecutor {
 
+    /**
+     * 对应 ai_tool_invocation.tool_name 的列宽
+     */
+    private static final int TOOL_NAME_MAX_LENGTH = 128;
+
+    /**
+     * 对应 ai_tool_invocation.error_msg 的列宽
+     */
+    private static final int ERROR_MSG_MAX_LENGTH = 1000;
+
     private final String toolCode;
 
     private final String toolName;
@@ -107,7 +117,7 @@ public class GuardedToolExecutor implements ToolExecutor {
             invocation.setAgentCode(context.agentCode());
         }
         invocation.setToolCode(toolCode);
-        invocation.setToolName(toolName);
+        invocation.setToolName(truncateAudit(toolName, TOOL_NAME_MAX_LENGTH));
         invocation.setArguments(request.arguments());
         invocation.setRiskLevel(riskLevel.getCode());
         invocation.setStatus(AiApprovalStatus.PENDING.getCode());
@@ -135,12 +145,12 @@ public class GuardedToolExecutor implements ToolExecutor {
                 invocation.setAgentCode(context.agentCode());
             }
             invocation.setToolCode(toolCode);
-            invocation.setToolName(toolName);
+            invocation.setToolName(truncateAudit(toolName, TOOL_NAME_MAX_LENGTH));
             invocation.setArguments(request.arguments());
             invocation.setResult(result == null ? null : truncate(result));
             invocation.setRiskLevel(riskLevel.getCode());
             invocation.setStatus(status.getCode());
-            invocation.setErrorMsg(errorMsg);
+            invocation.setErrorMsg(truncateAudit(errorMsg, ERROR_MSG_MAX_LENGTH));
             invocation.setCreateTime(LocalDateTime.now());
             invocationMapper.insert(invocation);
         } catch (Exception e) {
@@ -154,6 +164,23 @@ public class GuardedToolExecutor implements ToolExecutor {
         }
         return value.length() <= ToolResultLimits.RECORD_MAX_LENGTH
             ? value : value.substring(0, ToolResultLimits.RECORD_MAX_LENGTH) + "...";
+    }
+
+    /**
+     * 按数据库列宽截断审计字段
+     * <p>
+     * MCP 工具没有独立的显示名，装配时直接把工具描述当作 toolName，
+     * 而描述长度不受 128 字符约束。超长会导致整条记录插入失败，
+     * 调用记录随之丢失，因此落库前统一截断。
+     *
+     * @param value     原始值
+     * @param maxLength 列宽
+     */
+    private String truncateAudit(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength - 3) + "...";
     }
 
     private String nullSafe(String value) {

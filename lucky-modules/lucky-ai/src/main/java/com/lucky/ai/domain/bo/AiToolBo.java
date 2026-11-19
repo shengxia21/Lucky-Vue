@@ -37,6 +37,7 @@ public class AiToolBo implements Serializable {
      * 工具名称
      */
     @NotBlank(message = "工具名称不能为空")
+    @Size(max = 128, message = "工具名称不能超过{max}个字符")
     private String toolName;
 
     /**
