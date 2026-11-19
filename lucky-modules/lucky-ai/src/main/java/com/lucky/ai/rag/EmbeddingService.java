@@ -4,6 +4,7 @@ import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
@@ -57,9 +58,22 @@ public class EmbeddingService {
         if (config == null) {
             throw new ServiceException("向量模型不可用，请检查模型、厂商与密钥状态：" + modelId);
         }
-        // 索引在异步线程执行，读不到登录态，用户与部门留空
-        return aiGateway.embedding(config, texts, BATCH_SIZE,
-            AiCallContext.of(IdUtil.fastSimpleUUID(), SCENE)).vectors();
+        return aiGateway.embedding(config, texts, BATCH_SIZE, currentContext()).vectors();
+    }
+
+    /**
+     * 构建向量化调用上下文
+     * <p>
+     * 检索阶段的向量化属于上游问答链路的一部分，必须复用同一个 traceId 与请求用户，
+     * 否则调用日志里问答与向量化两条记录无法关联，用户信息也会丢失。
+     * 文档索引等后台流程没有请求上下文，此时才退化为独立链路。
+     */
+    private AiCallContext currentContext() {
+        AiCallContext current = AiCallContextHolder.get();
+        if (current != null) {
+            return AiCallContext.of(current.traceId(), SCENE, current.userId(), current.deptId());
+        }
+        return AiCallContext.of(IdUtil.fastSimpleUUID(), SCENE);
     }
 
 }

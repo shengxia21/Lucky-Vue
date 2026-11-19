@@ -8,10 +8,13 @@ import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -59,15 +62,24 @@ public class RagService {
      * 同步问答
      */
     public RagAnswer ask(RagRequest request) {
-        List<RetrievedChunk> chunks = hybridRetriever.retrieve(
-            request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
+        String traceId = IdUtil.fastSimpleUUID();
+        AiCallContext callContext = callContext(traceId, request.getScene());
+
+        List<RetrievedChunk> chunks;
+        AiCallContextHolder.set(callContext);
+        try {
+            chunks = hybridRetriever.retrieve(
+                request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
+        } finally {
+            AiCallContextHolder.clear();
+        }
         if (chunks.isEmpty()) {
             return new RagAnswer("根据现有资料无法回答该问题。", List.of());
         }
         String answer = aiGateway.chat(
             resolveChain(request.getScene()),
             buildMessages(request.getQuestion(), chunks),
-            AiCallContext.of(IdUtil.fastSimpleUUID(), request.getScene())
+            callContext
         ).text();
         return new RagAnswer(answer, chunks);
     }
@@ -80,11 +92,14 @@ public class RagService {
     public SseEmitter stream(RagRequest request) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
+        AiCallContext callContext = callContext(traceId, request.getScene());
         emitter.onTimeout(emitter::complete);
         emitter.onError(e -> log.warn("RAG SSE 异常 traceId={}", traceId, e));
 
         List<RetrievedChunk> chunks;
         List<ModelConfig> chain;
+        // 检索阶段的向量化与本次问答共用 traceId，并带上请求用户
+        AiCallContextHolder.set(callContext);
         try {
             chunks = hybridRetriever.retrieve(
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
@@ -93,6 +108,8 @@ public class RagService {
             send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()));
             emitter.complete();
             return emitter;
+        } finally {
+            AiCallContextHolder.clear();
         }
 
         send(emitter, SseEvents.REFERENCES, chunks);
@@ -107,7 +124,7 @@ public class RagService {
         aiGateway.stream(
             chain,
             buildMessages(request.getQuestion(), chunks),
-            AiCallContext.of(traceId, request.getScene()),
+            callContext,
             token -> send(emitter, SseEvents.MESSAGE, Map.of("content", token)),
             () -> {
                 send(emitter, SseEvents.DONE, Map.of("traceId", traceId));
@@ -120,6 +137,21 @@ public class RagService {
             }
         );
         return emitter;
+    }
+
+    /**
+     * 构建调用上下文
+     * <p>
+     * 一次问答里的检索、向量化与生成必须共用同一个 traceId，
+     * 否则调用日志里会出现多条互不关联的链路，排查时无法串联。
+     *
+     * @param traceId 链路标识
+     * @param scene   请求指定的场景，为空时取默认 RAG 场景
+     */
+    private AiCallContext callContext(String traceId, String scene) {
+        String target = StringUtils.isBlank(scene) ? AiScenes.RAG : scene;
+        AiUserContext user = AiUserContext.capture();
+        return AiCallContext.of(traceId, target, user.userId(), user.deptId());
     }
 
     private int resolveTopK(Integer topK) {
