@@ -2,11 +2,11 @@
 <h4 align="center">基于 SpringBoot + LangChain4j 的企业级 AI 应用开发底座</h4>
 <p align="center">
 	<a href="https://gitee.com/fushengxuyu/lucky-vue/stargazers"><img src="https://gitee.com/fushengxuyu/lucky-vue/badge/star.svg?theme=dark"></a>
-	<a href="https://gitee.com/fushengxuyu/lucky-vue"><img src="https://img.shields.io/badge/lucky-v1.0.0--alpha.4-brightgreen.svg"></a>
+	<a href="https://gitee.com/fushengxuyu/lucky-vue"><img src="https://img.shields.io/badge/lucky-v1.0.0--alpha.5-brightgreen.svg"></a>
 	<a href="https://gitee.com/fushengxuyu/lucky-vue/blob/master/LICENSE"><img src="https://img.shields.io/github/license/mashape/apistatus.svg"></a>
 </p>
 
-> **当前进度**： AI 内核与 RAG 已落地，「模型接入 → 知识库 → 检索问答」链路可完整运行；Agent 与工具、治理待建设。
+> **当前进度**： AI 内核、RAG、工具与智能体均已落地，「模型接入 → 知识库 → 检索问答 → 智能体编排」链路可完整运行；配额、成本核算与效果评测等治理能力仍在建设。
 >
 > 本项目不追求"又一个 AI 聊天产品"，而是解决 AI 能力在企业内部**接得进、管得住、算得清**三个问题。
 
@@ -29,13 +29,13 @@
 |  **模型管理**  | 多厂商接入（OpenAI 兼容协议）、对话/向量模型分类、密钥管理、连通性测试（含向量维度校验） | 已实现 |
 |  **模型网关**  | 场景化路由、故障降级链、Token 计量、调用日志、SSE 流式输出 | 已实现 |
 |  **知识管理**  | 文档解析（PDF/DOCX/TXT/MD）、句子边界分片、向量化、混合检索（向量 + 关键词 RRF）、引用溯源、可见范围过滤（列表与检索统一） | 已实现 |
-|  **企业治理**  | 调用审计已落地（记录用户、部门、场景、模型、Token、耗时、状态与失败原因）；资源级授权、配额与成本核算、效果评测待补 | 部分实现 |
-|  **工具管理**  | 工具注册、MCP 协议接入、风险分级、调用审计 | 规划中 |
-|  **智能体**   | Agent 动态装配、多轮记忆、人工确认 | 规划中 |
+|  **企业治理**  | 模型调用与工具调用双链路审计（用户、部门、场景、模型/工具、Token、耗时、状态）、高风险工具审批；资源级授权、配额与成本核算、效果评测待补 | 部分实现 |
+|  **工具管理**  | 工具注册（HTTP 接口 / 本地 Bean / MCP 工具）、MCP 服务接入（HTTP 与 stdio）、参数定义、风险分级、高风险人工审批、调用审计 | 已实现 |
+|  **智能体**   | 模型 / 工具 / 知识库动态装配、多轮工具调用、SSE 流式输出、知识库检索、人工确认、Token 计量 | 已实现 |
 
 状态说明：`已实现` 可直接使用 ／ `部分实现` 有基础能力、尚未闭环 ／ `规划中` 尚未开始
 
-已知缺口（尚未实现）：模型调用限流、检索重排（rerank）、成本核算、会话持久化（对话历史当前由前端持有）。
+已知缺口（尚未实现）：模型调用限流、检索重排（rerank）、成本核算、会话持久化与多轮记忆、审批结果回填会话。
 
 ## 🚀 快速体验
 
@@ -45,7 +45,7 @@
 |:------:|-----|---|
 | 管理后台 | 暂无（见下方本地部署） | admin / admin123 |
 
-AI 能力以两种方式对外提供：管理后台内的对话、知识库与检索测试页面，以及标准 HTTP / SSE 接口（`/ai/chat`、`/ai/rag`）。业务系统直接对接接口即可，无需另建用户端。
+AI 能力以两种方式对外提供：管理后台内的对话、知识库、检索测试与智能体页面，以及标准 HTTP / SSE 接口（`/ai/chat`、`/ai/rag`、`/ai/agent/chat`）。业务系统直接对接接口即可，无需另建用户端。
 
 ### 项目源码
 
