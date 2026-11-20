@@ -4,6 +4,7 @@ import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.lucky.ai.constant.ToolConfigKeys;
 import com.lucky.ai.constant.ToolResultLimits;
+import com.lucky.ai.constant.ToolTimeouts;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -12,6 +13,7 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -37,7 +39,20 @@ public class HttpToolExecutor implements ToolExecutor {
 
     public HttpToolExecutor(AiTool tool) {
         this.tool = tool;
-        this.restClient = RestClient.create();
+        this.restClient = buildRestClient();
+    }
+
+    /**
+     * 构建带超时的客户端
+     * <p>
+     * 默认的 RestClient.create() 没有超时，一旦上游不响应会永久阻塞，
+     * 进而拖住整个智能体对话线程。
+     */
+    private static RestClient buildRestClient() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(ToolTimeouts.CONNECT_TIMEOUT_MS);
+        factory.setReadTimeout(ToolTimeouts.READ_TIMEOUT_MS);
+        return RestClient.builder().requestFactory(factory).build();
     }
 
     @Override

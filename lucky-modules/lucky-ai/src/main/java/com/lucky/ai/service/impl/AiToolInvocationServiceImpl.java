@@ -1,6 +1,7 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.ai.agent.execute.ToolExecutorFactory;
 import com.lucky.ai.constant.ToolResultLimits;
 import com.lucky.ai.domain.AiTool;
@@ -54,13 +55,16 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
     @Transactional(rollbackFor = Exception.class)
     public Boolean approve(Long invocationId, String remark) {
         AiToolInvocation invocation = requirePending(invocationId);
-        markApproved(invocation, remark);
 
         AiTool tool = toolMapper.selectByToolCode(invocation.getToolCode());
         if (tool == null) {
             markResult(invocation, AiApprovalStatus.FAILED, null, "工具已不存在：" + invocation.getToolCode());
             throw new ServiceException("工具已不存在：" + invocation.getToolCode());
         }
+        // 先校验再改状态：校验失败时审批单应保持待处理，而不是留下「已通过未执行」的脏状态
+        assertToolPermission(tool);
+        markApproved(invocation, remark);
+
         ToolExecutor executor = toolExecutorFactory.create(tool);
         if (executor == null) {
             markResult(invocation, AiApprovalStatus.FAILED, null, "工具接入方式无法识别：" + tool.getToolType());
@@ -120,6 +124,26 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
         }
         invocation.setErrorMsg(errorMsg);
         invocationMapper.updateById(invocation);
+    }
+
+    /**
+     * 校验审批人自身拥有该工具的使用权限
+     * <p>
+     * 否则只要拿到审批权限，就能借审批链路执行任意工具，绕过工具级授权。
+     * 通过即代表「批准并代为执行」，审批人必须自己也有资格调用。
+     */
+    private void assertToolPermission(AiTool tool) {
+        if (StringUtils.isBlank(tool.getPermission())) {
+            return;
+        }
+        try {
+            if (LoginHelper.isSuperAdmin() || StpUtil.hasPermission(tool.getPermission())) {
+                return;
+            }
+        } catch (Exception e) {
+            throw new ServiceException("无法校验工具权限：" + e.getMessage());
+        }
+        throw new ServiceException("你没有该工具的使用权限，无法审批执行：" + tool.getToolCode());
     }
 
     private Long currentUserId() {
