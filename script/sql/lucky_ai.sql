@@ -45,6 +45,8 @@ create table ai_model (
     temperature       decimal(3,2)    default null               comment '默认温度',
     max_tokens        int(11)         default null               comment '最大输出Token',
     dimension         int(11)         default null               comment '向量维度（embedding 模型专用）',
+    input_price       decimal(12,6)   default 0                  comment '输入价格（元/千Token）',
+    output_price      decimal(12,6)   default 0                  comment '输出价格（元/千Token）',
     status            char(1)         default '0'                comment '状态（0正常 1停用）',
     sort_order        int(4)          default 0                  comment '排序',
     create_dept       bigint(20)      default null               comment '创建部门',
@@ -275,6 +277,31 @@ create table ai_tool_invocation (
 ) engine=innodb comment = 'AI工具调用记录表';
 
 -- ----------------------------
+-- 12、AI 配额表
+-- ----------------------------
+drop table if exists ai_quota;
+create table ai_quota (
+    quota_id           bigint(20)     not null                   comment '配额ID',
+    subject_type       varchar(16)    not null                   comment '主体类型（global/dept/user）',
+    subject_id         bigint(20)     default 0                  comment '主体ID，全局为0',
+    period             varchar(16)    default 'monthly'          comment '周期（daily/monthly）',
+    token_limit        bigint(20)     default 0                  comment 'Token限额，0表示不限',
+    cost_limit         decimal(12,4)  default 0                  comment '金额限额（元），0表示不限',
+    used_tokens        bigint(20)     default 0                  comment '已用Token',
+    used_cost          decimal(12,6)  default 0                  comment '已用金额（元）',
+    reset_time         datetime       default null               comment '下次重置时间',
+    status             char(1)        default '0'                comment '状态（0正常 1停用）',
+    create_dept        bigint(20)     default null               comment '创建部门',
+    create_by          bigint(20)     default null               comment '创建者',
+    create_time        datetime                                  comment '创建时间',
+    update_by          bigint(20)     default null               comment '更新者',
+    update_time        datetime                                  comment '更新时间',
+    remark             varchar(500)   default null               comment '备注',
+    primary key (quota_id),
+    unique key uk_subject (subject_type, subject_id, period)
+) engine=innodb comment = 'AI配额表';
+
+-- ----------------------------
 -- 初始化：AI 厂商
 -- ----------------------------
 insert into ai_provider values(2100000000000000001, 'deepseek', 'DeepSeek', 'https://api.deepseek.com/v1', 'openai', '0', 1, null, null, sysdate(), null, null, '深度求索');
@@ -283,18 +310,25 @@ insert into ai_provider values(2100000000000000003, 'zhipu', '智谱 AI', 'https
 
 -- ----------------------------
 -- 初始化：AI 模型
+-- 说明：单价为示例值（元/千Token），接入后按厂商实际计费调整
 -- ----------------------------
-insert into ai_model values(2200000000000000001, 2100000000000000001, 'DeepSeek V4.1 Flash', 'deepseek-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, '0', 1, null, null, sysdate(), null, null, '通用对话，默认思考模式');
-insert into ai_model values(2200000000000000002, 2100000000000000002, '通义千问 3.8 Flash', 'qwen3.8-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, '0', 2, null, null, sysdate(), null, null, '通用对话，旗舰可换 qwen3.8-max');
-insert into ai_model values(2200000000000000003, 2100000000000000003, 'GLM-5.3', 'glm-5.3', 'chat', 1048576, '1', '1', '0', 0.70, 8192, null, '0', 3, null, null, sysdate(), null, null, '通用对话，默认思考模式');
+insert into ai_model values(2200000000000000001, 2100000000000000001, 'DeepSeek V4.1 Flash', 'deepseek-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, 0.002000, 0.008000, '0', 1, null, null, sysdate(), null, null, '通用对话，默认思考模式');
+insert into ai_model values(2200000000000000002, 2100000000000000002, '通义千问 3.8 Flash', 'qwen3.8-flash', 'chat', 1048576, '1', '1', '1', 0.70, 8192, null, 0.001200, 0.006000, '0', 2, null, null, sysdate(), null, null, '通用对话，旗舰可换 qwen3.8-max');
+insert into ai_model values(2200000000000000003, 2100000000000000003, 'GLM-5.3', 'glm-5.3', 'chat', 1048576, '1', '1', '0', 0.70, 8192, null, 0.002500, 0.010000, '0', 3, null, null, sysdate(), null, null, '通用对话，默认思考模式');
 -- 向量模型：RAG 知识库依赖，维度必须与模型实际输出一致，否则写入向量表会失败
-insert into ai_model values(2200000000000000004, 2100000000000000002, '通义千问 3.7 文本向量', 'qwen3.7-text-embedding-flash', 'embedding', 8192, '0', '0', '0', null, null, 1024, '0', 4, null, null, sysdate(), null, null, 'RAG 知识库默认向量模型，1024 维');
+insert into ai_model values(2200000000000000004, 2100000000000000002, '通义千问 3.7 文本向量', 'qwen3.7-text-embedding-flash', 'embedding', 8192, '0', '0', '0', null, null, 1024, 0.000500, 0.000000, '0', 4, null, null, sysdate(), null, null, 'RAG 知识库默认向量模型，1024 维');
 
 -- ----------------------------
 -- 初始化：AI 模型路由
 -- 说明：chat 场景 DeepSeek 主用，通义与智谱兜底
 -- ----------------------------
 insert into ai_model_route values(2300000000000000001, 'chat', '通用对话', 2200000000000000001, '2200000000000000002,2200000000000000003', '0', null, null, sysdate(), null, null, '默认对话链路');
+
+-- ----------------------------
+-- 初始化：AI 配额
+-- 说明：默认全局月度配额，未单独配置时作为兜底；0 表示不限
+-- ----------------------------
+insert into ai_quota values(2420000000000000001, 'global', 0, 'monthly', 10000000, 500.0000, 0, 0, null, '0', null, null, sysdate(), null, null, '默认全局月度配额');
 
 -- ----------------------------
 -- 初始化：AI 菜单
@@ -358,6 +392,12 @@ insert into sys_menu values(2400000000000000941, '审批处理', 240000000000000
 
 insert into sys_menu values(2400000000000000950, '智能体对话', 2400000000000000001, 12, 'agent-chat', 'ai/agent-chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '智能体对话演示');
 
+insert into sys_menu values(2400000000000000960, '配额与用量', 2400000000000000001, 13, 'quota', 'ai/quota/index', '', 'N', 'Y', 'C', '0', '0', 'ai:quota:list', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI配额与用量');
+insert into sys_menu values(2400000000000000961, '配额新增', 2400000000000000960, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000962, '配额修改', 2400000000000000960, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000963, '配额删除', 2400000000000000960, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000964, '配额重置', 2400000000000000960, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:reset', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
 -- ----------------------------
 -- 初始化：AI 字典
 -- ----------------------------
@@ -370,6 +410,8 @@ insert into sys_dict_type values(2415000000000000006, '工具类型', 'ai_tool_t
 insert into sys_dict_type values(2415000000000000007, '工具风险等级', 'ai_tool_risk', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 工具调用风险等级');
 insert into sys_dict_type values(2415000000000000008, '审批状态', 'ai_approval_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 工具调用审批状态');
 insert into sys_dict_type values(2415000000000000009, 'MCP传输方式', 'ai_mcp_transport', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'MCP 服务传输方式');
+insert into sys_dict_type values(2415000000000000010, '配额主体', 'ai_quota_subject', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 配额作用主体');
+insert into sys_dict_type values(2415000000000000011, '配额周期', 'ai_quota_period', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 配额统计周期');
 
 insert into sys_dict_data values(2416000000000000001, 1, '对话', 'chat', 'ai_model_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '对话模型');
 insert into sys_dict_data values(2416000000000000002, 2, '向量', 'embedding', 'ai_model_type', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '向量模型');
@@ -402,3 +444,10 @@ insert into sys_dict_data values(2416000000000000025, 5, '执行失败', 'failed
 
 insert into sys_dict_data values(2416000000000000026, 1, 'HTTP', 'http', 'ai_mcp_transport', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'Streamable HTTP');
 insert into sys_dict_data values(2416000000000000027, 2, 'STDIO', 'stdio', 'ai_mcp_transport', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '本地子进程');
+
+insert into sys_dict_data values(2416000000000000051, 1, '全局', 'global', 'ai_quota_subject', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '整个平台共用额度');
+insert into sys_dict_data values(2416000000000000052, 2, '部门', 'dept', 'ai_quota_subject', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '按部门限额');
+insert into sys_dict_data values(2416000000000000053, 3, '用户', 'user', 'ai_quota_subject', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '按用户限额');
+
+insert into sys_dict_data values(2416000000000000061, 1, '每日', 'daily', 'ai_quota_period', '', 'primary', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '每日零点重置');
+insert into sys_dict_data values(2416000000000000062, 2, '每月', 'monthly', 'ai_quota_period', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '每月一号零点重置');

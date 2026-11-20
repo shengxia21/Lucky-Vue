@@ -89,6 +89,16 @@ public class AiModelBo implements Serializable {
     private Integer dimension;
 
     /**
+     * 输入价格（元/千Token）
+     */
+    private BigDecimal inputPrice;
+
+    /**
+     * 输出价格（元/千Token）
+     */
+    private BigDecimal outputPrice;
+
+    /**
      * 状态（0正常 1停用）
      */
     private String status;

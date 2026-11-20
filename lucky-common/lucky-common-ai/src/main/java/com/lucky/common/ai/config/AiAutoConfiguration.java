@@ -2,6 +2,7 @@ package com.lucky.common.ai.config;
 
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.gateway.AiGateway;
+import com.lucky.common.ai.spi.AiCallGuard;
 import com.lucky.common.ai.spi.AiUsageSink;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -31,8 +32,9 @@ public class AiAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public AiGateway aiGateway(ChatModelFactory factory, ObjectProvider<AiUsageSink> sinks) {
-        return new AiGateway(factory, sinks.orderedStream().toList());
+    public AiGateway aiGateway(ChatModelFactory factory, ObjectProvider<AiUsageSink> sinks,
+                               ObjectProvider<AiCallGuard> guards) {
+        return new AiGateway(factory, sinks.orderedStream().toList(), guards.orderedStream().toList());
     }
 
 }

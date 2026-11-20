@@ -15,4 +15,5 @@ public record EmbeddingResult(
     int promptTokens,
     long latencyMs
 ) {
+
 }

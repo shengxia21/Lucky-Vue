@@ -20,4 +20,5 @@ public record ChatResult(
     long latencyMs,
     String finishReason
 ) {
+
 }

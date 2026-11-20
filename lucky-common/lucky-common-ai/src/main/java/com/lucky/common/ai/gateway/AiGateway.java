@@ -7,6 +7,7 @@ import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.ai.spi.AiCallGuard;
 import com.lucky.common.ai.spi.AiUsageSink;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.AiMessage;
@@ -43,10 +44,12 @@ public class AiGateway {
 
     private final ChatModelFactory factory;
     private final List<AiUsageSink> sinks;
+    private final List<AiCallGuard> guards;
 
-    public AiGateway(ChatModelFactory factory, List<AiUsageSink> sinks) {
+    public AiGateway(ChatModelFactory factory, List<AiUsageSink> sinks, List<AiCallGuard> guards) {
         this.factory = factory;
         this.sinks = sinks == null ? List.of() : sinks;
+        this.guards = guards == null ? List.of() : guards;
     }
 
     /**
@@ -61,6 +64,7 @@ public class AiGateway {
         if (chain == null || chain.isEmpty()) {
             throw new AiException("没有可用的模型配置");
         }
+        invokeGuards(context);
         ChatRequest request = ChatRequest.builder().messages(messages).build();
         RuntimeException lastError = null;
         for (ModelConfig config : chain) {
@@ -119,7 +123,22 @@ public class AiGateway {
             onError.accept(new AiException("没有可用的模型配置"));
             return;
         }
+        try {
+            invokeGuards(context);
+        } catch (Exception e) {
+            onError.accept(e);
+            return;
+        }
         streamAt(chain, 0, messages, context, onToken, onComplete, onError, new AtomicReference<>());
+    }
+
+    /**
+     * 执行调用前校验，任一不通过即中断
+     */
+    private void invokeGuards(AiCallContext context) {
+        for (AiCallGuard guard : guards) {
+            guard.beforeCall(context);
+        }
     }
 
     private void streamAt(List<ModelConfig> chain, int index, List<ChatMessage> messages, AiCallContext context,
@@ -218,12 +237,12 @@ public class AiGateway {
      * 供 AiServices 这类自行持有模型实例的链路使用：它们不经过 {@link #chat} / {@link #stream}，
      * 但同样需要落审计。调用方需保证 {@code context} 与本次调用匹配。
      *
-     * @param config    本次调用的模型配置
-     * @param context   调用上下文
-     * @param usage     Token 用量，可能为空
-     * @param start     调用开始时间戳
-     * @param success   是否成功
-     * @param errorMsg  失败原因
+     * @param config   本次调用的模型配置
+     * @param context  调用上下文
+     * @param usage    Token 用量，可能为空
+     * @param start    调用开始时间戳
+     * @param success  是否成功
+     * @param errorMsg 失败原因
      */
     public void record(ModelConfig config, AiCallContext context, TokenUsage usage, long start,
                        boolean success, String errorMsg) {
