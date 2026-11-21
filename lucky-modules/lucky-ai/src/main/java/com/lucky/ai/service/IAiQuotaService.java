@@ -2,6 +2,7 @@ package com.lucky.ai.service;
 
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
+import com.lucky.ai.quota.QuotaUsage;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
 
@@ -73,12 +74,11 @@ public interface IAiQuotaService {
 
     /**
      * 调用后累加用量
+     * <p>
+     * 只处理成功调用，失败调用不计费由调用方过滤。
      *
-     * @param userId           用户ID
-     * @param deptId           部门ID
-     * @param modelId          模型ID，用于计算成本
-     * @param promptTokens     输入 Token
-     * @param completionTokens 输出 Token
+     * @param usage 配额计量信息，含用户、部门、模型与 Token 数
      */
-    void accumulate(Long userId, Long deptId, Long modelId, int promptTokens, int completionTokens);
+    void accumulate(QuotaUsage usage);
+
 }

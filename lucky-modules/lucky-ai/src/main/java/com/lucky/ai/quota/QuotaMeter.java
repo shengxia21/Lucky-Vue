@@ -28,8 +28,7 @@ public class QuotaMeter implements AiUsageSink {
             return;
         }
         try {
-            quotaService.accumulate(usage.userId(), usage.deptId(), usage.modelId(),
-                usage.promptTokens(), usage.completionTokens());
+            quotaService.accumulate(QuotaUsage.of(usage));
         } catch (Exception e) {
             log.error("配额累加失败 traceId={}", usage.traceId(), e);
         }

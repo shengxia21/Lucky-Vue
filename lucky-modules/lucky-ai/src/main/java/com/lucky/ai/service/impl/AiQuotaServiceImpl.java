@@ -9,6 +9,7 @@ import com.lucky.ai.enums.QuotaPeriod;
 import com.lucky.ai.enums.QuotaSubjectType;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiQuotaMapper;
+import com.lucky.ai.quota.QuotaUsage;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
@@ -126,13 +127,13 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     }
 
     @Override
-    public void accumulate(Long userId, Long deptId, Long modelId, int promptTokens, int completionTokens) {
-        long totalTokens = (long) promptTokens + completionTokens;
+    public void accumulate(QuotaUsage usage) {
+        long totalTokens = usage.totalTokens();
         if (totalTokens <= 0) {
             return;
         }
-        BigDecimal cost = calculateCost(modelId, promptTokens, completionTokens);
-        List<AiQuota> quotas = matchQuotas(userId, deptId);
+        BigDecimal cost = calculateCost(usage.modelId(), usage.promptTokens(), usage.completionTokens());
+        List<AiQuota> quotas = matchQuotas(usage.userId(), usage.deptId());
         for (AiQuota quota : quotas) {
             try {
                 quotaMapper.accumulate(quota.getQuotaId(), totalTokens, cost);
@@ -234,6 +235,7 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
      * 模型价格（元/千Token）
      */
     private record ModelPrice(BigDecimal input, BigDecimal output) {
+
     }
 
 }
