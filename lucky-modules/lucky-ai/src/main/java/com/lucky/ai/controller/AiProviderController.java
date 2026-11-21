@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiProviderBo;
 import com.lucky.ai.domain.vo.AiProviderVo;
-import com.lucky.ai.service.IAiModelConfigService;
+import com.lucky.ai.service.IAiProviderService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -36,7 +36,7 @@ import java.util.List;
 @RequestMapping("/ai/provider")
 public class AiProviderController extends BaseController {
 
-    private final IAiModelConfigService configService;
+    private final IAiProviderService providerService;
 
     /**
      * 分页查询厂商列表
@@ -44,7 +44,7 @@ public class AiProviderController extends BaseController {
     @SaCheckPermission("ai:provider:list")
     @GetMapping("/list")
     public R<PageResult<AiProviderVo>> list(AiProviderBo bo, PageQuery pageQuery) {
-        return R.ok(configService.queryProviderPage(bo, pageQuery));
+        return R.ok(providerService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -53,7 +53,7 @@ public class AiProviderController extends BaseController {
     @SaCheckPermission("ai:provider:list")
     @GetMapping("/option")
     public R<List<AiProviderVo>> option() {
-        return R.ok(configService.queryProviderList());
+        return R.ok(providerService.queryList());
     }
 
     /**
@@ -62,7 +62,7 @@ public class AiProviderController extends BaseController {
     @SaCheckPermission("ai:provider:query")
     @GetMapping("/{providerId}")
     public R<AiProviderVo> getInfo(@PathVariable Long providerId) {
-        return R.ok(configService.queryProviderById(providerId));
+        return R.ok(providerService.queryById(providerId));
     }
 
     /**
@@ -73,7 +73,7 @@ public class AiProviderController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiProviderBo bo) {
-        return toAjax(configService.insertProvider(bo));
+        return toAjax(providerService.insert(bo));
     }
 
     /**
@@ -84,7 +84,7 @@ public class AiProviderController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiProviderBo bo) {
-        return toAjax(configService.updateProvider(bo));
+        return toAjax(providerService.update(bo));
     }
 
     /**
@@ -94,7 +94,7 @@ public class AiProviderController extends BaseController {
     @Log(title = "AI厂商", businessType = BusinessType.DELETE)
     @DeleteMapping("/{providerIds}")
     public R<Void> remove(@PathVariable Long[] providerIds) {
-        return toAjax(configService.deleteProviderByIds(providerIds));
+        return toAjax(providerService.deleteByIds(providerIds));
     }
 
 }

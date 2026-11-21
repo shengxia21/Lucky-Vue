@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiModelBo;
 import com.lucky.ai.domain.vo.AiModelVo;
-import com.lucky.ai.service.IAiModelConfigService;
+import com.lucky.ai.service.IAiModelService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -29,7 +29,7 @@ import java.util.List;
 @RequestMapping("/ai/model")
 public class AiModelController extends BaseController {
 
-    private final IAiModelConfigService configService;
+    private final IAiModelService modelService;
 
     /**
      * 分页查询模型列表
@@ -37,7 +37,7 @@ public class AiModelController extends BaseController {
     @SaCheckPermission("ai:model:list")
     @GetMapping("/list")
     public R<PageResult<AiModelVo>> list(AiModelBo bo, PageQuery pageQuery) {
-        return R.ok(configService.queryModelPage(bo, pageQuery));
+        return R.ok(modelService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -46,7 +46,7 @@ public class AiModelController extends BaseController {
     @SaCheckPermission("ai:model:list")
     @GetMapping("/option")
     public R<List<AiModelVo>> option(String modelType) {
-        return R.ok(configService.queryModelList(modelType));
+        return R.ok(modelService.queryList(modelType));
     }
 
     /**
@@ -55,7 +55,7 @@ public class AiModelController extends BaseController {
     @SaCheckPermission("ai:model:query")
     @GetMapping("/{modelId}")
     public R<AiModelVo> getInfo(@PathVariable Long modelId) {
-        return R.ok(configService.queryModelById(modelId));
+        return R.ok(modelService.queryById(modelId));
     }
 
     /**
@@ -66,7 +66,7 @@ public class AiModelController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiModelBo bo) {
-        return toAjax(configService.insertModel(bo));
+        return toAjax(modelService.insert(bo));
     }
 
     /**
@@ -77,7 +77,7 @@ public class AiModelController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiModelBo bo) {
-        return toAjax(configService.updateModel(bo));
+        return toAjax(modelService.update(bo));
     }
 
     /**
@@ -87,7 +87,7 @@ public class AiModelController extends BaseController {
     @Log(title = "AI模型", businessType = BusinessType.DELETE)
     @DeleteMapping("/{modelIds}")
     public R<Void> remove(@PathVariable Long[] modelIds) {
-        return toAjax(configService.deleteModelByIds(modelIds));
+        return toAjax(modelService.deleteByIds(modelIds));
     }
 
 }

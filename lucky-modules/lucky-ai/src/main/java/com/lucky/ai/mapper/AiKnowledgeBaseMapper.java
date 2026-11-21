@@ -90,6 +90,20 @@ public interface AiKnowledgeBaseMapper extends BaseMapperPlus<AiKnowledgeBase, A
     }
 
     /**
+     * 按ID查询可见的知识库视图，用于详情展示
+     *
+     * @param kbId  知识库ID
+     * @param scope 当前用户可见范围
+     * @return 知识库视图，不可见或不存在时返回 null
+     */
+    default AiKnowledgeBaseVo selectVisibleKbVoById(Long kbId, KbVisibilityScope scope) {
+        LambdaQueryBuilder<AiKnowledgeBase> builder = QueryBuilder.lambda(AiKnowledgeBase.class)
+            .eq(AiKnowledgeBase::getKbId, kbId);
+        applyVisibility(builder, scope);
+        return this.selectVoOne(builder.build());
+    }
+
+    /**
      * 按ID批量查询可见的知识库，用于批量删除前的权限校验
      *
      * @param kbIds 知识库ID集合

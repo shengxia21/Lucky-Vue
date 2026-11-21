@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiToolBo;
 import com.lucky.ai.domain.vo.AiToolVo;
-import com.lucky.ai.service.IAiAgentService;
+import com.lucky.ai.service.IAiToolService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -29,7 +29,7 @@ import java.util.List;
 @RequestMapping("/ai/tool")
 public class AiToolController extends BaseController {
 
-    private final IAiAgentService agentService;
+    private final IAiToolService toolService;
 
     /**
      * 分页查询工具
@@ -37,7 +37,7 @@ public class AiToolController extends BaseController {
     @SaCheckPermission("ai:tool:list")
     @GetMapping("/list")
     public R<PageResult<AiToolVo>> list(AiToolBo bo, PageQuery pageQuery) {
-        return R.ok(agentService.queryToolPage(bo, pageQuery));
+        return R.ok(toolService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -46,7 +46,7 @@ public class AiToolController extends BaseController {
     @SaCheckPermission("ai:tool:list")
     @GetMapping("/option")
     public R<List<AiToolVo>> option() {
-        return R.ok(agentService.queryToolList());
+        return R.ok(toolService.queryList());
     }
 
     /**
@@ -55,7 +55,7 @@ public class AiToolController extends BaseController {
     @SaCheckPermission("ai:tool:list")
     @GetMapping("/{toolId}")
     public R<AiToolVo> getInfo(@PathVariable Long toolId) {
-        return R.ok(agentService.queryToolById(toolId));
+        return R.ok(toolService.queryById(toolId));
     }
 
     /**
@@ -66,7 +66,7 @@ public class AiToolController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiToolBo bo) {
-        return toAjax(agentService.insertTool(bo));
+        return toAjax(toolService.insert(bo));
     }
 
     /**
@@ -77,7 +77,7 @@ public class AiToolController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiToolBo bo) {
-        return toAjax(agentService.updateTool(bo));
+        return toAjax(toolService.update(bo));
     }
 
     /**
@@ -87,7 +87,7 @@ public class AiToolController extends BaseController {
     @Log(title = "AI工具", businessType = BusinessType.DELETE)
     @DeleteMapping("/{toolIds}")
     public R<Void> remove(@PathVariable Long[] toolIds) {
-        return toAjax(agentService.deleteToolByIds(toolIds));
+        return toAjax(toolService.deleteByIds(toolIds));
     }
 
 }

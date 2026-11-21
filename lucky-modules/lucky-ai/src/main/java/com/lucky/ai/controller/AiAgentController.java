@@ -44,7 +44,7 @@ public class AiAgentController extends BaseController {
     @SaCheckPermission("ai:agent:list")
     @GetMapping("/list")
     public R<PageResult<AiAgentVo>> list(AiAgentBo bo, PageQuery pageQuery) {
-        return R.ok(agentService.queryAgentPage(bo, pageQuery));
+        return R.ok(agentService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -53,7 +53,7 @@ public class AiAgentController extends BaseController {
     @SaCheckPermission("ai:agent:list")
     @GetMapping("/option")
     public R<List<AiAgentVo>> option() {
-        return R.ok(agentService.queryAgentList());
+        return R.ok(agentService.queryList());
     }
 
     /**
@@ -62,7 +62,7 @@ public class AiAgentController extends BaseController {
     @SaCheckPermission("ai:agent:list")
     @GetMapping("/{agentId}")
     public R<AiAgentVo> getInfo(@PathVariable Long agentId) {
-        return R.ok(agentService.queryAgentById(agentId));
+        return R.ok(agentService.queryById(agentId));
     }
 
     /**
@@ -73,7 +73,7 @@ public class AiAgentController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiAgentBo bo) {
-        return toAjax(agentService.insertAgent(bo));
+        return toAjax(agentService.insert(bo));
     }
 
     /**
@@ -84,7 +84,7 @@ public class AiAgentController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiAgentBo bo) {
-        return toAjax(agentService.updateAgent(bo));
+        return toAjax(agentService.update(bo));
     }
 
     /**
@@ -94,7 +94,7 @@ public class AiAgentController extends BaseController {
     @Log(title = "AI智能体", businessType = BusinessType.DELETE)
     @DeleteMapping("/{agentIds}")
     public R<Void> remove(@PathVariable Long[] agentIds) {
-        return toAjax(agentService.deleteAgentByIds(agentIds));
+        return toAjax(agentService.deleteByIds(agentIds));
     }
 
     /**

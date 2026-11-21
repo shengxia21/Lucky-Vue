@@ -21,14 +21,14 @@ public interface AiApiKeyMapper extends BaseMapperPlus<AiApiKey, AiApiKeyVo> {
     /**
      * 分页查询密钥列表
      * <p>
-     * 返回实体而非 VO：密钥需要脱敏后再返回，转换逻辑属于业务层职责。
+     * 返回 VO 时仍带出密钥明文（{@code apiKey}），由服务层脱敏后清空再响应。
      *
      * @param page 分页参数
      * @param bo   查询条件
      * @return 密钥分页数据
      */
-    default Page<AiApiKey> selectPageKeyList(Page<AiApiKey> page, AiApiKeyBo bo) {
-        return this.selectPage(page, QueryBuilder.lambda(AiApiKey.class)
+    default Page<AiApiKeyVo> selectPageKeyList(Page<AiApiKey> page, AiApiKeyBo bo) {
+        return this.selectVoPage(page, QueryBuilder.lambda(AiApiKey.class)
             .likeIfText(AiApiKey::getKeyName, bo.getKeyName())
             .eqIfPresent(AiApiKey::getProviderId, bo.getProviderId())
             .orderByDesc(AiApiKey::getCreateTime)
@@ -41,8 +41,8 @@ public interface AiApiKeyMapper extends BaseMapperPlus<AiApiKey, AiApiKeyVo> {
      * @param providerId 厂商ID，为空时查询全部
      * @return 密钥列表
      */
-    default List<AiApiKey> selectKeyList(Long providerId) {
-        return this.selectList(QueryBuilder.lambda(AiApiKey.class)
+    default List<AiApiKeyVo> selectKeyList(Long providerId) {
+        return this.selectVoList(QueryBuilder.lambda(AiApiKey.class)
             .eq(AiApiKey::getStatus, SystemConstants.NORMAL)
             .eqIfPresent(AiApiKey::getProviderId, providerId)
             .build());

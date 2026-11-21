@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiMcpServerBo;
 import com.lucky.ai.domain.vo.AiMcpServerVo;
-import com.lucky.ai.service.IAiAgentService;
+import com.lucky.ai.service.IAiMcpServerService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -31,7 +31,7 @@ import java.util.Map;
 @RequestMapping("/ai/mcp")
 public class AiMcpServerController extends BaseController {
 
-    private final IAiAgentService agentService;
+    private final IAiMcpServerService mcpServerService;
 
     /**
      * 分页查询 MCP 服务
@@ -39,7 +39,7 @@ public class AiMcpServerController extends BaseController {
     @SaCheckPermission("ai:mcp:list")
     @GetMapping("/list")
     public R<PageResult<AiMcpServerVo>> list(AiMcpServerBo bo, PageQuery pageQuery) {
-        return R.ok(agentService.queryMcpPage(bo, pageQuery));
+        return R.ok(mcpServerService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -48,7 +48,7 @@ public class AiMcpServerController extends BaseController {
     @SaCheckPermission("ai:mcp:list")
     @GetMapping("/option")
     public R<List<AiMcpServerVo>> option() {
-        return R.ok(agentService.queryMcpList());
+        return R.ok(mcpServerService.queryList());
     }
 
     /**
@@ -59,7 +59,7 @@ public class AiMcpServerController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiMcpServerBo bo) {
-        return toAjax(agentService.insertMcp(bo));
+        return toAjax(mcpServerService.insert(bo));
     }
 
     /**
@@ -70,7 +70,7 @@ public class AiMcpServerController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiMcpServerBo bo) {
-        return toAjax(agentService.updateMcp(bo));
+        return toAjax(mcpServerService.update(bo));
     }
 
     /**
@@ -80,7 +80,7 @@ public class AiMcpServerController extends BaseController {
     @Log(title = "MCP服务", businessType = BusinessType.DELETE)
     @DeleteMapping("/{serverIds}")
     public R<Void> remove(@PathVariable Long[] serverIds) {
-        return toAjax(agentService.deleteMcpByIds(serverIds));
+        return toAjax(mcpServerService.deleteByIds(serverIds));
     }
 
     /**
@@ -91,7 +91,7 @@ public class AiMcpServerController extends BaseController {
     @SaCheckPermission("ai:mcp:list")
     @GetMapping("/{serverId}/tools")
     public R<List<Map<String, Object>>> tools(@PathVariable Long serverId) {
-        List<ToolSpecification> tools = agentService.listMcpTools(serverId);
+        List<ToolSpecification> tools = mcpServerService.listTools(serverId);
         return R.ok(tools.stream().map(tool -> Map.<String, Object>of(
             "name", tool.name(),
             "description", tool.description() == null ? "" : tool.description()

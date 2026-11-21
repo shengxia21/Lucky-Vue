@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiModelRouteBo;
 import com.lucky.ai.domain.vo.AiModelRouteVo;
-import com.lucky.ai.service.IAiModelConfigService;
+import com.lucky.ai.service.IAiModelRouteService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -29,7 +29,7 @@ import java.util.List;
 @RequestMapping("/ai/route")
 public class AiModelRouteController extends BaseController {
 
-    private final IAiModelConfigService configService;
+    private final IAiModelRouteService routeService;
 
     /**
      * 分页查询路由列表
@@ -37,7 +37,7 @@ public class AiModelRouteController extends BaseController {
     @SaCheckPermission("ai:route:list")
     @GetMapping("/list")
     public R<PageResult<AiModelRouteVo>> list(AiModelRouteBo bo, PageQuery pageQuery) {
-        return R.ok(configService.queryRoutePage(bo, pageQuery));
+        return R.ok(routeService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -46,7 +46,7 @@ public class AiModelRouteController extends BaseController {
     @SaCheckPermission("ai:route:list")
     @GetMapping("/option")
     public R<List<AiModelRouteVo>> option() {
-        return R.ok(configService.queryRouteList());
+        return R.ok(routeService.queryList());
     }
 
     /**
@@ -57,7 +57,7 @@ public class AiModelRouteController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiModelRouteBo bo) {
-        return toAjax(configService.insertRoute(bo));
+        return toAjax(routeService.insert(bo));
     }
 
     /**
@@ -68,7 +68,7 @@ public class AiModelRouteController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiModelRouteBo bo) {
-        return toAjax(configService.updateRoute(bo));
+        return toAjax(routeService.update(bo));
     }
 
     /**
@@ -78,7 +78,7 @@ public class AiModelRouteController extends BaseController {
     @Log(title = "AI路由", businessType = BusinessType.DELETE)
     @DeleteMapping("/{routeIds}")
     public R<Void> remove(@PathVariable Long[] routeIds) {
-        return toAjax(configService.deleteRouteByIds(routeIds));
+        return toAjax(routeService.deleteByIds(routeIds));
     }
 
 }

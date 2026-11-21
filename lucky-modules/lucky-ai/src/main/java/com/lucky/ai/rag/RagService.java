@@ -140,6 +140,32 @@ public class RagService {
     }
 
     /**
+     * 检索测试，按当前用户可见范围召回分片
+     * <p>
+     * 只走向量化与检索，不调用生成模型，用于配置页验证知识库效果。
+     *
+     * @param kbId  指定知识库，为空时检索全部可见知识库
+     * @param query 检索内容
+     * @param topK  召回数量，为空时取默认值
+     * @return 召回分片列表
+     */
+    public List<RetrievedChunk> search(Long kbId, String query, Integer topK) {
+        if (StringUtils.isBlank(query)) {
+            throw new ServiceException("检索内容不能为空");
+        }
+        int size = topK == null || topK <= 0 ? DEFAULT_TOP_K : Math.min(topK, 20);
+        // 检索测试也会触发向量化，绑定上下文才能把用量记到当前用户名下
+        AiUserContext user = AiUserContext.capture();
+        AiCallContextHolder.set(AiCallContext.of(
+            IdUtil.fastSimpleUUID(), AiScenes.RAG, user.userId(), user.deptId()));
+        try {
+            return hybridRetriever.retrieve(query, size, kbId);
+        } finally {
+            AiCallContextHolder.clear();
+        }
+    }
+
+    /**
      * 构建调用上下文
      * <p>
      * 一次问答里的检索、向量化与生成必须共用同一个 traceId，

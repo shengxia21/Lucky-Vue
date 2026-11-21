@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiApiKeyBo;
 import com.lucky.ai.domain.vo.AiApiKeyVo;
-import com.lucky.ai.service.IAiModelConfigService;
+import com.lucky.ai.service.IAiApiKeyService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -31,7 +31,7 @@ import java.util.List;
 @RequestMapping("/ai/key")
 public class AiApiKeyController extends BaseController {
 
-    private final IAiModelConfigService configService;
+    private final IAiApiKeyService apiKeyService;
 
     /**
      * 分页查询密钥列表
@@ -39,7 +39,7 @@ public class AiApiKeyController extends BaseController {
     @SaCheckPermission("ai:key:list")
     @GetMapping("/list")
     public R<PageResult<AiApiKeyVo>> list(AiApiKeyBo bo, PageQuery pageQuery) {
-        return R.ok(configService.queryKeyPage(bo, pageQuery));
+        return R.ok(apiKeyService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -48,7 +48,7 @@ public class AiApiKeyController extends BaseController {
     @SaCheckPermission("ai:key:list")
     @GetMapping("/option")
     public R<List<AiApiKeyVo>> option(Long providerId) {
-        return R.ok(configService.queryKeyList(providerId));
+        return R.ok(apiKeyService.queryList(providerId));
     }
 
     /**
@@ -59,7 +59,7 @@ public class AiApiKeyController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiApiKeyBo bo) {
-        return toAjax(configService.insertKey(bo));
+        return toAjax(apiKeyService.insert(bo));
     }
 
     /**
@@ -70,7 +70,7 @@ public class AiApiKeyController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiApiKeyBo bo) {
-        return toAjax(configService.updateKey(bo));
+        return toAjax(apiKeyService.update(bo));
     }
 
     /**
@@ -80,7 +80,7 @@ public class AiApiKeyController extends BaseController {
     @Log(title = "AI密钥", businessType = BusinessType.DELETE)
     @DeleteMapping("/{keyIds}")
     public R<Void> remove(@PathVariable Long[] keyIds) {
-        return toAjax(configService.deleteKeyByIds(keyIds));
+        return toAjax(apiKeyService.deleteByIds(keyIds));
     }
 
 }

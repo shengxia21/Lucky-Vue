@@ -1,0 +1,128 @@
+package com.lucky.ai.service.impl;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lucky.ai.domain.AiModel;
+import com.lucky.ai.domain.bo.AiModelBo;
+import com.lucky.ai.domain.vo.AiModelVo;
+import com.lucky.ai.enums.AiModelType;
+import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
+import com.lucky.ai.mapper.AiModelMapper;
+import com.lucky.ai.mapper.AiModelRouteMapper;
+import com.lucky.ai.mapper.AiProviderMapper;
+import com.lucky.ai.service.IAiModelService;
+import com.lucky.common.ai.factory.ChatModelFactory;
+import com.lucky.common.core.domain.PageResult;
+import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.MapstructUtils;
+import com.lucky.common.mybatis.core.page.PageQuery;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * AI 模型服务实现
+ *
+ * @author lucky
+ */
+@Slf4j
+@RequiredArgsConstructor
+@Service
+public class AiModelServiceImpl implements IAiModelService {
+
+    private final AiModelMapper modelMapper;
+    private final AiProviderMapper providerMapper;
+    private final AiModelRouteMapper routeMapper;
+    private final AiKnowledgeBaseMapper knowledgeBaseMapper;
+    private final ChatModelFactory chatModelFactory;
+
+    @Override
+    public PageResult<AiModelVo> queryPage(AiModelBo bo, PageQuery pageQuery) {
+        Page<AiModelVo> page = modelMapper.selectPageModelList(pageQuery.build(), bo);
+        fillProviderName(page.getRecords());
+        return PageResult.build(page.getRecords(), page.getTotal());
+    }
+
+    @Override
+    public List<AiModelVo> queryList(String modelType) {
+        List<AiModelVo> list = modelMapper.selectModelList(modelType);
+        fillProviderName(list);
+        return list;
+    }
+
+    @Override
+    public AiModelVo queryById(Long modelId) {
+        return modelMapper.selectVoById(modelId);
+    }
+
+    @Override
+    public Boolean insert(AiModelBo bo) {
+        // 非法类型必须在落库前拦住：否则维度校验会被跳过，问题推迟到建知识库才暴露
+        bo.setModelType(AiModelType.of(bo.getModelType()).getCode());
+        checkDimension(bo);
+        AiModel entity = MapstructUtils.convert(bo, AiModel.class);
+        return modelMapper.insert(entity) > 0;
+    }
+
+    @Override
+    public Boolean update(AiModelBo bo) {
+        bo.setModelType(AiModelType.of(bo.getModelType()).getCode());
+        checkDimension(bo);
+        AiModel entity = MapstructUtils.convert(bo, AiModel.class);
+        boolean ok = modelMapper.updateById(entity) > 0;
+        evictModels();
+        return ok;
+    }
+
+    @Override
+    public Boolean deleteByIds(Long[] modelIds) {
+        if (routeMapper.countByPrimaryModelIds(Arrays.asList(modelIds)) > 0) {
+            throw new ServiceException("模型正被路由配置引用，无法删除");
+        }
+        boolean ok = modelMapper.deleteByIds(Arrays.asList(modelIds)) > 0;
+        evictModels();
+        return ok;
+    }
+
+    private void evictModels() {
+        chatModelFactory.evictAll();
+        log.info("AI 模型配置发生变更，已清空实例缓存");
+    }
+
+    private void fillProviderName(List<AiModelVo> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Map<Long, String> nameMap = providerMapper.selectProviderNameMap();
+        list.forEach(vo -> vo.setProviderName(nameMap.get(vo.getProviderId())));
+    }
+
+    /**
+     * 向量模型的维度是知识库建库与向量表写入的前提，缺失会导致上传文档时才失败，因此在保存时前置校验。
+     * 维度一旦被知识库使用就不能再改：向量表按模型固定维度，改动会让存量分片全部无法写入。
+     */
+    private void checkDimension(AiModelBo bo) {
+        if (!AiModelType.EMBEDDING.is(bo.getModelType())) {
+            return;
+        }
+        if (bo.getDimension() == null || bo.getDimension() <= 0) {
+            throw new ServiceException("向量模型必须填写向量维度，且需与模型实际输出维度一致");
+        }
+        if (bo.getModelId() == null) {
+            return;
+        }
+        AiModel existing = modelMapper.selectById(bo.getModelId());
+        if (existing == null || Objects.equals(existing.getDimension(), bo.getDimension())) {
+            return;
+        }
+        long used = knowledgeBaseMapper.countByEmbeddingModelId(bo.getModelId());
+        if (used > 0) {
+            throw new ServiceException("该向量模型已被 " + used + " 个知识库使用，向量维度不可修改");
+        }
+    }
+
+}

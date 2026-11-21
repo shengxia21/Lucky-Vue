@@ -5,8 +5,10 @@ import com.lucky.ai.domain.bo.AiDocumentBo;
 import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
 import com.lucky.ai.domain.vo.AiDocumentVo;
 import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
+import com.lucky.ai.rag.RagService;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
-import com.lucky.ai.service.IAiKnowledgeService;
+import com.lucky.ai.service.IAiDocumentService;
+import com.lucky.ai.service.IAiKnowledgeBaseService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
@@ -33,7 +35,9 @@ import java.util.List;
 @RequestMapping("/ai/kb")
 public class AiKnowledgeController extends BaseController {
 
-    private final IAiKnowledgeService knowledgeService;
+    private final IAiKnowledgeBaseService knowledgeBaseService;
+    private final IAiDocumentService documentService;
+    private final RagService ragService;
 
     /**
      * 分页查询知识库
@@ -41,7 +45,7 @@ public class AiKnowledgeController extends BaseController {
     @SaCheckPermission("ai:kb:list")
     @GetMapping("/list")
     public R<PageResult<AiKnowledgeBaseVo>> list(AiKnowledgeBaseBo bo, PageQuery pageQuery) {
-        return R.ok(knowledgeService.queryPage(bo, pageQuery));
+        return R.ok(knowledgeBaseService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -50,7 +54,7 @@ public class AiKnowledgeController extends BaseController {
     @SaCheckPermission("ai:kb:list")
     @GetMapping("/option")
     public R<List<AiKnowledgeBaseVo>> option() {
-        return R.ok(knowledgeService.queryList());
+        return R.ok(knowledgeBaseService.queryList());
     }
 
     /**
@@ -59,7 +63,7 @@ public class AiKnowledgeController extends BaseController {
     @SaCheckPermission("ai:kb:list")
     @GetMapping("/{kbId}")
     public R<AiKnowledgeBaseVo> getInfo(@PathVariable Long kbId) {
-        return R.ok(knowledgeService.queryById(kbId));
+        return R.ok(knowledgeBaseService.queryById(kbId));
     }
 
     /**
@@ -70,7 +74,7 @@ public class AiKnowledgeController extends BaseController {
     @RepeatSubmit()
     @PostMapping
     public R<Void> add(@Valid @RequestBody AiKnowledgeBaseBo bo) {
-        return toAjax(knowledgeService.insert(bo));
+        return toAjax(knowledgeBaseService.insert(bo));
     }
 
     /**
@@ -81,7 +85,7 @@ public class AiKnowledgeController extends BaseController {
     @RepeatSubmit()
     @PutMapping
     public R<Void> edit(@Valid @RequestBody AiKnowledgeBaseBo bo) {
-        return toAjax(knowledgeService.update(bo));
+        return toAjax(knowledgeBaseService.update(bo));
     }
 
     /**
@@ -91,7 +95,7 @@ public class AiKnowledgeController extends BaseController {
     @Log(title = "AI知识库", businessType = BusinessType.DELETE)
     @DeleteMapping("/{kbIds}")
     public R<Void> remove(@PathVariable Long[] kbIds) {
-        return toAjax(knowledgeService.deleteByIds(kbIds));
+        return toAjax(knowledgeBaseService.deleteByIds(kbIds));
     }
 
     /**
@@ -100,7 +104,7 @@ public class AiKnowledgeController extends BaseController {
     @SaCheckPermission("ai:kb:list")
     @GetMapping("/doc/list")
     public R<PageResult<AiDocumentVo>> docList(AiDocumentBo bo, PageQuery pageQuery) {
-        return R.ok(knowledgeService.queryDocPage(bo, pageQuery));
+        return R.ok(documentService.queryPage(bo, pageQuery));
     }
 
     /**
@@ -110,7 +114,7 @@ public class AiKnowledgeController extends BaseController {
     @Log(title = "AI知识库文档", businessType = BusinessType.INSERT)
     @PostMapping("/{kbId}/doc")
     public R<Void> upload(@PathVariable Long kbId, @RequestParam("file") MultipartFile file) {
-        return toAjax(knowledgeService.upload(kbId, file));
+        return toAjax(documentService.upload(kbId, file));
     }
 
     /**
@@ -120,7 +124,7 @@ public class AiKnowledgeController extends BaseController {
     @Log(title = "AI知识库文档", businessType = BusinessType.UPDATE)
     @PostMapping("/doc/{docId}/reindex")
     public R<Void> reindex(@PathVariable Long docId) {
-        return toAjax(knowledgeService.reindex(docId));
+        return toAjax(documentService.reindex(docId));
     }
 
     /**
@@ -132,7 +136,7 @@ public class AiKnowledgeController extends BaseController {
     public R<Void> removeDoc(@PathVariable Long[] docIds) {
         boolean all = true;
         for (Long docId : docIds) {
-            all = knowledgeService.deleteDoc(docId) && all;
+            all = documentService.deleteById(docId) && all;
         }
         return toAjax(all);
     }
@@ -145,7 +149,7 @@ public class AiKnowledgeController extends BaseController {
     public R<List<RetrievedChunk>> search(@RequestParam(required = false) Long kbId,
                                           @RequestParam String query,
                                           @RequestParam(required = false) Integer topK) {
-        return R.ok(knowledgeService.search(kbId, query, topK));
+        return R.ok(ragService.search(kbId, query, topK));
     }
 
 }
