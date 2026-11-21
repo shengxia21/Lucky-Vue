@@ -31,10 +31,17 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
 
     /**
      * 在请求线程内抓取当前登录用户，非 Web 线程返回匿名上下文
+     * <p>
+     * 若当前线程已绑定快照（异步任务由请求线程提交并已 {@link #set} 过），直接复用，
+     * 不再回读 Sa-Token——异步线程里读不到登录态，回读只会拿到匿名上下文。
      *
      * @return 用户上下文快照
      */
     public static AiUserContext capture() {
+        AiUserContext bound = HOLDER.get();
+        if (bound != null) {
+            return bound;
+        }
         try {
             if (!LoginHelper.isLogin()) {
                 return anonymous();

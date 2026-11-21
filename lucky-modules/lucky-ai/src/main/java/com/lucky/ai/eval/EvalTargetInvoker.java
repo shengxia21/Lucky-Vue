@@ -13,8 +13,10 @@ import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.rag.RagService;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
@@ -89,6 +91,9 @@ public class EvalTargetInvoker {
         );
     }
 
+    /**
+     * 智能体：走完整装配链路，含工具调用与知识库检索
+     */
     private EvalAnswer invokeAgent(AiEvalDataset dataset, String question) {
         if (dataset.getAgentId() == null) {
             throw new ServiceException("数据集未指定被测智能体");
@@ -97,25 +102,31 @@ public class EvalTargetInvoker {
         if (agent == null) {
             throw new ServiceException("被测智能体不存在：" + dataset.getAgentId());
         }
+        String scene = StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene();
         // 智能体只提供流式接口，评测侧同步收集完整答案再返回
         StringBuilder buffer = new StringBuilder();
         AtomicReference<Throwable> errorRef = new AtomicReference<>();
         CountDownLatch latch = new CountDownLatch(1);
-        agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), question)
-            .onPartialResponse(buffer::append)
-            .onCompleteResponse(response -> latch.countDown())
-            .onError(error -> {
-                errorRef.set(error);
-                latch.countDown();
-            })
-            .start();
+        // 一次用例内的多轮工具调用共用一个 traceId，调用日志里才能按用例串成一条链路；
+        // 计量由 MeteredStreamingChatModel 从线程上下文取，不绑定则整段用量既不记日志也不计配额
+        AiCallContextHolder.set(callContext(scene));
         try {
+            agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), question)
+                .onPartialResponse(buffer::append)
+                .onCompleteResponse(response -> latch.countDown())
+                .onError(error -> {
+                    errorRef.set(error);
+                    latch.countDown();
+                })
+                .start();
             if (!latch.await(EvalLimits.AGENT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 throw new ServiceException("智能体执行超时（" + EvalLimits.AGENT_TIMEOUT_SECONDS + " 秒）");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ServiceException("智能体执行被中断");
+        } finally {
+            AiCallContextHolder.clear();
         }
         if (errorRef.get() != null) {
             throw new ServiceException("智能体执行失败：" + errorRef.get().getMessage());
@@ -123,18 +134,35 @@ public class EvalTargetInvoker {
         return new EvalAnswer(buffer.toString(), List.of(), List.of(), 0, 0, null);
     }
 
+    /**
+     * 通用对话：只调模型本身，不经检索与工具装配
+     */
     private EvalAnswer invokeChat(AiEvalDataset dataset, String question) {
         String scene = StringUtils.isBlank(dataset.getScene()) ? AiScenes.CHAT : dataset.getScene();
         List<ModelConfig> chain = modelResolver.resolveChain(scene);
         ChatResult result = aiGateway.chat(
             chain,
             List.of(UserMessage.from(question)),
-            AiCallContext.of(IdUtil.fastSimpleUUID(), scene)
+            callContext(scene)
         );
         return new EvalAnswer(
             result.text(), List.of(), List.of(),
             result.promptTokens(), result.completionTokens(), null
         );
+    }
+
+    /**
+     * 构建单次模型调用的上下文
+     * <p>
+     * 评测由后台线程执行，Sa-Token 登录态不可回读，用户信息取自随任务带入的
+     * {@link AiUserContext} 快照；不带上用户时，调用日志与配额只会落到部门和全局两层，
+     * 用户侧的用量与限额都会漏算。
+     *
+     * @param scene 业务场景
+     */
+    private AiCallContext callContext(String scene) {
+        AiUserContext user = AiUserContext.capture();
+        return AiCallContext.of(IdUtil.fastSimpleUUID(), scene, user.userId(), user.deptId());
     }
 
 }

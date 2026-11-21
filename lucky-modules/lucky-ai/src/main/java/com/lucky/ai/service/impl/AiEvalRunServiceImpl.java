@@ -11,10 +11,10 @@ import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
 import com.lucky.ai.service.IAiEvalRunService;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.mybatis.core.page.PageQuery;
-import com.lucky.common.satoken.utils.LoginHelper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
@@ -72,6 +72,9 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
             throw new ServiceException("数据集下没有可用用例，请先添加用例");
         }
 
+        // 登录态只在请求线程有效，先抓取快照再提交异步任务
+        AiUserContext userContext = AiUserContext.capture();
+
         AiEvalRun run = new AiEvalRun();
         run.setDatasetId(datasetId);
         // 快照数据集名称与目标类型，数据集后续改名或改配置不影响历史批次
@@ -83,25 +86,32 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
         run.setStatus(EvalRunStatus.RUNNING.getCode());
         run.setStartTime(LocalDateTime.now());
         run.setCreateTime(LocalDateTime.now());
-        run.setCreateBy(currentUserId());
+        run.setCreateBy(userContext.userId());
         runMapper.insert(run);
 
         Long runId = run.getRunId();
-        taskExecutor.execute(() -> evalRunner.execute(runId));
-        log.info("触发评测 runId={} datasetId={} 用例数={}", runId, datasetId, caseCount);
+        taskExecutor.execute(() -> execute(runId, userContext));
+        log.info("触发评测 runId={} datasetId={} 用例数={} userId={}",
+            runId, datasetId, caseCount, userContext.userId());
         return runId;
     }
 
     /**
-     * 取当前登录用户ID，供后台线程之外的触发入口写入创建人
+     * 在后台线程执行评测
      * <p>
-     * 异步线程内没有登录上下文，因此只在此处取一次。
+     * 必须先把用户上下文绑到当前线程：知识库检索按可见范围过滤，
+     * 拿不到用户时 {@code KbVisibilityScope} 会按最严格策略处理（不放行任何知识库），
+     * 表现为每条用例都失败并报「没有可用的知识库」。
+     *
+     * @param runId       批次ID
+     * @param userContext 请求线程抓取的用户上下文
      */
-    private Long currentUserId() {
+    private void execute(Long runId, AiUserContext userContext) {
+        AiUserContext.set(userContext);
         try {
-            return LoginHelper.getUserId();
-        } catch (Exception e) {
-            return null;
+            evalRunner.execute(runId);
+        } finally {
+            AiUserContext.clear();
         }
     }
 
