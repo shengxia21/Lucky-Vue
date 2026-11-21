@@ -1,0 +1,146 @@
+package com.lucky.ai.eval;
+
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.lucky.ai.constant.EvalLimits;
+import com.lucky.ai.domain.AiEvalCase;
+import com.lucky.ai.domain.AiEvalDataset;
+import com.lucky.ai.domain.AiEvalResult;
+import com.lucky.ai.domain.AiEvalRun;
+import com.lucky.ai.enums.EvalRunStatus;
+import com.lucky.ai.mapper.AiEvalCaseMapper;
+import com.lucky.ai.mapper.AiEvalDatasetMapper;
+import com.lucky.ai.mapper.AiEvalResultMapper;
+import com.lucky.ai.mapper.AiEvalRunMapper;
+import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 评测执行器
+ * <p>
+ * 逐条跑用例：调用被测目标 → 评分 → 落明细，全部结束后回写批次统计。
+ * 单条失败不影响整批，只有数据集或用例加载失败才把整批标记为失败。
+ *
+ * @author lucky
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class EvalRunner {
+
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
+
+    private final AiEvalRunMapper runMapper;
+    private final AiEvalDatasetMapper datasetMapper;
+    private final AiEvalCaseMapper caseMapper;
+    private final AiEvalResultMapper resultMapper;
+    private final EvalTargetInvoker targetInvoker;
+    private final EvalScorer evalScorer;
+
+    /**
+     * 执行一个评测批次
+     *
+     * @param runId 批次ID
+     */
+    public void execute(Long runId) {
+        AiEvalRun run = runMapper.selectById(runId);
+        if (run == null) {
+            log.warn("评测批次不存在，跳过执行：{}", runId);
+            return;
+        }
+        try {
+            AiEvalDataset dataset = datasetMapper.selectById(run.getDatasetId());
+            if (dataset == null) {
+                throw new ServiceException("数据集不存在：" + run.getDatasetId());
+            }
+            List<AiEvalCase> cases = caseMapper.selectEnabledByDatasetId(dataset.getDatasetId());
+            if (cases.isEmpty()) {
+                throw new ServiceException("数据集下没有可用用例");
+            }
+
+            int passCount = 0;
+            long totalLatency = 0;
+            long totalTokens = 0;
+            for (AiEvalCase evalCase : cases) {
+                long startAt = System.currentTimeMillis();
+                EvalAnswer answer = targetInvoker.invoke(dataset, evalCase.getQuestion());
+                long latency = System.currentTimeMillis() - startAt;
+                EvalScore score = evalScorer.score(evalCase, answer);
+                saveResult(runId, evalCase, answer, score, latency);
+                if (score.passed()) {
+                    passCount++;
+                }
+                totalLatency += latency;
+                totalTokens += (long) answer.promptTokens() + answer.completionTokens();
+            }
+
+            run.setTotalCount(cases.size());
+            run.setPassCount(passCount);
+            run.setFailCount(cases.size() - passCount);
+            run.setPassRate(HUNDRED.multiply(BigDecimal.valueOf(passCount))
+                .divide(BigDecimal.valueOf(cases.size()), 2, RoundingMode.HALF_UP));
+            run.setAvgLatencyMs(totalLatency / cases.size());
+            run.setTotalTokens(totalTokens);
+            run.setStatus(EvalRunStatus.FINISHED.getCode());
+            run.setEndTime(LocalDateTime.now());
+            runMapper.updateById(run);
+            log.info("评测完成 runId={} 通过 {}/{}", runId, passCount, cases.size());
+        } catch (Exception e) {
+            log.error("评测执行失败 runId={}", runId, e);
+            run.setStatus(EvalRunStatus.FAILED.getCode());
+            run.setErrorMsg(truncate(e.getMessage(), EvalLimits.ERROR_MAX_LENGTH));
+            run.setEndTime(LocalDateTime.now());
+            runMapper.updateById(run);
+        }
+    }
+
+    private void saveResult(Long runId, AiEvalCase evalCase, EvalAnswer answer, EvalScore score, long latency) {
+        AiEvalResult result = new AiEvalResult();
+        result.setResultId(IdWorker.getId());
+        result.setRunId(runId);
+        result.setCaseId(evalCase.getCaseId());
+        result.setQuestion(evalCase.getQuestion());
+        result.setAnswer(truncate(answer.answer(), EvalLimits.ANSWER_MAX_LENGTH));
+        result.setReferencesInfo(buildReferences(answer));
+        result.setPassed(score.passed() ? "1" : "0");
+        result.setScore(score.score());
+        result.setHitKeywords(joinLimited(score.hitKeywords()));
+        result.setMissKeywords(joinLimited(score.missKeywords()));
+        result.setForbidHits(joinLimited(score.forbidHits()));
+        result.setHitDocIds(joinLimited(score.hitDocIds()));
+        result.setLatencyMs(latency);
+        result.setTotalTokens(answer.promptTokens() + answer.completionTokens());
+        result.setErrorMsg(truncate(answer.error(), EvalLimits.ERROR_MAX_LENGTH));
+        result.setCreateTime(LocalDateTime.now());
+        resultMapper.insert(result);
+    }
+
+    private String buildReferences(EvalAnswer answer) {
+        if (answer.docNames() == null || answer.docNames().isEmpty()) {
+            return null;
+        }
+        return truncate(String.join("、", answer.docNames()), EvalLimits.REFERENCES_MAX_LENGTH);
+    }
+
+    private String joinLimited(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return null;
+        }
+        return truncate(String.join(EvalLimits.KEYWORD_SEPARATOR, values), EvalLimits.KEYWORD_FIELD_MAX_LENGTH);
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (StringUtils.isBlank(value)) {
+            return value;
+        }
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+
+}

@@ -53,7 +53,7 @@ class AiProviderLiveTest {
 
     private final List<AiUsage> usages = new ArrayList<>();
 
-    private final AiGateway gateway = new AiGateway(factory, List.of(usages::add));
+    private final AiGateway gateway = new AiGateway(factory, List.of(usages::add), List.of());
 
     @Test
     @Timeout(120)

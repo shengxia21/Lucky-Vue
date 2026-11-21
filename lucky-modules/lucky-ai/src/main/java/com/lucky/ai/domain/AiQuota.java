@@ -19,6 +19,9 @@ import java.time.LocalDateTime;
 @TableName("ai_quota")
 public class AiQuota extends BaseEntity {
 
+    /**
+     * 配额ID
+     */
     @TableId(value = "quota_id")
     private Long quotaId;
 
@@ -71,4 +74,5 @@ public class AiQuota extends BaseEntity {
      * 备注
      */
     private String remark;
+
 }
