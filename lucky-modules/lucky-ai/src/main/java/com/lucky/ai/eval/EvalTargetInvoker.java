@@ -10,6 +10,7 @@ import com.lucky.ai.enums.EvalTargetType;
 import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.constant.EvalLimits;
 import com.lucky.ai.mapper.AiAgentMapper;
+import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.rag.RagService;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.support.AiModelResolver;
@@ -51,6 +52,7 @@ public class EvalTargetInvoker {
     private final RagService ragService;
     private final AgentRuntime agentRuntime;
     private final AiAgentMapper agentMapper;
+    private final AiInvocationLogMapper logMapper;
 
     /**
      * 调用被测目标
@@ -76,18 +78,22 @@ public class EvalTargetInvoker {
     }
 
     private EvalAnswer invokeRag(AiEvalDataset dataset, String question) {
+        String scene = StringUtils.isBlank(dataset.getScene()) ? AiScenes.RAG : dataset.getScene();
         RagRequest request = new RagRequest();
         request.setQuestion(question);
         request.setKbId(dataset.getKbId());
         request.setTopK(DEFAULT_TOP_K);
-        request.setScene(StringUtils.isBlank(dataset.getScene()) ? AiScenes.RAG : dataset.getScene());
-        RagAnswer answer = ragService.ask(request);
+        request.setScene(scene);
+        // 上下文由评测侧生成，traceId 才能按用例归集用量与调用日志
+        AiCallContext context = callContext(scene);
+        RagAnswer answer = ragService.ask(request, context);
         List<RetrievedChunk> references = answer.references();
         return new EvalAnswer(
             answer.answer(),
             references.stream().map(chunk -> String.valueOf(chunk.docId())).distinct().toList(),
             references.stream().map(RetrievedChunk::docName).distinct().toList(),
-            0, 0, null
+            totalTokensOf(context.traceId()),
+            null
         );
     }
 
@@ -109,7 +115,8 @@ public class EvalTargetInvoker {
         CountDownLatch latch = new CountDownLatch(1);
         // 一次用例内的多轮工具调用共用一个 traceId，调用日志里才能按用例串成一条链路；
         // 计量由 MeteredStreamingChatModel 从线程上下文取，不绑定则整段用量既不记日志也不计配额
-        AiCallContextHolder.set(callContext(scene));
+        AiCallContext context = callContext(scene);
+        AiCallContextHolder.set(context);
         try {
             agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), question)
                 .onPartialResponse(buffer::append)
@@ -131,7 +138,7 @@ public class EvalTargetInvoker {
         if (errorRef.get() != null) {
             throw new ServiceException("智能体执行失败：" + errorRef.get().getMessage());
         }
-        return new EvalAnswer(buffer.toString(), List.of(), List.of(), 0, 0, null);
+        return new EvalAnswer(buffer.toString(), List.of(), List.of(), totalTokensOf(context.traceId()), null);
     }
 
     /**
@@ -147,7 +154,7 @@ public class EvalTargetInvoker {
         );
         return new EvalAnswer(
             result.text(), List.of(), List.of(),
-            result.promptTokens(), result.completionTokens(), null
+            result.promptTokens() + result.completionTokens(), null
         );
     }
 
@@ -163,6 +170,18 @@ public class EvalTargetInvoker {
     private AiCallContext callContext(String scene) {
         AiUserContext user = AiUserContext.capture();
         return AiCallContext.of(IdUtil.fastSimpleUUID(), scene, user.userId(), user.deptId());
+    }
+
+    /**
+     * 汇总一次用例的 Token 用量
+     * <p>
+     * 一次用例可能触发多次模型调用（检索向量化、多轮工具调用），按 traceId 汇总调用日志
+     * 比各链路自行上报更不容易漏计。
+     *
+     * @param traceId 链路标识
+     */
+    private int totalTokensOf(String traceId) {
+        return (int) logMapper.sumTokensByTraceId(traceId);
     }
 
 }

@@ -95,6 +95,11 @@ public class AiEvalRun implements Serializable {
     private LocalDateTime endTime;
 
     /**
+     * 创建部门，即触发评测的用户所属部门
+     */
+    private Long createDept;
+
+    /**
      * 创建者，触发评测的用户ID
      */
     private Long createBy;

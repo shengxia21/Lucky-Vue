@@ -78,7 +78,7 @@ public class EvalRunner {
                     passCount++;
                 }
                 totalLatency += latency;
-                totalTokens += (long) answer.promptTokens() + answer.completionTokens();
+                totalTokens += answer.totalTokens();
             }
 
             run.setTotalCount(cases.size());
@@ -116,7 +116,7 @@ public class EvalRunner {
         result.setForbidHits(joinLimited(score.forbidHits()));
         result.setHitDocIds(joinLimited(score.hitDocIds()));
         result.setLatencyMs(latency);
-        result.setTotalTokens(answer.promptTokens() + answer.completionTokens());
+        result.setTotalTokens(answer.totalTokens());
         result.setErrorMsg(truncate(answer.error(), EvalLimits.ERROR_MAX_LENGTH));
         result.setCreateTime(LocalDateTime.now());
         resultMapper.insert(result);

@@ -87,6 +87,7 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
         run.setStartTime(LocalDateTime.now());
         run.setCreateTime(LocalDateTime.now());
         run.setCreateBy(userContext.userId());
+        run.setCreateDept(userContext.deptId());
         runMapper.insert(run);
 
         Long runId = run.getRunId();

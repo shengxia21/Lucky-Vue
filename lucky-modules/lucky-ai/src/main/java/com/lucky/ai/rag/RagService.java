@@ -62,9 +62,19 @@ public class RagService {
      * 同步问答
      */
     public RagAnswer ask(RagRequest request) {
-        String traceId = IdUtil.fastSimpleUUID();
-        AiCallContext callContext = callContext(traceId, request.getScene());
+        return ask(request, callContext(IdUtil.fastSimpleUUID(), request.getScene()));
+    }
 
+    /**
+     * 同步问答，使用调用方给定的上下文
+     * <p>
+     * 评测等上游链路需要自己掌握 traceId（按用例归集用量与调用日志），因此允许传入已构建的上下文；
+     * 场景也以上下文为准，保证路由与计量记在同一场景下。
+     *
+     * @param request     问答请求
+     * @param callContext 调用上下文
+     */
+    public RagAnswer ask(RagRequest request, AiCallContext callContext) {
         List<RetrievedChunk> chunks;
         AiCallContextHolder.set(callContext);
         try {
@@ -77,7 +87,7 @@ public class RagService {
             return new RagAnswer("根据现有资料无法回答该问题。", List.of());
         }
         String answer = aiGateway.chat(
-            resolveChain(request.getScene()),
+            resolveChain(callContext.scene()),
             buildMessages(request.getQuestion(), chunks),
             callContext
         ).text();
