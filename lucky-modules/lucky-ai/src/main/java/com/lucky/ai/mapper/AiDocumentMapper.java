@@ -39,6 +39,20 @@ public interface AiDocumentMapper extends BaseMapperPlus<AiDocument, AiDocumentV
     }
 
     /**
+     * 查询知识库下的文档下拉，只带出选择需要的字段
+     *
+     * @param kbId 知识库ID
+     * @return 文档列表，按名称升序
+     */
+    default List<AiDocumentVo> selectDocOptionList(Long kbId) {
+        return this.selectVoList(QueryBuilder.lambda(AiDocument.class)
+            .select(AiDocument::getDocId, AiDocument::getKbId, AiDocument::getDocName, AiDocument::getParseStatus)
+            .eq(AiDocument::getKbId, kbId)
+            .orderByAsc(AiDocument::getDocName)
+            .build());
+    }
+
+    /**
      * 查询知识库下的全部文档
      *
      * @param kbId 知识库ID

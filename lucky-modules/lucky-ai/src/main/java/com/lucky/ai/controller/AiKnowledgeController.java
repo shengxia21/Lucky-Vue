@@ -108,6 +108,15 @@ public class AiKnowledgeController extends BaseController {
     }
 
     /**
+     * 查询知识库下的文档下拉，供选择类表单使用
+     */
+    @SaCheckPermission("ai:kb:list")
+    @GetMapping("/doc/option")
+    public R<List<AiDocumentVo>> docOption(@RequestParam Long kbId) {
+        return R.ok(documentService.queryOptionList(kbId));
+    }
+
+    /**
      * 上传文档并异步建立索引
      */
     @SaCheckPermission("ai:kb:upload")

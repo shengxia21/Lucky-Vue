@@ -6,6 +6,8 @@ import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 /**
  * AI 知识库文档服务
  *
@@ -21,6 +23,14 @@ public interface IAiDocumentService {
      * @return 文档分页结果
      */
     PageResult<AiDocumentVo> queryPage(AiDocumentBo bo, PageQuery pageQuery);
+
+    /**
+     * 查询知识库下的文档下拉，用于选择类表单
+     *
+     * @param kbId 知识库ID
+     * @return 文档列表
+     */
+    List<AiDocumentVo> queryOptionList(Long kbId);
 
     /**
      * 上传文档并异步建立索引

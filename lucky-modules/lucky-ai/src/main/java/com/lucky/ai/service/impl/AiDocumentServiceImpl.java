@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -53,6 +54,12 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         requireVisible(bo.getKbId());
         Page<AiDocumentVo> page = documentMapper.selectPageDocList(pageQuery.build(), bo);
         return PageResult.build(page.getRecords(), page.getTotal());
+    }
+
+    @Override
+    public List<AiDocumentVo> queryOptionList(Long kbId) {
+        requireVisible(kbId);
+        return documentMapper.selectDocOptionList(kbId);
     }
 
     @Override
