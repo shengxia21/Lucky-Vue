@@ -1,5 +1,7 @@
 package com.lucky.ai.domain;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.lucky.common.mybatis.core.domain.BaseEntity;
@@ -44,7 +46,10 @@ public class AiAgent extends BaseEntity {
 
     /**
      * 指定模型ID，为空时按场景路由
+     * <p>
+     * 更新时不能跳过 null：清空「指定模型」就是把路由权交回场景，跳过 null 会让页面看着清空了、库里还是旧模型。
      */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Long modelId;
 
     /**
