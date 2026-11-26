@@ -9,6 +9,7 @@ import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.service.IAiEvalDatasetService;
 import com.lucky.common.core.domain.PageResult;
+import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import lombok.RequiredArgsConstructor;
@@ -53,14 +54,14 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
     @Override
     public Boolean insert(AiEvalDatasetBo bo) {
         // 目标类型决定执行链路，落库前先校验，避免脏数据让整批评测失败
-        EvalTargetType.of(bo.getTargetType());
+        validateTarget(bo);
         AiEvalDataset entity = MapstructUtils.convert(bo, AiEvalDataset.class);
         return datasetMapper.insert(entity) > 0;
     }
 
     @Override
     public Boolean update(AiEvalDatasetBo bo) {
-        EvalTargetType.of(bo.getTargetType());
+        validateTarget(bo);
         AiEvalDataset entity = MapstructUtils.convert(bo, AiEvalDataset.class);
         return datasetMapper.updateById(entity) > 0;
     }
@@ -72,6 +73,22 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
         // 用例脱离数据集没有意义，随数据集一起清理
         caseMapper.deleteByDatasetIds(ids);
         return datasetMapper.deleteByIds(ids) > 0;
+    }
+
+    /**
+     * 校验目标配置完整性
+     * <p>
+     * 前端虽然做了必填，但接口可以被直接调用；缺配置的数据集在跑评测时才会逐条失败，
+     * 排查成本远高于落库时就拦住。
+     */
+    private void validateTarget(AiEvalDatasetBo bo) {
+        EvalTargetType type = EvalTargetType.of(bo.getTargetType());
+        if (type == EvalTargetType.AGENT && bo.getAgentId() == null) {
+            throw new ServiceException("评测目标为智能体时必须指定被测智能体");
+        }
+        if (type == EvalTargetType.RAG && bo.getKbId() == null) {
+            throw new ServiceException("评测目标为知识库问答时必须指定被测知识库");
+        }
     }
 
     /**

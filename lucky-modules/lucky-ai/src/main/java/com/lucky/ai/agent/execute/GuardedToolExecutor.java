@@ -3,6 +3,7 @@ package com.lucky.ai.agent.execute;
 import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.constant.ToolEventTypes;
 import com.lucky.ai.constant.ToolResultLimits;
+import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.ai.domain.AiToolInvocation;
 import com.lucky.ai.enums.AiApprovalStatus;
@@ -75,6 +76,10 @@ public class GuardedToolExecutor implements ToolExecutor {
         ));
 
         if (riskLevel.requireApproval()) {
+            if (EvalExecutionMarker.isActive()) {
+                return "[评测环境] 工具「" + nullSafe(toolName)
+                    + "」属于高风险操作，需人工审批，评测中不执行。";
+            }
             Long invocationId = savePending(request);
             ToolExecutionContext.emit(ToolEventTypes.APPROVAL, toolCode, Map.of(
                 "invocationId", invocationId,

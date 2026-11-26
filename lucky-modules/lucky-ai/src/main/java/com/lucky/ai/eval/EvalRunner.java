@@ -11,6 +11,7 @@ import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalResultMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
+import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
@@ -70,7 +71,14 @@ public class EvalRunner {
             long totalTokens = 0;
             for (AiEvalCase evalCase : cases) {
                 long startAt = System.currentTimeMillis();
-                EvalAnswer answer = targetInvoker.invoke(dataset, evalCase.getQuestion());
+                EvalAnswer answer;
+                // 评测期间屏蔽人工审批，避免往审批中心堆积无人处理的单据
+                EvalExecutionMarker.mark();
+                try {
+                    answer = targetInvoker.invoke(dataset, evalCase.getQuestion());
+                } finally {
+                    EvalExecutionMarker.clear();
+                }
                 long latency = System.currentTimeMillis() - startAt;
                 EvalScore score = evalScorer.score(evalCase, answer);
                 saveResult(runId, evalCase, answer, score, latency);
