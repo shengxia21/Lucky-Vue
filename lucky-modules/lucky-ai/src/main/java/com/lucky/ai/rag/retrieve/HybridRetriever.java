@@ -4,7 +4,9 @@ import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.rag.EmbeddingService;
+import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.support.KbVisibilityScope;
+import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.ai.vector.ChunkHit;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
@@ -44,6 +46,7 @@ public class HybridRetriever {
     private final VectorStore vectorStore;
     private final VectorProperties vectorProperties;
     private final EmbeddingService embeddingService;
+    private final ResourceGrantChecker resourceGrantChecker;
 
     /**
      * 检索
@@ -103,7 +106,14 @@ public class HybridRetriever {
      * @param kbId 指定知识库，为空时返回全部可见知识库
      */
     public List<AiKnowledgeBase> visibleKnowledgeBases(Long kbId) {
-        return knowledgeBaseMapper.selectVisibleKbList(kbId, KbVisibilityScope.current());
+        List<AiKnowledgeBase> visible = knowledgeBaseMapper.selectVisibleKbList(kbId, KbVisibilityScope.current());
+        if (visible.isEmpty()) {
+            return visible;
+        }
+        // 可见范围（全员/部门/创建人）与资源授权是两道独立闸门，取交集
+        Set<Long> granted = resourceGrantChecker.filterAccessible(ResourceGrantType.KB,
+            visible.stream().map(AiKnowledgeBase::getKbId).toList());
+        return visible.stream().filter(kb -> granted.contains(kb.getKbId())).toList();
     }
 
     /**

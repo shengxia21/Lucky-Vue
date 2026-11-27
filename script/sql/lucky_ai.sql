@@ -402,6 +402,28 @@ create table ai_eval_result (
     key idx_run (run_id)
 ) engine=innodb comment = 'AI评测结果明细';
 
+-- ----------------------------
+-- 17、AI 资源授权表
+-- ----------------------------
+drop table if exists ai_resource_grant;
+create table ai_resource_grant (
+    grant_id            bigint(20)      not null                   comment '授权ID',
+    resource_type       varchar(16)     not null                   comment '资源类型（model/agent/kb）',
+    resource_id         bigint(20)      not null                   comment '资源ID',
+    subject_type        varchar(16)     not null                   comment '授权对象类型（role/user）',
+    subject_id          bigint(20)      not null                   comment '授权对象ID',
+    status              char(1)         default '0'                comment '状态（0正常 1停用）',
+    create_dept         bigint(20)      default null               comment '创建部门',
+    create_by           bigint(20)      default null               comment '创建者',
+    create_time         datetime                                   comment '创建时间',
+    update_by           bigint(20)      default null               comment '更新者',
+    update_time         datetime                                   comment '更新时间',
+    remark              varchar(500)    default null               comment '备注',
+    primary key (grant_id),
+    unique key uk_grant (resource_type, resource_id, subject_type, subject_id),
+    key idx_resource (resource_type, resource_id)
+) engine=innodb comment = 'AI资源授权表';
+
 -- ==========================================================
 -- 二、初始化数据
 -- ==========================================================
@@ -510,6 +532,10 @@ insert into sys_menu values(2400000000000000972, '数据集修改', 240000000000
 insert into sys_menu values(2400000000000000973, '数据集删除', 2400000000000000970, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000974, '执行评测', 2400000000000000970, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:run', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
+insert into sys_menu values(2400000000000000980, '资源授权', 2400000000000000001, 15, 'grant', 'ai/grant/index', '', 'N', 'Y', 'C', '0', '0', 'ai:grant:list', 'peoples', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI资源授权');
+insert into sys_menu values(2400000000000000981, '授权新增', 2400000000000000980, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:grant:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000982, '授权删除', 2400000000000000980, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:grant:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
 -- ----------------------------
 -- 6、AI 字典
 -- ----------------------------
@@ -528,6 +554,8 @@ insert into sys_dict_type values(2415000000000000011, '配额周期', 'ai_quota_
 insert into sys_dict_type values(2415000000000000012, '评测目标', 'ai_eval_target', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 评测被测对象类型');
 insert into sys_dict_type values(2415000000000000013, '评测运行状态', 'ai_eval_run_status', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 评测批次状态');
 insert into sys_dict_type values(2415000000000000014, '评测结果', 'ai_eval_passed', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 评测单条结果');
+insert into sys_dict_type values(2415000000000000015, '资源类型', 'ai_resource_type', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 可授权资源类型');
+insert into sys_dict_type values(2415000000000000016, '授权对象', 'ai_grant_subject', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 资源授权对象类型');
 
 -- 6.2 字典数据
 insert into sys_dict_data values(2416000000000000001, 1, '对话', 'chat', 'ai_model_type', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '对话模型');
@@ -570,3 +598,8 @@ insert into sys_dict_data values(2416000000000000082, 2, '已完成', 'finished'
 insert into sys_dict_data values(2416000000000000083, 3, '执行失败', 'failed', 'ai_eval_run_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000091, 1, '通过', '1', 'ai_eval_passed', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000092, 2, '未通过', '0', 'ai_eval_passed', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_dict_data values(2416000000000000101, 1, '模型', 'model', 'ai_resource_type', '', 'primary', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '模型级授权');
+insert into sys_dict_data values(2416000000000000102, 2, '智能体', 'agent', 'ai_resource_type', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '智能体级授权');
+insert into sys_dict_data values(2416000000000000103, 3, '知识库', 'kb', 'ai_resource_type', '', 'warning', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '知识库级授权');
+insert into sys_dict_data values(2416000000000000111, 1, '角色', 'role', 'ai_grant_subject', '', 'primary', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '按角色授权');
+insert into sys_dict_data values(2416000000000000112, 2, '用户', 'user', 'ai_grant_subject', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '按用户授权');

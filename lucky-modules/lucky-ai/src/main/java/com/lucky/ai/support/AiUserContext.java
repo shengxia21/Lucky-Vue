@@ -3,8 +3,11 @@ package com.lucky.ai.support;
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.satoken.utils.LoginHelper;
+import com.lucky.system.api.domain.RoleDTO;
+import com.lucky.system.api.model.LoginUser;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -23,9 +26,11 @@ import java.util.stream.Collectors;
  * @param deptId      部门ID，可为空
  * @param superAdmin  是否超级管理员
  * @param permissions 权限标识集合，未登录时为空集合
+ * @param roleIds     角色ID集合，资源授权按角色匹配，未登录时为空集合
  * @author lucky
  */
-public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<String> permissions) {
+public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<String> permissions,
+                            Set<Long> roleIds) {
 
     private static final ThreadLocal<AiUserContext> HOLDER = new ThreadLocal<>();
 
@@ -51,7 +56,8 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
                 LoginHelper.getUserId(),
                 LoginHelper.getDeptId(),
                 LoginHelper.isSuperAdmin(),
-                permissionList == null ? Set.of() : Set.copyOf(permissionList)
+                permissionList == null ? Set.of() : Set.copyOf(permissionList),
+                extractRoleIds()
             );
         } catch (Exception e) {
             // 非 Web 线程或未登录，按最小权限处理
@@ -63,7 +69,28 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
      * 匿名上下文，不持有任何权限
      */
     public static AiUserContext anonymous() {
-        return new AiUserContext(null, null, false, Set.of());
+        return new AiUserContext(null, null, false, Set.of(), Set.of());
+    }
+
+    /**
+     * 提取当前用户的角色ID
+     * <p>
+     * 角色授权是主要粒度，取不到时返回空集合而不抛异常：
+     * 未登录或定时任务场景按「无角色」处理，由调用方决定放行与否。
+     */
+    private static Set<Long> extractRoleIds() {
+        try {
+            LoginUser loginUser = LoginHelper.getLoginUser();
+            if (loginUser == null || loginUser.getRoles() == null) {
+                return Set.of();
+            }
+            return loginUser.getRoles().stream()
+                .map(RoleDTO::getRoleId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        } catch (Exception e) {
+            return Set.of();
+        }
     }
 
     /**

@@ -10,6 +10,8 @@ import com.lucky.ai.domain.dto.AgentChatRequest;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.service.IAgentChatService;
 import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.enums.ResourceGrantType;
+import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.constant.SystemConstants;
@@ -46,13 +48,16 @@ public class AgentChatServiceImpl implements IAgentChatService {
     private final AiAgentMapper agentMapper;
     private final AgentRuntime agentRuntime;
     private final TaskExecutor taskExecutor;
+    private final ResourceGrantChecker resourceGrantChecker;
 
     public AgentChatServiceImpl(AiAgentMapper agentMapper,
                                 AgentRuntime agentRuntime,
-                                @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor) {
+                                @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
+                                ResourceGrantChecker resourceGrantChecker) {
         this.agentMapper = agentMapper;
         this.agentRuntime = agentRuntime;
         this.taskExecutor = taskExecutor;
+        this.resourceGrantChecker = resourceGrantChecker;
     }
 
     @Override
@@ -133,6 +138,8 @@ public class AgentChatServiceImpl implements IAgentChatService {
         if (!SystemConstants.NORMAL.equals(agent.getStatus())) {
             throw new ServiceException("智能体已停用：" + agent.getAgentName());
         }
+        // 资源授权与菜单权限并行：能进页面不代表能用这个智能体
+        resourceGrantChecker.assertAccess(ResourceGrantType.AGENT, agent.getAgentId(), agent.getAgentName());
         return agent;
     }
 
