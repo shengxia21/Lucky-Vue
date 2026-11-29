@@ -4,9 +4,7 @@ import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.rag.EmbeddingService;
-import com.lucky.ai.enums.ResourceGrantType;
-import com.lucky.ai.support.KbVisibilityScope;
-import com.lucky.ai.support.ResourceGrantChecker;
+import com.lucky.ai.support.KbAccessService;
 import com.lucky.ai.vector.ChunkHit;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
@@ -46,7 +44,7 @@ public class HybridRetriever {
     private final VectorStore vectorStore;
     private final VectorProperties vectorProperties;
     private final EmbeddingService embeddingService;
-    private final ResourceGrantChecker resourceGrantChecker;
+    private final KbAccessService kbAccessService;
 
     /**
      * 检索
@@ -58,6 +56,11 @@ public class HybridRetriever {
     public List<RetrievedChunk> retrieve(String query, int topK, Long kbId) {
         List<AiKnowledgeBase> kbs = visibleKnowledgeBases(kbId);
         if (kbs.isEmpty()) {
+            // 指定了知识库却召回不到，多半是被可见范围或资源授权挡了，
+            // 直接说清楚，避免用户以为文档没上传
+            if (kbId != null) {
+                throw new ServiceException("知识库不存在，或你没有使用该知识库的权限");
+            }
             throw new ServiceException("没有可用的知识库，请先创建并上传文档");
         }
 
@@ -98,22 +101,15 @@ public class HybridRetriever {
     }
 
     /**
-     * 计算当前用户可见的知识库
+     * 计算当前用户可访问的知识库
      * <p>
-     * 条件由 {@link AiKnowledgeBaseMapper} 统一维护，与知识库列表页共用同一段 SQL，
-     * 避免"检索过滤了、列表没过滤"的口径分裂。
+     * 可见范围与资源授权两道闸门统一由 {@link KbAccessService} 计算，
+     * 检索、问答、下拉共用同一口径，避免"检索过滤了、列表没过滤"。
      *
-     * @param kbId 指定知识库，为空时返回全部可见知识库
+     * @param kbId 指定知识库，为空时返回全部可访问知识库
      */
     public List<AiKnowledgeBase> visibleKnowledgeBases(Long kbId) {
-        List<AiKnowledgeBase> visible = knowledgeBaseMapper.selectVisibleKbList(kbId, KbVisibilityScope.current());
-        if (visible.isEmpty()) {
-            return visible;
-        }
-        // 可见范围（全员/部门/创建人）与资源授权是两道独立闸门，取交集
-        Set<Long> granted = resourceGrantChecker.filterAccessible(ResourceGrantType.KB,
-            visible.stream().map(AiKnowledgeBase::getKbId).toList());
-        return visible.stream().filter(kb -> granted.contains(kb.getKbId())).toList();
+        return kbAccessService.visibleKnowledgeBases(kbId);
     }
 
     /**

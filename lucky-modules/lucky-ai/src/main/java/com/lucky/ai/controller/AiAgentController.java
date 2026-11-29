@@ -49,11 +49,24 @@ public class AiAgentController extends BaseController {
 
     /**
      * 查询启用智能体下拉
+     * <p>
+     * 管理面：用于配置类表单，需要看到全量才能配置资源授权。
      */
     @SaCheckPermission("ai:agent:list")
     @GetMapping("/option")
     public R<List<AiAgentVo>> option() {
         return R.ok(agentService.queryList());
+    }
+
+    /**
+     * 查询当前用户可使用的智能体
+     * <p>
+     * 使用面：对话、评测等消费场景的下拉，按资源授权收窄。
+     * 只要求登录，不要求 {@code ai:agent:list}——业务用户能对话不代表能管理智能体。
+     */
+    @GetMapping("/usable")
+    public R<List<AiAgentVo>> usable() {
+        return R.ok(agentService.queryUsableList());
     }
 
     /**

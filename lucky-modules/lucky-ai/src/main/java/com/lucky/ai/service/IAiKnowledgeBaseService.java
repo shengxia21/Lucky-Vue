@@ -33,6 +33,16 @@ public interface IAiKnowledgeBaseService {
     List<AiKnowledgeBaseVo> queryList();
 
     /**
+     * 查询当前用户可使用的知识库，用于问答、Agent 配置等消费侧下拉
+     * <p>
+     * 与 {@link #queryList()} 的区别：这里在可见范围之外再叠加资源授权，
+     * 只返回当前用户真正可以使用的知识库。
+     *
+     * @return 可使用的知识库列表
+     */
+    List<AiKnowledgeBaseVo> queryUsableList();
+
+    /**
      * 查询知识库详情
      *
      * @param kbId 知识库ID

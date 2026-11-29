@@ -4,6 +4,7 @@ import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;
 import com.lucky.ai.domain.AiProvider;
 import com.lucky.ai.domain.AiApiKey;
+import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
@@ -18,7 +19,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 模型配置解析器
@@ -37,6 +40,7 @@ public class AiModelResolver {
     private final AiModelMapper modelMapper;
     private final AiApiKeyMapper apiKeyMapper;
     private final AiModelRouteMapper routeMapper;
+    private final ResourceGrantChecker resourceGrantChecker;
 
     /**
      * 解析场景对应的模型降级链，按优先级从高到低
@@ -66,16 +70,49 @@ public class AiModelResolver {
         }
 
         List<ModelConfig> chain = new ArrayList<>(modelIds.size());
+        // 资源授权在路由层生效：被授权的候选才进入降级链。
+        // 只拦显式指定入口是不够的，否则用户换个场景走备用模型照样能用未授权的模型。
+        Set<Long> granted = resourceGrantChecker.filterAccessible(ResourceGrantType.MODEL, modelIds);
+        boolean grantBlocked = granted.size() < new LinkedHashSet<>(modelIds).size();
         for (Long modelId : modelIds) {
+            if (!granted.contains(modelId)) {
+                log.debug("模型未授权给当前用户，跳过 modelId={} scene={}", modelId, scene);
+                continue;
+            }
             ModelConfig config = buildConfig(modelId);
             if (config != null) {
                 chain.add(config);
             }
         }
         if (chain.isEmpty()) {
+            // 区分「没配好」和「没授权」，否则运维会去查厂商和密钥，方向完全跑偏
+            if (grantBlocked) {
+                throw new ServiceException("当前账号未被授权使用该场景的模型，请联系管理员授权：" + scene);
+            }
             throw new ServiceException("场景下没有可用模型，请检查模型、厂商与密钥状态：" + scene);
         }
         return chain;
+    }
+
+    /**
+     * 构建指定模型的配置，未授权时返回 null
+     * <p>
+     * 用于「配置里指定了模型」这类入口（如智能体绑定模型）：
+     * 未授权时返回 null，由调用方回退到已按授权过滤的场景路由，
+     * 而不是直接报错，避免一个模型被限制就整条链路不可用。
+     *
+     * @param modelId 模型ID
+     * @return 配置，未授权或不可用时返回 null
+     */
+    public ModelConfig buildGrantedConfig(Long modelId) {
+        if (modelId == null) {
+            return null;
+        }
+        if (!resourceGrantChecker.canAccess(ResourceGrantType.MODEL, modelId)) {
+            log.debug("模型未授权给当前用户，跳过 modelId={}", modelId);
+            return null;
+        }
+        return buildConfig(modelId);
     }
 
     /**

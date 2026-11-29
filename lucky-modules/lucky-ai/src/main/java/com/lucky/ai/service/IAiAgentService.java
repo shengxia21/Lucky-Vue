@@ -34,6 +34,16 @@ public interface IAiAgentService {
     List<AiAgentVo> queryList();
 
     /**
+     * 查询当前用户可使用的智能体，用于对话、评测等消费侧下拉
+     * <p>
+     * 与 {@link #queryList()} 的区别：管理列表看全量是为了能配置授权，
+     * 使用列表必须按资源授权收窄，否则用户能选中却用不了。
+     *
+     * @return 可使用的智能体列表
+     */
+    List<AiAgentVo> queryUsableList();
+
+    /**
      * 查询智能体详情
      *
      * @param agentId 智能体ID

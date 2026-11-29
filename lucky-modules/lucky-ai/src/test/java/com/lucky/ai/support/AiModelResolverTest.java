@@ -10,6 +10,7 @@ import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,13 +19,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 /**
@@ -45,9 +51,22 @@ class AiModelResolverTest {
     private AiApiKeyMapper apiKeyMapper;
     @Mock
     private AiModelRouteMapper routeMapper;
+    @Mock
+    private ResourceGrantChecker resourceGrantChecker;
 
     @InjectMocks
     private AiModelResolver resolver;
+
+    /**
+     * 默认放行全部模型，单个用例再按需收窄
+     */
+    @BeforeEach
+    void grantAllModels() {
+        lenient().when(resourceGrantChecker.filterAccessible(any(), anyCollection())).thenAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(1);
+            return new HashSet<>(ids);
+        });
+    }
 
     @Test
     @DisplayName("应按主模型、备用模型顺序组装降级链")
@@ -92,6 +111,40 @@ class AiModelResolverTest {
 
         assertThat(chain).hasSize(1);
         assertThat(chain.get(0).modelKey()).isEqualTo("qwen3.8-flash");
+    }
+
+    @Test
+    @DisplayName("未授权的模型应被跳过，其余模型仍可用")
+    void shouldSkipGrantRestrictedModel() {
+        AiModelRoute route = new AiModelRoute();
+        route.setPrimaryModelId(1L);
+        route.setFallbackModelIds("2");
+        route.setStatus("0");
+        when(routeMapper.selectByScene(anyString())).thenReturn(route);
+        when(resourceGrantChecker.filterAccessible(any(), anyCollection())).thenReturn(Set.of(2L));
+
+        mockModel(2L, "qwen3.8-flash");
+        when(providerMapper.selectById(any())).thenReturn(enabledProvider());
+        when(apiKeyMapper.selectEnabledByProviderId(anyLong())).thenReturn(validKey());
+
+        List<ModelConfig> chain = resolver.resolveChain("chat");
+
+        assertThat(chain).hasSize(1);
+        assertThat(chain.get(0).modelId()).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("整条链路都未授权时应提示授权问题而不是配置问题")
+    void shouldExplainGrantBlockedChain() {
+        AiModelRoute route = new AiModelRoute();
+        route.setPrimaryModelId(1L);
+        route.setStatus("0");
+        when(routeMapper.selectByScene(anyString())).thenReturn(route);
+        when(resourceGrantChecker.filterAccessible(any(), anyCollection())).thenReturn(Set.of());
+
+        assertThatThrownBy(() -> resolver.resolveChain("chat"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("未被授权");
     }
 
     @Test

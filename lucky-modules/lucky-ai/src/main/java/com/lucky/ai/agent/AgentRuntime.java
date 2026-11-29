@@ -125,11 +125,12 @@ public class AgentRuntime {
      */
     private ModelConfig resolveModel(AiAgent agent) {
         if (agent.getModelId() != null) {
-            ModelConfig config = modelResolver.buildConfig(agent.getModelId());
+            // 指定模型同样受资源授权约束：未授权时回退到按授权过滤后的场景路由
+            ModelConfig config = modelResolver.buildGrantedConfig(agent.getModelId());
             if (config != null) {
                 return config;
             }
-            log.warn("智能体指定模型不可用，回退到场景路由 agent={} modelId={}",
+            log.warn("智能体指定模型不可用或未授权，回退到场景路由 agent={} modelId={}",
                 agent.getAgentCode(), agent.getModelId());
         }
         String scene = StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene();

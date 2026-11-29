@@ -5,11 +5,13 @@ import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.bo.AiModelBo;
 import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.enums.AiModelType;
+import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiModelService;
+import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
@@ -23,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * AI 模型服务实现
@@ -39,6 +42,7 @@ public class AiModelServiceImpl implements IAiModelService {
     private final AiModelRouteMapper routeMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final ChatModelFactory chatModelFactory;
+    private final ResourceGrantChecker resourceGrantChecker;
 
     @Override
     public PageResult<AiModelVo> queryPage(AiModelBo bo, PageQuery pageQuery) {
@@ -52,6 +56,21 @@ public class AiModelServiceImpl implements IAiModelService {
         List<AiModelVo> list = modelMapper.selectModelList(modelType);
         fillProviderName(list);
         return list;
+    }
+
+    @Override
+    public List<AiModelVo> queryUsableList(String modelType) {
+        // 消费侧下拉：只给当前用户被授权的模型，避免选中后才在调用链被拒
+        List<AiModelVo> list = queryList(modelType);
+        if (list.isEmpty()) {
+            return list;
+        }
+        Set<Long> accessible = resourceGrantChecker.filterAccessible(
+            ResourceGrantType.MODEL, list.stream().map(AiModelVo::getModelId).toList());
+        if (accessible.size() == list.size()) {
+            return list;
+        }
+        return list.stream().filter(vo -> accessible.contains(vo.getModelId())).toList();
     }
 
     @Override

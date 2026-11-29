@@ -145,13 +145,18 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
     }
 
     /**
-     * 权限指纹：超管固定 root，其余按权限集合排序后取哈希
+     * 权限指纹：超管固定 root，其余按权限与角色集合排序后取哈希
+     * <p>
+     * 角色也必须进指纹：智能体装配时会解析模型，而模型授权是按角色判定的。
+     * 只算权限的话，两个权限相同、角色不同的用户会共用同一份装配结果，
+     * 后一个人就能用到前一个人被授权、自己没被授权的模型。
      */
     public String permissionSignature() {
         if (superAdmin) {
             return "root";
         }
-        String joined = permissions.stream().sorted().collect(Collectors.joining(","));
+        String joined = permissions.stream().sorted().collect(Collectors.joining(","))
+            + "|" + roleIds.stream().sorted().map(String::valueOf).collect(Collectors.joining(","));
         return Integer.toHexString(joined.hashCode());
     }
 

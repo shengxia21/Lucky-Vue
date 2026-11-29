@@ -421,7 +421,9 @@ create table ai_resource_grant (
     remark              varchar(500)    default null               comment '备注',
     primary key (grant_id),
     unique key uk_grant (resource_type, resource_id, subject_type, subject_id),
-    key idx_resource (resource_type, resource_id)
+    key idx_resource (resource_type, resource_id),
+    -- 反向查询：某个角色/用户被授权了哪些资源，用于「我的可用资源」与授权回收
+    key idx_subject (subject_type, subject_id)
 ) engine=innodb comment = 'AI资源授权表';
 
 -- ==========================================================

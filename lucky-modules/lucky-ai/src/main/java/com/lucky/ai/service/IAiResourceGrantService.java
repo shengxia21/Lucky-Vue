@@ -1,6 +1,7 @@
 package com.lucky.ai.service;
 
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
+import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
@@ -33,16 +34,15 @@ public interface IAiResourceGrantService {
     List<AiResourceGrantVo> queryByResource(String resourceType, Long resourceId);
 
     /**
-     * 覆盖式保存某资源的角色授权
+     * 覆盖式保存某资源的授权
      * <p>
-     * 传空列表表示清空授权，该资源回到「未配置 = 不限制」的状态。
+     * 一次提交角色与用户两类对象：本次未提交的对象会被清空。
+     * 全部为空表示清空授权，该资源回到「未配置 = 不限制」的状态。
      *
-     * @param resourceType 资源类型
-     * @param resourceId   资源ID
-     * @param roleIds      角色ID列表
+     * @param bo 资源与授权对象
      * @return 是否成功
      */
-    Boolean saveRoleGrants(String resourceType, Long resourceId, List<Long> roleIds);
+    Boolean saveGrants(AiResourceGrantSaveBo bo);
 
     /**
      * 批量删除授权

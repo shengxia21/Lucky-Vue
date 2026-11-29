@@ -61,7 +61,7 @@ class EvalScorerTest {
     @DisplayName("引用命中期望文档应通过该维度")
     void shouldPassWhenExpectedDocHit() {
         AiEvalCase evalCase = caseOf(null, null, "101,102");
-        EvalAnswer answer = new EvalAnswer("年假为 5 天。", List.of("102"), List.of("员工手册"), 10, 20, null);
+        EvalAnswer answer = new EvalAnswer("年假为 5 天。", List.of("102"), List.of("员工手册"), 10, null);
 
         EvalScore score = scorer.score(evalCase, answer);
 
@@ -96,7 +96,7 @@ class EvalScorerTest {
     }
 
     private EvalAnswer answerOf(String text) {
-        return new EvalAnswer(text, List.of(), List.of(), 10, 20, null);
+        return new EvalAnswer(text, List.of(), List.of(), 10, null);
     }
 
 }

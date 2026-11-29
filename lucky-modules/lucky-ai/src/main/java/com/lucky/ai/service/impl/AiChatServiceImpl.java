@@ -8,8 +8,10 @@ import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.enums.AiModelType;
+import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
@@ -53,6 +55,7 @@ public class AiChatServiceImpl implements IAiChatService {
     private final AiModelResolver modelResolver;
     private final AiGateway aiGateway;
     private final AiModelMapper modelMapper;
+    private final ResourceGrantChecker resourceGrantChecker;
 
     @Override
     public SseEmitter stream(AiChatRequest request) {
@@ -64,7 +67,7 @@ public class AiChatServiceImpl implements IAiChatService {
         List<ModelConfig> chain;
         try {
             chain = request.getModelId() != null
-                ? List.of(requireModel(request.getModelId()))
+                ? List.of(requireUsableModel(request.getModelId()))
                 : modelResolver.resolveChain(request.getScene());
         } catch (Exception e) {
             sendEvent(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()));
@@ -173,6 +176,18 @@ public class AiChatServiceImpl implements IAiChatService {
         if (config == null) {
             throw new ServiceException("模型不可用，请检查模型、厂商与密钥状态：" + modelId);
         }
+        return config;
+    }
+
+    /**
+     * 构建指定模型的配置，并校验资源授权
+     * <p>
+     * 显式传 modelId 是唯一能绕过场景路由直接用某个模型的入口，
+     * 这里不校验的话，模型级授权就只是配置项，拦不住任何调用。
+     */
+    private ModelConfig requireUsableModel(Long modelId) {
+        ModelConfig config = requireModel(modelId);
+        resourceGrantChecker.assertAccess(ResourceGrantType.MODEL, config.modelId(), config.modelKey());
         return config;
     }
 

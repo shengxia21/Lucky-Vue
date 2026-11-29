@@ -86,6 +86,19 @@ public class AiKnowledgeBaseVo implements Serializable {
     private Integer docCount;
 
     /**
+     * 是否配置了资源授权
+     * <p>
+     * false 表示未限制，所有通过可见范围的人在消费侧都能使用；
+     * true 表示还叠加了角色/用户维度的限制。与 {@code scopeType} 是两道独立的闸门，取交集。
+     */
+    private Boolean grantRestricted;
+
+    /**
+     * 已授权的角色/用户数量
+     */
+    private Integer grantCount;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

@@ -32,6 +32,16 @@ public interface IAiModelService {
     List<AiModelVo> queryList(String modelType);
 
     /**
+     * 查询当前用户可使用的模型，用于对话等消费侧下拉
+     * <p>
+     * 管理下拉看全量是为了配置，使用下拉必须按资源授权收窄。
+     *
+     * @param modelType 模型类型，为空时返回全部类型
+     * @return 可使用的模型列表
+     */
+    List<AiModelVo> queryUsableList(String modelType);
+
+    /**
      * 查询模型详情
      *
      * @param modelId 模型ID

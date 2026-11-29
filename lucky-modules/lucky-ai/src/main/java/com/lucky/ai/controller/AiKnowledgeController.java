@@ -50,11 +50,23 @@ public class AiKnowledgeController extends BaseController {
 
     /**
      * 查询启用知识库下拉
+     * <p>
+     * 管理面：用于配置类表单，需要看到全量才能配置资源授权。
      */
     @SaCheckPermission("ai:kb:list")
     @GetMapping("/option")
     public R<List<AiKnowledgeBaseVo>> option() {
         return R.ok(knowledgeBaseService.queryList());
+    }
+
+    /**
+     * 查询当前用户可使用的知识库
+     * <p>
+     * 使用面：问答、Agent 配置等消费场景的下拉，按资源授权收窄。
+     */
+    @GetMapping("/usable")
+    public R<List<AiKnowledgeBaseVo>> usable() {
+        return R.ok(knowledgeBaseService.queryUsableList());
     }
 
     /**

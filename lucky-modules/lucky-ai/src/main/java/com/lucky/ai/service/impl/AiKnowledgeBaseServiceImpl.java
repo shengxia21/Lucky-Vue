@@ -13,6 +13,7 @@ import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.rag.storage.DocumentStorage;
 import com.lucky.ai.service.IAiKnowledgeBaseService;
+import com.lucky.ai.support.KbAccessService;
 import com.lucky.ai.support.KbVisibilityScope;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * AI 知识库服务实现
@@ -46,6 +48,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
     private final DocumentStorage documentStorage;
     private final VectorStore vectorStore;
     private final VectorProperties vectorProperties;
+    private final KbAccessService kbAccessService;
 
     @Override
     public PageResult<AiKnowledgeBaseVo> queryPage(AiKnowledgeBaseBo bo, PageQuery pageQuery) {
@@ -53,6 +56,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
             pageQuery.build(), bo, KbVisibilityScope.current());
         fillModelName(page.getRecords());
         fillDocCount(page.getRecords());
+        fillGrantInfo(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
@@ -60,7 +64,22 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
     public List<AiKnowledgeBaseVo> queryList() {
         List<AiKnowledgeBaseVo> list = knowledgeBaseMapper.selectKbList(KbVisibilityScope.current());
         fillModelName(list);
+        fillGrantInfo(list);
         return list;
+    }
+
+    @Override
+    public List<AiKnowledgeBaseVo> queryUsableList() {
+        // 消费侧：可见范围与资源授权取交集，没被授权的知识库不出现在下拉里
+        List<AiKnowledgeBaseVo> list = queryList();
+        if (list.isEmpty()) {
+            return list;
+        }
+        Set<Long> accessible = kbAccessService.accessibleIds(list.stream().map(AiKnowledgeBaseVo::getKbId).toList());
+        if (accessible.size() == list.size()) {
+            return list;
+        }
+        return list.stream().filter(vo -> accessible.contains(vo.getKbId())).toList();
     }
 
     @Override
@@ -179,6 +198,25 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         List<Long> kbIds = list.stream().map(AiKnowledgeBaseVo::getKbId).toList();
         Map<Long, Integer> countMap = documentMapper.selectDocCountMap(kbIds);
         list.forEach(vo -> vo.setDocCount(countMap.getOrDefault(vo.getKbId(), 0)));
+    }
+
+    /**
+     * 回填资源授权状态，让列表能直接标出「已限定 N 个角色/用户」
+     * <p>
+     * 知识库同时受可见范围与资源授权两道闸门约束，只在授权页看配置很容易漏掉另一道，
+     * 所以在列表上把授权状态显式带出来。
+     */
+    private void fillGrantInfo(List<AiKnowledgeBaseVo> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        List<Long> kbIds = list.stream().map(AiKnowledgeBaseVo::getKbId).toList();
+        Map<Long, Integer> countMap = kbAccessService.grantCounts(kbIds);
+        for (AiKnowledgeBaseVo vo : list) {
+            int count = countMap.getOrDefault(vo.getKbId(), 0);
+            vo.setGrantCount(count);
+            vo.setGrantRestricted(count > 0);
+        }
     }
 
     private Integer defaultIfNull(Integer value, int defaultValue) {
