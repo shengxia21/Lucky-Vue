@@ -2,7 +2,9 @@ package com.lucky.ai.controller;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
+import com.lucky.ai.domain.bo.AiResourceGrantItemBo;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
+import com.lucky.ai.domain.vo.AiResourceGrantItemVo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.ai.service.IAiResourceGrantService;
 import com.lucky.common.core.domain.PageResult;
@@ -52,6 +54,18 @@ public class AiResourceGrantController extends BaseController {
     public R<List<AiResourceGrantVo>> resource(@RequestParam String resourceType,
                                                @RequestParam Long resourceId) {
         return R.ok(grantService.queryByResource(resourceType, resourceId));
+    }
+
+    /**
+     * 分页查询某类型的资源及其授权情况
+     * <p>
+     * 资源授权页主列表：一行一个资源，直接带上已授权的角色与用户，
+     * 不需要先选中资源才知道分配给了谁。
+     */
+    @SaCheckPermission("ai:grant:list")
+    @GetMapping("/resources")
+    public R<PageResult<AiResourceGrantItemVo>> resources(AiResourceGrantItemBo bo) {
+        return R.ok(grantService.queryResourcePage(bo));
     }
 
     /**

@@ -37,9 +37,27 @@ public interface AiKnowledgeBaseMapper extends BaseMapperPlus<AiKnowledgeBase, A
      * @return 知识库分页数据
      */
     default Page<AiKnowledgeBaseVo> selectPageKbList(Page<AiKnowledgeBase> page, AiKnowledgeBaseBo bo, KbVisibilityScope scope) {
+        return selectPageKbList(page, bo, scope, null);
+    }
+
+    /**
+     * 分页查询可见的知识库，可限定资源ID范围
+     * <p>
+     * 资源授权页按「是否已配置授权」筛选时，先算出命中的知识库ID再交给分页查询，
+     * 保证 total 与筛选条件一致。
+     *
+     * @param page     分页参数
+     * @param bo       查询条件
+     * @param scope    当前用户可见范围
+     * @param limitIds 限定的知识库ID，为空时不限制
+     * @return 知识库分页数据
+     */
+    default Page<AiKnowledgeBaseVo> selectPageKbList(Page<AiKnowledgeBase> page, AiKnowledgeBaseBo bo,
+                                                     KbVisibilityScope scope, Collection<Long> limitIds) {
         LambdaQueryBuilder<AiKnowledgeBase> builder = QueryBuilder.lambda(AiKnowledgeBase.class)
             .likeIfText(AiKnowledgeBase::getKbName, bo.getKbName())
             .eqIfText(AiKnowledgeBase::getStatus, bo.getStatus())
+            .inIfNotEmpty(AiKnowledgeBase::getKbId, limitIds)
             .orderByDesc(AiKnowledgeBase::getCreateTime);
         applyVisibility(builder, scope);
         return this.selectVoPage(page, builder.build());

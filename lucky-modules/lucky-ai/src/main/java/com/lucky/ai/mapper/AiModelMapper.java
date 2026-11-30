@@ -28,11 +28,24 @@ public interface AiModelMapper extends BaseMapperPlus<AiModel, AiModelVo> {
      * @return 模型分页数据
      */
     default Page<AiModelVo> selectPageModelList(Page<AiModel> page, AiModelBo bo) {
+        return selectPageModelList(page, bo, null);
+    }
+
+    /**
+     * 分页查询模型列表，可限定资源ID范围
+     *
+     * @param page     分页参数
+     * @param bo       查询条件
+     * @param limitIds 限定的模型ID，为空时不限制
+     * @return 模型分页数据
+     */
+    default Page<AiModelVo> selectPageModelList(Page<AiModel> page, AiModelBo bo, Collection<Long> limitIds) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiModel.class)
             .likeIfText(AiModel::getModelName, bo.getModelName())
             .eqIfPresent(AiModel::getProviderId, bo.getProviderId())
             .eqIfText(AiModel::getModelType, bo.getModelType())
             .eqIfText(AiModel::getStatus, bo.getStatus())
+            .inIfNotEmpty(AiModel::getModelId, limitIds)
             .orderByAsc(AiModel::getSortOrder)
             .build());
     }

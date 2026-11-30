@@ -56,6 +56,23 @@ public interface AiResourceGrantMapper extends BaseMapperPlus<AiResourceGrant, A
     }
 
     /**
+     * 查询某类型下的全部启用授权，用于资源列表一次性回填「分配给了谁」
+     * <p>
+     * 按类型一次取完，前端与本类型的资源列表做一次内存关联即可，
+     * 不需要逐个资源查询授权，避免列表页 N 次请求。
+     *
+     * @param type 资源类型
+     * @return 授权视图列表，未配置时返回空集合
+     */
+    default List<AiResourceGrantVo> selectGrantListByType(ResourceGrantType type) {
+        return this.selectVoList(QueryBuilder.lambda(AiResourceGrant.class)
+            .eq(AiResourceGrant::getResourceType, type.getCode())
+            .eq(AiResourceGrant::getStatus, SystemConstants.NORMAL)
+            .orderByAsc(AiResourceGrant::getResourceId)
+            .build());
+    }
+
+    /**
      * 查询某资源启用中的授权实体，供单条授权判定使用
      *
      * @param type       资源类型

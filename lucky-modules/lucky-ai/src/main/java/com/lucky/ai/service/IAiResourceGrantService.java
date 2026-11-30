@@ -1,7 +1,9 @@
 package com.lucky.ai.service;
 
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
+import com.lucky.ai.domain.bo.AiResourceGrantItemBo;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
+import com.lucky.ai.domain.vo.AiResourceGrantItemVo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
@@ -32,6 +34,17 @@ public interface IAiResourceGrantService {
      * @return 启用中的授权列表
      */
     List<AiResourceGrantVo> queryByResource(String resourceType, Long resourceId);
+
+    /**
+     * 分页查询某类型的资源及其授权情况
+     * <p>
+     * 资源授权页的主列表：一行一个资源，带上已授权的角色与用户，
+     * 不需要先选中资源才知道分配给了谁。
+     *
+     * @param bo 查询条件：资源类型、资源名称、是否只看已限定，以及分页参数
+     * @return 资源分页结果，含授权对象ID
+     */
+    PageResult<AiResourceGrantItemVo> queryResourcePage(AiResourceGrantItemBo bo);
 
     /**
      * 覆盖式保存某资源的授权

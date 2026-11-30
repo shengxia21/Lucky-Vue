@@ -8,6 +8,7 @@ import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -25,10 +26,26 @@ public interface AiAgentMapper extends BaseMapperPlus<AiAgent, AiAgentVo> {
      * @return 智能体分页数据
      */
     default Page<AiAgentVo> selectPageAgentList(Page<AiAgent> page, AiAgentBo bo) {
+        return selectPageAgentList(page, bo, null);
+    }
+
+    /**
+     * 分页查询智能体列表，可限定资源ID范围
+     * <p>
+     * 资源授权页需要按「是否已配置授权」筛选，先算出命中的资源ID再交给分页查询，
+     * 保证 total 与筛选条件一致，而不是先分页再在内存里过滤。
+     *
+     * @param page     分页参数
+     * @param bo       查询条件
+     * @param limitIds 限定的智能体ID，为空时不限制
+     * @return 智能体分页数据
+     */
+    default Page<AiAgentVo> selectPageAgentList(Page<AiAgent> page, AiAgentBo bo, Collection<Long> limitIds) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiAgent.class)
             .likeIfText(AiAgent::getAgentName, bo.getAgentName())
             .eqIfText(AiAgent::getAgentCode, bo.getAgentCode())
             .eqIfText(AiAgent::getStatus, bo.getStatus())
+            .inIfNotEmpty(AiAgent::getAgentId, limitIds)
             .orderByDesc(AiAgent::getCreateTime)
             .build());
     }

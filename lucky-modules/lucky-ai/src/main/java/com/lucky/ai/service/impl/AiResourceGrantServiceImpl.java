@@ -3,17 +3,30 @@ package com.lucky.ai.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.domain.AiResourceGrant;
+import com.lucky.ai.domain.bo.AiAgentBo;
+import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
+import com.lucky.ai.domain.bo.AiModelBo;
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
+import com.lucky.ai.domain.bo.AiResourceGrantItemBo;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
+import com.lucky.ai.domain.vo.AiAgentVo;
+import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
+import com.lucky.ai.domain.vo.AiModelVo;
+import com.lucky.ai.domain.vo.AiResourceGrantItemVo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.ai.enums.GrantSubjectType;
 import com.lucky.ai.enums.ResourceGrantType;
+import com.lucky.ai.mapper.AiAgentMapper;
+import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
+import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiResourceGrantMapper;
 import com.lucky.ai.service.IAiResourceGrantService;
+import com.lucky.ai.support.KbVisibilityScope;
 import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,8 +35,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * AI 资源授权服务实现
@@ -36,6 +53,9 @@ import java.util.Objects;
 public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
 
     private final AiResourceGrantMapper grantMapper;
+    private final AiAgentMapper agentMapper;
+    private final AiModelMapper modelMapper;
+    private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final ResourceGrantChecker resourceGrantChecker;
     private final AgentRuntime agentRuntime;
 
@@ -49,6 +69,59 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
     public List<AiResourceGrantVo> queryByResource(String resourceType, Long resourceId) {
         ResourceGrantType type = ResourceGrantType.of(resourceType);
         return grantMapper.selectGrantListByResource(type, resourceId);
+    }
+
+    @Override
+    public PageResult<AiResourceGrantItemVo> queryResourcePage(AiResourceGrantItemBo bo) {
+        ResourceGrantType type = ResourceGrantType.of(bo.getResourceType());
+
+        // 一次取完该类型的授权，既用于「只看已限定」的候选集，也用于回填每一行的授权对象
+        List<AiResourceGrantVo> grants = grantMapper.selectGrantListByType(type);
+        Map<Long, List<Long>> roleMap = new HashMap<>();
+        Map<Long, List<Long>> userMap = new HashMap<>();
+        for (AiResourceGrantVo grant : grants) {
+            Map<Long, List<Long>> target = GrantSubjectType.ROLE.is(grant.getSubjectType()) ? roleMap : userMap;
+            target.computeIfAbsent(grant.getResourceId(), key -> new ArrayList<>()).add(grant.getSubjectId());
+        }
+
+        // 「只看已限定」必须在分页前收窄，否则 total 与筛选结果对不上
+        Set<Long> limitIds = null;
+        if (Integer.valueOf(1).equals(bo.getRestricted())) {
+            limitIds = new HashSet<>(roleMap.keySet());
+            limitIds.addAll(userMap.keySet());
+            if (limitIds.isEmpty()) {
+                return PageResult.build(List.of(), 0);
+            }
+        }
+
+        if (type == ResourceGrantType.AGENT) {
+            AiAgentBo agentQuery = new AiAgentBo();
+            agentQuery.setAgentName(bo.getResourceName());
+            Page<AiAgentVo> page = agentMapper.selectPageAgentList(bo.build(), agentQuery, limitIds);
+            List<AiResourceGrantItemVo> rows = page.getRecords().stream()
+                .map(vo -> toItem(vo.getAgentId(), vo.getAgentName(), roleMap, userMap))
+                .toList();
+            return PageResult.build(rows, page.getTotal());
+        }
+
+        if (type == ResourceGrantType.KB) {
+            AiKnowledgeBaseBo kbQuery = new AiKnowledgeBaseBo();
+            kbQuery.setKbName(bo.getResourceName());
+            Page<AiKnowledgeBaseVo> page = knowledgeBaseMapper.selectPageKbList(
+                bo.build(), kbQuery, KbVisibilityScope.current(), limitIds);
+            List<AiResourceGrantItemVo> rows = page.getRecords().stream()
+                .map(vo -> toItem(vo.getKbId(), vo.getKbName(), roleMap, userMap))
+                .toList();
+            return PageResult.build(rows, page.getTotal());
+        }
+
+        AiModelBo modelQuery = new AiModelBo();
+        modelQuery.setModelName(bo.getResourceName());
+        Page<AiModelVo> page = modelMapper.selectPageModelList(bo.build(), modelQuery, limitIds);
+        List<AiResourceGrantItemVo> rows = page.getRecords().stream()
+            .map(vo -> toItem(vo.getModelId(), modelDisplayName(vo), roleMap, userMap))
+            .toList();
+        return PageResult.build(rows, page.getTotal());
     }
 
     @Override
@@ -111,6 +184,25 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
                 grant.setStatus(SystemConstants.NORMAL);
                 grants.add(grant);
             });
+    }
+
+    /**
+     * 模型显示名带上模型标识，避免同名模型分不清
+     */
+    private String modelDisplayName(AiModelVo vo) {
+        return StringUtils.isBlank(vo.getModelKey())
+            ? vo.getModelName()
+            : vo.getModelName() + "（" + vo.getModelKey() + "）";
+    }
+
+    private AiResourceGrantItemVo toItem(Long resourceId, String resourceName,
+                                         Map<Long, List<Long>> roleMap, Map<Long, List<Long>> userMap) {
+        AiResourceGrantItemVo item = new AiResourceGrantItemVo();
+        item.setResourceId(resourceId);
+        item.setResourceName(resourceName);
+        item.setRoleIds(roleMap.getOrDefault(resourceId, List.of()));
+        item.setUserIds(userMap.getOrDefault(resourceId, List.of()));
+        return item;
     }
 
 }
