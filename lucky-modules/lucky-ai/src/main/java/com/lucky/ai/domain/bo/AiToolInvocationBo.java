@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * AI 工具调用记录查询对象
@@ -35,5 +36,20 @@ public class AiToolInvocationBo implements Serializable {
      * 链路标识
      */
     private String traceId;
+
+    /**
+     * 风险等级
+     */
+    private String riskLevel;
+
+    /**
+     * 开始时间
+     */
+    private LocalDateTime beginTime;
+
+    /**
+     * 结束时间
+     */
+    private LocalDateTime endTime;
 
 }

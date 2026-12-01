@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 /**
  * AI 调用日志服务实现
@@ -61,6 +62,11 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
     public PageResult<AiInvocationLogVo> queryPage(AiInvocationLogBo bo, PageQuery pageQuery) {
         Page<AiInvocationLogVo> page = logMapper.selectPageLogList(pageQuery.build(), bo);
         return PageResult.build(page.getRecords(), page.getTotal());
+    }
+
+    @Override
+    public Map<String, Object> statistics(AiInvocationLogBo bo) {
+        return logMapper.selectStatistics(bo);
     }
 
     private String truncate(String value) {

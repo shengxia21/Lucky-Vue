@@ -1,7 +1,6 @@
 package com.lucky.ai.mapper;
 
 import cn.hutool.core.collection.CollUtil;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiEvalCase;
 import com.lucky.ai.domain.bo.AiEvalCaseBo;
@@ -89,10 +88,12 @@ public interface AiEvalCaseMapper extends BaseMapperPlus<AiEvalCase, AiEvalCaseV
         if (CollUtil.isEmpty(datasetIds)) {
             return Map.of();
         }
-        List<Map<String, Object>> rows = this.selectMaps(new QueryWrapper<AiEvalCase>()
-            .select("dataset_id", "count(*) as case_count")
-            .in("dataset_id", datasetIds)
-            .groupBy("dataset_id"));
+        List<Map<String, Object>> rows = this.selectMaps(QueryBuilder.lambda(AiEvalCase.class)
+            .select(AiEvalCase::getDatasetId)
+            .selectCountAll("case_count")
+            .in(AiEvalCase::getDatasetId, datasetIds)
+            .groupBy(AiEvalCase::getDatasetId)
+            .build());
         Map<Long, Integer> countMap = new HashMap<>(rows.size());
         for (Map<String, Object> row : rows) {
             Object datasetId = row.get("dataset_id");

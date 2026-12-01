@@ -1,7 +1,6 @@
 package com.lucky.ai.mapper;
 
 import cn.hutool.core.collection.CollUtil;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.bo.AiDocumentBo;
@@ -74,10 +73,12 @@ public interface AiDocumentMapper extends BaseMapperPlus<AiDocument, AiDocumentV
         if (CollUtil.isEmpty(kbIds)) {
             return Map.of();
         }
-        List<Map<String, Object>> rows = this.selectMaps(new QueryWrapper<AiDocument>()
-            .select("kb_id", "count(*) as doc_count")
-            .in("kb_id", kbIds)
-            .groupBy("kb_id"));
+        List<Map<String, Object>> rows = this.selectMaps(QueryBuilder.lambda(AiDocument.class)
+            .select(AiDocument::getKbId)
+            .selectCountAll("doc_count")
+            .in(AiDocument::getKbId, kbIds)
+            .groupBy(AiDocument::getKbId)
+            .build());
         Map<Long, Integer> countMap = new HashMap<>(rows.size());
         for (Map<String, Object> row : rows) {
             Object kbId = row.get("kb_id");

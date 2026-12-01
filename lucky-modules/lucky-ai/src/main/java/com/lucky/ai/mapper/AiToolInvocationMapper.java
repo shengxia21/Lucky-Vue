@@ -27,6 +27,9 @@ public interface AiToolInvocationMapper extends BaseMapperPlus<AiToolInvocation,
             .eqIfText(AiToolInvocation::getToolCode, bo.getToolCode())
             .eqIfText(AiToolInvocation::getStatus, bo.getStatus())
             .eqIfText(AiToolInvocation::getTraceId, bo.getTraceId())
+            .eqIfText(AiToolInvocation::getRiskLevel, bo.getRiskLevel())
+            .geIfPresent(AiToolInvocation::getCreateTime, bo.getBeginTime())
+            .leIfPresent(AiToolInvocation::getCreateTime, bo.getEndTime())
             .orderByDesc(AiToolInvocation::getCreateTime)
             .build());
     }

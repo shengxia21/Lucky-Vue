@@ -35,4 +35,13 @@ public class AiInvocationLogController {
         return R.ok(logService.queryPage(bo, pageQuery));
     }
 
+    /**
+     * 汇总当前筛选条件下的调用情况
+     */
+    @SaCheckPermission("ai:log:list")
+    @GetMapping("/statistics")
+    public R<java.util.Map<String, Object>> statistics(AiInvocationLogBo bo) {
+        return R.ok(logService.statistics(bo));
+    }
+
 }

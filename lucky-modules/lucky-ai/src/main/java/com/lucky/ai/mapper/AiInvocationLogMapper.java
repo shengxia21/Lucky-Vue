@@ -1,16 +1,19 @@
 package com.lucky.ai.mapper;
 
 import cn.hutool.core.collection.CollUtil;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
+import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
+import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * AI 调用日志数据层
@@ -27,20 +30,47 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      * @return 日志分页数据
      */
     default Page<AiInvocationLogVo> selectPageLogList(Page<AiInvocationLog> page, AiInvocationLogBo bo) {
-        return this.selectVoPage(page, QueryBuilder.lambda(AiInvocationLog.class)
-            .eqIfText(AiInvocationLog::getScene, bo.getScene())
-            .eqIfPresent(AiInvocationLog::getModelId, bo.getModelId())
-            .eqIfText(AiInvocationLog::getStatus, bo.getStatus())
-            .eqIfText(AiInvocationLog::getTraceId, bo.getTraceId())
+        return this.selectVoPage(page, buildConditions(bo)
             .orderByDesc(AiInvocationLog::getCreateTime)
             .build());
+    }
+
+    /**
+     * 按当前筛选条件汇总
+     * <p>
+     * 汇总走独立聚合查询而不是把分页结果加起来：审计页要的是「这一段时间一共花了多少」，
+     * 不能只统计当前页。成功数单独统计一次，避免在 select 中拼 case when 这类原生 SQL。
+     *
+     * @param bo 查询条件
+     * @return 调用数、成功数、失败数、Token、平均耗时
+     */
+    default Map<String, Object> selectStatistics(AiInvocationLogBo bo) {
+        List<Map<String, Object>> rows = this.selectMaps(buildConditions(bo)
+            .selectCountAll("total")
+            .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
+            .selectAvg(AiInvocationLog::getLatencyMs, "avg_latency")
+            .build());
+        Map<String, Object> row = rows.isEmpty() ? Map.of() : rows.get(0);
+
+        long total = longOf(row.get("total"));
+        long success = this.selectCount(buildConditions(bo)
+            .eq(AiInvocationLog::getStatus, AiInvocationStatus.SUCCESS.getCode())
+            .build());
+
+        Map<String, Object> statistics = new HashMap<>(5);
+        statistics.put("total", total);
+        statistics.put("successCount", success);
+        statistics.put("failCount", Math.max(0, total - success));
+        statistics.put("totalTokens", longOf(row.get("total_tokens")));
+        statistics.put("avgLatency", Math.round(doubleOf(row.get("avg_latency"))));
+        return statistics;
     }
 
     /**
      * 汇总某条链路的 Token 用量
      * <p>
      * 一次业务请求可能产生多条调用记录（检索向量化、多轮工具调用），按 traceId 汇总
-     * 比各链路自己统计更不容易漏计。
+     * 比各链路自己统计更不容易漏计。无记录时 sum 返回 null，统一按 0 处理。
      *
      * @param traceId 链路标识
      * @return Token 总数，无记录时为 0
@@ -49,14 +79,38 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         if (StringUtils.isBlank(traceId)) {
             return 0L;
         }
-        List<Object> values = this.selectObjs(new QueryWrapper<AiInvocationLog>()
-            .select("coalesce(sum(total_tokens), 0)")
-            .eq("trace_id", traceId));
-        if (CollUtil.isEmpty(values)) {
+        List<Object> values = this.selectObjs(QueryBuilder.lambda(AiInvocationLog.class)
+            .selectSum(AiInvocationLog::getTotalTokens)
+            .eq(AiInvocationLog::getTraceId, traceId)
+            .build());
+        if (CollUtil.isEmpty(values) || values.get(0) == null) {
             return 0L;
         }
         Object value = values.get(0);
         return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    /**
+     * 统一的筛选条件，列表与统计共用，避免两边条件写歪导致「列表和汇总对不上」
+     */
+    private LambdaQueryBuilder<AiInvocationLog> buildConditions(AiInvocationLogBo bo) {
+        return QueryBuilder.lambda(AiInvocationLog.class)
+            .eqIfPresent(AiInvocationLog::getUserId, bo.getUserId())
+            .eqIfPresent(AiInvocationLog::getDeptId, bo.getDeptId())
+            .eqIfText(AiInvocationLog::getScene, bo.getScene())
+            .eqIfPresent(AiInvocationLog::getModelId, bo.getModelId())
+            .eqIfText(AiInvocationLog::getStatus, bo.getStatus())
+            .eqIfText(AiInvocationLog::getTraceId, bo.getTraceId())
+            .geIfPresent(AiInvocationLog::getCreateTime, bo.getBeginTime())
+            .leIfPresent(AiInvocationLog::getCreateTime, bo.getEndTime());
+    }
+
+    private static long longOf(Object value) {
+        return value instanceof Number number ? number.longValue() : 0L;
+    }
+
+    private static double doubleOf(Object value) {
+        return value instanceof Number number ? number.doubleValue() : 0D;
     }
 
 }

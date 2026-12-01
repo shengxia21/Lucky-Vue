@@ -6,6 +6,8 @@ import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
 
+import java.util.Map;
+
 /**
  * AI 调用日志服务
  * <p>
@@ -26,5 +28,13 @@ public interface IAiInvocationLogService {
      * 分页查询调用日志
      */
     PageResult<AiInvocationLogVo> queryPage(AiInvocationLogBo bo, PageQuery pageQuery);
+
+    /**
+     * 按当前筛选条件汇总
+     *
+     * @param bo 查询条件，与列表保持一致
+     * @return total / successCount / failCount / totalTokens / avgLatency
+     */
+    Map<String, Object> statistics(AiInvocationLogBo bo);
 
 }
