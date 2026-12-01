@@ -2,6 +2,7 @@ package com.lucky.ai.eval;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.dto.RagRequest;
@@ -117,6 +118,10 @@ public class EvalTargetInvoker {
         // 计量由 MeteredStreamingChatModel 从线程上下文取，不绑定则整段用量既不记日志也不计配额
         AiCallContext context = callContext(scene);
         AiCallContextHolder.set(context);
+        // 工具审计同样依赖线程上下文：不绑定则 ai_tool_invocation 的
+        // trace_id / agent_id / agent_code 三列全部落空，调用记录无法归到用例与智能体
+        ToolExecutionContext.set(new ToolExecutionContext.Context(
+            context.traceId(), agent.getAgentId(), agent.getAgentCode(), null));
         try {
             agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), question)
                 .onPartialResponse(buffer::append)
@@ -133,6 +138,7 @@ public class EvalTargetInvoker {
             Thread.currentThread().interrupt();
             throw new ServiceException("智能体执行被中断");
         } finally {
+            ToolExecutionContext.clear();
             AiCallContextHolder.clear();
         }
         if (errorRef.get() != null) {
