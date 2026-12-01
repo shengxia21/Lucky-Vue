@@ -1,6 +1,7 @@
 package com.lucky.ai.agent.support;
 
 import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
@@ -165,13 +166,15 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
      */
     private record ContextSnapshot(ToolExecutionContext.Context toolContext,
                                    AiUserContext userContext,
-                                   AiCallContext callContext) {
+                                   AiCallContext callContext,
+                                   boolean evalActive) {
 
         static ContextSnapshot capture() {
             return new ContextSnapshot(
                 ToolExecutionContext.get(),
                 AiUserContext.get(),
-                AiCallContextHolder.get()
+                AiCallContextHolder.get(),
+                EvalExecutionMarker.isActive()
             );
         }
 
@@ -182,15 +185,27 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
             ToolExecutionContext.Context previousTool = ToolExecutionContext.get();
             AiUserContext previousUser = AiUserContext.get();
             AiCallContext previousCall = AiCallContextHolder.get();
+            boolean previousEval = EvalExecutionMarker.isActive();
             ToolExecutionContext.set(toolContext);
             AiUserContext.set(userContext);
             AiCallContextHolder.set(callContext);
+            // 评测标记同样要跨线程带过去，否则回调线程里的工具执行器看不到标记，仍会生成审批单
+            restoreEval(evalActive);
             try {
                 action.run();
             } finally {
                 restoreTool(previousTool);
                 restoreUser(previousUser);
                 restoreCall(previousCall);
+                restoreEval(previousEval);
+            }
+        }
+
+        private static void restoreEval(boolean active) {
+            if (active) {
+                EvalExecutionMarker.mark();
+            } else {
+                EvalExecutionMarker.clear();
             }
         }
 
