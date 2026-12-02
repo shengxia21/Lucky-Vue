@@ -10,6 +10,7 @@ import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
+import com.lucky.ai.quota.ModelPriceCache;
 import com.lucky.ai.service.IAiModelService;
 import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.common.ai.factory.ChatModelFactory;
@@ -43,6 +44,7 @@ public class AiModelServiceImpl implements IAiModelService {
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final ChatModelFactory chatModelFactory;
     private final ResourceGrantChecker resourceGrantChecker;
+    private final ModelPriceCache modelPriceCache;
 
     @Override
     public PageResult<AiModelVo> queryPage(AiModelBo bo, PageQuery pageQuery) {
@@ -107,9 +109,16 @@ public class AiModelServiceImpl implements IAiModelService {
         return ok;
     }
 
+    /**
+     * 模型配置变更后的统一失效入口
+     * <p>
+     * 两个缓存必须一起清：实例缓存决定「用哪个模型」，单价缓存决定「算多少钱」。
+     * 只清前者会让调价后的成本一直按旧价累计，且不会报错——这类偏差最难发现。
+     */
     private void evictModels() {
         chatModelFactory.evictAll();
-        log.info("AI 模型配置发生变更，已清空实例缓存");
+        modelPriceCache.evictAll();
+        log.info("AI 模型配置发生变更，已清空实例缓存与计价缓存");
     }
 
     private void fillProviderName(List<AiModelVo> list) {

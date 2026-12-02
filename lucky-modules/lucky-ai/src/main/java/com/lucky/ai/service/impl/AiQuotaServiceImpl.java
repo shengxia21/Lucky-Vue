@@ -1,14 +1,13 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiQuota;
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
 import com.lucky.ai.enums.QuotaPeriod;
 import com.lucky.ai.enums.QuotaSubjectType;
-import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiQuotaMapper;
+import com.lucky.ai.quota.ModelPriceCache;
 import com.lucky.ai.quota.QuotaUsage;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.core.domain.PageResult;
@@ -20,13 +19,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * AI 配额服务实现
@@ -34,7 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * 设计要点：
  * 1. 校验按「用户 → 部门 → 全局」三层全部检查，任一超限即拒绝，避免下属透支部门额度；
  * 2. 周期采用懒重置，读取时发现过期就地清零，不依赖定时任务；
- * 3. 累加用 SQL 原子自增，并发下不会丢更新。
+ * 3. 累加用 SQL 原子自增，并发下不会丢更新；
+ * 4. 计价交给 {@link ModelPriceCache}，单价缓存的失效责任在模型配置变更方，不在本类。
  *
  * @author lucky
  */
@@ -43,20 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class AiQuotaServiceImpl implements IAiQuotaService {
 
-    /**
-     * 每千 Token 计价单位
-     */
-    private static final BigDecimal THOUSAND = BigDecimal.valueOf(1000);
-
-    private static final int PRICE_CACHE_LIMIT = 200;
-
     private final AiQuotaMapper quotaMapper;
-    private final AiModelMapper modelMapper;
-
-    /**
-     * 模型价格缓存：模型价格变动少，缓存避免每次调用都查库
-     */
-    private final Map<Long, ModelPrice> priceCache = new ConcurrentHashMap<>();
+    private final ModelPriceCache modelPriceCache;
 
     @Override
     public PageResult<AiQuotaVo> queryPage(AiQuotaBo bo, PageQuery pageQuery) {
@@ -89,9 +74,7 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     @Override
     public Boolean update(AiQuotaBo bo) {
         AiQuota entity = MapstructUtils.convert(bo, AiQuota.class);
-        boolean ok = quotaMapper.updateById(entity) > 0;
-        priceCache.clear();
-        return ok;
+        return quotaMapper.updateById(entity) > 0;
     }
 
     @Override
@@ -132,7 +115,7 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         if (totalTokens <= 0) {
             return;
         }
-        BigDecimal cost = calculateCost(usage.modelId(), usage.promptTokens(), usage.completionTokens());
+        BigDecimal cost = modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens());
         List<AiQuota> quotas = matchQuotas(usage.userId(), usage.deptId());
         for (AiQuota quota : quotas) {
             try {
@@ -176,44 +159,6 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         quota.setResetTime(next);
     }
 
-    /**
-     * 计算本次调用成本：输入与输出分别按千 Token 单价计价
-     */
-    private BigDecimal calculateCost(Long modelId, int promptTokens, int completionTokens) {
-        ModelPrice price = resolvePrice(modelId);
-        if (price == null) {
-            return BigDecimal.ZERO;
-        }
-        BigDecimal input = BigDecimal.valueOf(promptTokens)
-            .divide(THOUSAND, 6, RoundingMode.HALF_UP).multiply(price.input());
-        BigDecimal output = BigDecimal.valueOf(completionTokens)
-            .divide(THOUSAND, 6, RoundingMode.HALF_UP).multiply(price.output());
-        return input.add(output).setScale(6, RoundingMode.HALF_UP);
-    }
-
-    private ModelPrice resolvePrice(Long modelId) {
-        if (modelId == null) {
-            return null;
-        }
-        ModelPrice cached = priceCache.get(modelId);
-        if (cached != null) {
-            return cached;
-        }
-        AiModel model = modelMapper.selectById(modelId);
-        if (model == null) {
-            return null;
-        }
-        ModelPrice price = new ModelPrice(
-            model.getInputPrice() == null ? BigDecimal.ZERO : model.getInputPrice(),
-            model.getOutputPrice() == null ? BigDecimal.ZERO : model.getOutputPrice()
-        );
-        if (priceCache.size() >= PRICE_CACHE_LIMIT) {
-            priceCache.clear();
-        }
-        priceCache.put(modelId, price);
-        return price;
-    }
-
     private String describe(AiQuota quota) {
         QuotaSubjectType type = QuotaSubjectType.ofNullable(quota.getSubjectType());
         String label = type == null ? quota.getSubjectType() : type.getLabel();
@@ -229,13 +174,6 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         if (QuotaSubjectType.GLOBAL.is(vo.getSubjectType())) {
             vo.setSubjectName("全局");
         }
-    }
-
-    /**
-     * 模型价格（元/千Token）
-     */
-    private record ModelPrice(BigDecimal input, BigDecimal output) {
-
     }
 
 }
