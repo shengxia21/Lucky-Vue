@@ -366,7 +366,7 @@ create table ai_eval_run (
     pass_rate           decimal(5,2)    default 0                  comment '通过率（百分比）',
     avg_latency_ms      bigint(20)      default 0                  comment '平均耗时（毫秒）',
     total_tokens        bigint(20)      default 0                  comment '累计Token',
-    status              varchar(16)     default 'running'          comment '状态（running/finished/failed）',
+    status              varchar(16)     default 'running'          comment '状态（running/finished/failed/cancelled）',
     error_msg           varchar(1000)   default null               comment '失败原因',
     start_time          datetime        default null               comment '开始时间',
     end_time            datetime        default null               comment '结束时间',
@@ -533,6 +533,7 @@ insert into sys_menu values(2400000000000000971, '数据集新增', 240000000000
 insert into sys_menu values(2400000000000000972, '数据集修改', 2400000000000000970, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000973, '数据集删除', 2400000000000000970, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000974, '执行评测', 2400000000000000970, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:run', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_menu values(2400000000000000975, '取消评测', 2400000000000000970, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:cancel', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
 insert into sys_menu values(2400000000000000980, '资源授权', 2400000000000000001, 15, 'grant', 'ai/grant/index', '', 'N', 'Y', 'C', '0', '0', 'ai:grant:list', 'peoples', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI资源授权');
 insert into sys_menu values(2400000000000000981, '授权新增', 2400000000000000980, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:grant:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
@@ -600,6 +601,7 @@ insert into sys_dict_data values(2416000000000000073, 3, '通用对话', 'chat',
 insert into sys_dict_data values(2416000000000000081, 1, '运行中', 'running', 'ai_eval_run_status', '', 'warning', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000082, 2, '已完成', 'finished', 'ai_eval_run_status', '', 'success', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000083, 3, '执行失败', 'failed', 'ai_eval_run_status', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+insert into sys_dict_data values(2416000000000000084, 4, '已取消', 'cancelled', 'ai_eval_run_status', '', 'info', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000091, 1, '通过', '1', 'ai_eval_passed', '', 'success', 'Y', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000092, 2, '未通过', '0', 'ai_eval_passed', '', 'danger', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_dict_data values(2416000000000000101, 1, '模型', 'model', 'ai_resource_type', '', 'primary', 'N', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '模型级授权');

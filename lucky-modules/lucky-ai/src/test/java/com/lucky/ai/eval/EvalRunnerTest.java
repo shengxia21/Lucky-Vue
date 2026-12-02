@@ -1,0 +1,180 @@
+package com.lucky.ai.eval;
+
+import com.lucky.ai.domain.AiEvalCase;
+import com.lucky.ai.domain.AiEvalDataset;
+import com.lucky.ai.domain.AiEvalResult;
+import com.lucky.ai.domain.AiEvalRun;
+import com.lucky.ai.enums.EvalRunStatus;
+import com.lucky.ai.mapper.AiEvalCaseMapper;
+import com.lucky.ai.mapper.AiEvalDatasetMapper;
+import com.lucky.ai.mapper.AiEvalResultMapper;
+import com.lucky.ai.mapper.AiEvalRunMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 评测执行器
+ * <p>
+ * 重点验证「取消」的语义：只在当前用例跑完后停止，已完成用例的明细与统计必须保留，
+ * 否则页面会出现「状态已取消但一条明细都没有」或「通过率按计划总数算成 0%」这类误导。
+ *
+ * @author lucky
+ */
+@ExtendWith(MockitoExtension.class)
+class EvalRunnerTest {
+
+    private static final Long RUN_ID = 9L;
+    private static final Long DATASET_ID = 1L;
+
+    @Mock
+    private AiEvalRunMapper runMapper;
+    @Mock
+    private AiEvalDatasetMapper datasetMapper;
+    @Mock
+    private AiEvalCaseMapper caseMapper;
+    @Mock
+    private AiEvalResultMapper resultMapper;
+    @Mock
+    private EvalTargetInvoker targetInvoker;
+
+    private EvalTaskRegistry registry;
+
+    private EvalRunner runner;
+
+    @BeforeEach
+    void setUp() {
+        registry = new EvalTaskRegistry();
+        runner = new EvalRunner(runMapper, datasetMapper, caseMapper, resultMapper,
+            targetInvoker, new EvalScorer(), registry);
+    }
+
+    @Test
+    @DisplayName("正常跑完：状态为已完成，统计覆盖全部用例")
+    void finishesAllCases() {
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(dataset());
+        when(caseMapper.selectEnabledByDatasetId(DATASET_ID)).thenReturn(List.of(evalCase(1L), evalCase(2L)));
+        when(targetInvoker.invoke(any(), anyString())).thenReturn(answer("订单已发货"));
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getStatus()).isEqualTo(EvalRunStatus.FINISHED.getCode());
+        assertThat(run.getTotalCount()).isEqualTo(2);
+        assertThat(run.getPassCount()).isEqualTo(2);
+        assertThat(run.getFailCount()).isZero();
+        assertThat(run.getPassRate()).isEqualByComparingTo("100.00");
+        assertThat(run.getErrorMsg()).isNull();
+        verify(resultMapper, times(2)).insert(any(AiEvalResult.class));
+    }
+
+    @Test
+    @DisplayName("执行中被取消：当前用例跑完后停止，已完成部分保留且通过率按已执行数计算")
+    void stopsAfterCurrentCaseWhenCancelled() {
+        registry.register(RUN_ID);
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(dataset());
+        when(caseMapper.selectEnabledByDatasetId(DATASET_ID)).thenReturn(List.of(evalCase(1L), evalCase(2L)));
+        // 第一条用例执行期间收到取消信号，模拟用户在跑批中途点取消
+        when(targetInvoker.invoke(any(), anyString())).thenAnswer(invocation -> {
+            registry.cancel(RUN_ID);
+            return answer("订单已发货");
+        });
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getStatus()).isEqualTo(EvalRunStatus.CANCELLED.getCode());
+        assertThat(run.getTotalCount()).isEqualTo(2);
+        assertThat(run.getPassCount()).isEqualTo(1);
+        assertThat(run.getFailCount()).isZero();
+        assertThat(run.getPassRate()).isEqualByComparingTo("100.00");
+        assertThat(run.getErrorMsg()).contains("1 / 2");
+        verify(resultMapper, times(1)).insert(any(AiEvalResult.class));
+        assertThat(registry.isActive(RUN_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("开始前已被取消：一条用例都不执行，通过率为 0 而不是按计划总数算")
+    void cancelsBeforeFirstCase() {
+        registry.register(RUN_ID);
+        registry.cancel(RUN_ID);
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(dataset());
+        when(caseMapper.selectEnabledByDatasetId(DATASET_ID)).thenReturn(List.of(evalCase(1L), evalCase(2L)));
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getStatus()).isEqualTo(EvalRunStatus.CANCELLED.getCode());
+        assertThat(run.getPassRate()).isEqualByComparingTo("0");
+        assertThat(run.getFailCount()).isZero();
+        assertThat(run.getErrorMsg()).contains("0 / 2");
+        verify(targetInvoker, never()).invoke(any(), anyString());
+        verify(resultMapper, never()).insert(any(AiEvalResult.class));
+    }
+
+    @Test
+    @DisplayName("用例加载失败：批次置为执行失败，并摘掉登记")
+    void marksFailedWhenDatasetMissing() {
+        registry.register(RUN_ID);
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(null);
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getStatus()).isEqualTo(EvalRunStatus.FAILED.getCode());
+        assertThat(run.getErrorMsg()).contains("数据集不存在");
+        assertThat(registry.isActive(RUN_ID)).isFalse();
+    }
+
+    private AiEvalRun captureUpdatedRun() {
+        ArgumentCaptor<AiEvalRun> captor = ArgumentCaptor.forClass(AiEvalRun.class);
+        verify(runMapper, atLeastOnce()).updateById(captor.capture());
+        return captor.getValue();
+    }
+
+    private AiEvalRun runningRun() {
+        AiEvalRun run = new AiEvalRun();
+        run.setRunId(RUN_ID);
+        run.setDatasetId(DATASET_ID);
+        run.setStatus(EvalRunStatus.RUNNING.getCode());
+        return run;
+    }
+
+    private AiEvalDataset dataset() {
+        AiEvalDataset dataset = new AiEvalDataset();
+        dataset.setDatasetId(DATASET_ID);
+        dataset.setTargetType("chat");
+        return dataset;
+    }
+
+    private AiEvalCase evalCase(Long caseId) {
+        AiEvalCase evalCase = new AiEvalCase();
+        evalCase.setCaseId(caseId);
+        evalCase.setQuestion("订单到哪了");
+        return evalCase;
+    }
+
+    private EvalAnswer answer(String text) {
+        return new EvalAnswer(text, List.of(), List.of(), 10, null);
+    }
+
+}

@@ -26,6 +26,15 @@ public enum EvalRunStatus {
     FINISHED("finished", "已完成"),
 
     /**
+     * 已取消
+     * <p>
+     * 用户主动终止或执行上下文丢失（如进程重启）后回收的批次。
+     * 与失败区分开：失败是「跑完了但出错」，取消是「没跑完」，
+     * 且已完成用例的统计仍然有效。
+     */
+    CANCELLED("cancelled", "已取消"),
+
+    /**
      * 执行失败
      */
     FAILED("failed", "执行失败");

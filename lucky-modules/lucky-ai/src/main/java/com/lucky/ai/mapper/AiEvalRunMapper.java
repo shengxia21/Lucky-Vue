@@ -8,6 +8,9 @@ import com.lucky.ai.enums.EvalRunStatus;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * AI 评测运行批次数据层
  *
@@ -31,18 +34,52 @@ public interface AiEvalRunMapper extends BaseMapperPlus<AiEvalRun, AiEvalRunVo> 
     }
 
     /**
-     * 统计数据集下运行中的批次数量
+     * 查询指定数据集下运行中的批次
      * <p>
      * 同一数据集同时只允许一个批次在跑，否则两批任务会互相覆盖统计结果。
+     * 这里返回实体而不是数量：调用方还要判断这条记录对应的是「本进程真的在跑」
+     * 还是「上次进程遗留」，只拿数量没法区分。
      *
      * @param datasetId 数据集ID
-     * @return 运行中的批次数量
+     * @return 运行中的批次
      */
-    default long countRunningByDatasetId(Long datasetId) {
-        return this.selectCount(QueryBuilder.lambda(AiEvalRun.class)
+    default List<AiEvalRun> selectRunningByDatasetId(Long datasetId) {
+        return this.selectList(QueryBuilder.lambda(AiEvalRun.class)
             .eq(AiEvalRun::getDatasetId, datasetId)
             .eq(AiEvalRun::getStatus, EvalRunStatus.RUNNING.getCode())
             .build());
+    }
+
+    /**
+     * 查询全部运行中的批次，用于启动时回收上次进程的残留
+     *
+     * @return 运行中的批次
+     */
+    default List<AiEvalRun> selectRunningList() {
+        return this.selectList(QueryBuilder.lambda(AiEvalRun.class)
+            .eq(AiEvalRun::getStatus, EvalRunStatus.RUNNING.getCode())
+            .build());
+    }
+
+    /**
+     * 把批次标记为异常结束（取消 / 回收）
+     * <p>
+     * 只改状态、原因与结束时间，不动统计字段：已完成用例的数量与通过数仍然有效，
+     * 页面据此能看到「跑到第几条被中断」。
+     *
+     * @param runId    批次ID
+     * @param status   目标状态
+     * @param errorMsg 结束原因
+     * @param endTime  结束时间
+     * @return 影响行数
+     */
+    default int markInterrupted(Long runId, String status, String errorMsg, LocalDateTime endTime) {
+        return this.lambda()
+            .eq(AiEvalRun::getRunId, runId)
+            .set(AiEvalRun::getStatus, status)
+            .set(AiEvalRun::getErrorMsg, errorMsg)
+            .set(AiEvalRun::getEndTime, endTime)
+            .updateCount();
     }
 
 }

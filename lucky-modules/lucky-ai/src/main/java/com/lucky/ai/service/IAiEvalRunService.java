@@ -35,4 +35,25 @@ public interface IAiEvalRunService {
      */
     Long trigger(Long datasetId);
 
+    /**
+     * 取消运行中的批次
+     * <p>
+     * 协作式取消：不中断线程，只置标志，执行线程读完当前用例后停止并落库，
+     * 已完成用例的明细与统计保留，状态记为「已取消」。
+     *
+     * @param runId 批次ID
+     * @return 是否已受理
+     */
+    Boolean cancel(Long runId);
+
+    /**
+     * 回收「状态为运行中、但本进程没有在执行」的批次
+     * <p>
+     * 进程重启会让 running 记录永久残留，而触发入口又按 running 拦截，
+     * 结果是该数据集再也无法评测。应用启动时调用一次即可自愈。
+     *
+     * @return 回收数量
+     */
+    int recoverInterrupted();
+
 }

@@ -52,6 +52,19 @@ public class AiEvalRunController extends BaseController {
     }
 
     /**
+     * 取消运行中的批次
+     * <p>
+     * 不中断线程：执行线程会在当前用例跑完后停止，已完成用例的明细保留。
+     */
+    @SaCheckPermission("ai:eval:cancel")
+    @Log(title = "AI评测", businessType = BusinessType.UPDATE)
+    @RepeatSubmit(interval = 3000, message = "取消请求已提交，请勿重复操作")
+    @PostMapping("/cancel/{runId}")
+    public R<Void> cancel(@PathVariable Long runId) {
+        return toAjax(runService.cancel(runId));
+    }
+
+    /**
      * 查询某个批次的明细结果
      */
     @SaCheckPermission("ai:eval:list")

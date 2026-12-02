@@ -7,6 +7,7 @@ import com.lucky.ai.domain.bo.AiEvalRunBo;
 import com.lucky.ai.domain.vo.AiEvalRunVo;
 import com.lucky.ai.enums.EvalRunStatus;
 import com.lucky.ai.eval.EvalRunner;
+import com.lucky.ai.eval.EvalTaskRegistry;
 import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
@@ -21,12 +22,18 @@ import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * AI 评测运行批次服务实现
  * <p>
  * 触发评测时先落一个 running 批次再异步执行，页面可以立刻拿到批次ID去轮询进度，
  * 不必等待整批跑完才响应。
+ * <p>
+ * 运行态的自愈分三层，缺一层都会留下「永远运行中」的死记录：
+ * 1. 提交失败：线程池拒绝时立刻收尾，不留 running；
+ * 2. 启动回收：上次进程崩溃留下的 running 在应用启动时统一置为失败；
+ * 3. 触发前回收：兜底处理「本进程没有对应任务」的残留，解除数据集封锁。
  *
  * @author lucky
  */
@@ -34,21 +41,29 @@ import java.time.LocalDateTime;
 @Service
 public class AiEvalRunServiceImpl implements IAiEvalRunService {
 
+    /**
+     * 回收残留批次时写入的原因
+     */
+    private static final String INTERRUPTED_MSG = "执行已中断（进程重启或任务丢失），系统已自动回收，请重新运行";
+
     private final AiEvalRunMapper runMapper;
     private final AiEvalDatasetMapper datasetMapper;
     private final AiEvalCaseMapper caseMapper;
     private final EvalRunner evalRunner;
+    private final EvalTaskRegistry taskRegistry;
     private final TaskExecutor taskExecutor;
 
     public AiEvalRunServiceImpl(AiEvalRunMapper runMapper,
                                 AiEvalDatasetMapper datasetMapper,
                                 AiEvalCaseMapper caseMapper,
                                 EvalRunner evalRunner,
+                                EvalTaskRegistry taskRegistry,
                                 @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor) {
         this.runMapper = runMapper;
         this.datasetMapper = datasetMapper;
         this.caseMapper = caseMapper;
         this.evalRunner = evalRunner;
+        this.taskRegistry = taskRegistry;
         this.taskExecutor = taskExecutor;
     }
 
@@ -64,9 +79,8 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
         if (dataset == null) {
             throw new ServiceException("数据集不存在：" + datasetId);
         }
-        if (runMapper.countRunningByDatasetId(datasetId) > 0) {
-            throw new ServiceException("该数据集有正在执行的评测，请等待完成后再试");
-        }
+        // 先回收再判重：否则上次进程留下的 running 会让这个数据集永久无法触发
+        ensureNoActiveRun(datasetId);
         long caseCount = caseMapper.countEnabledByDatasetId(datasetId);
         if (caseCount == 0) {
             throw new ServiceException("数据集下没有可用用例，请先添加用例");
@@ -91,10 +105,78 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
         runMapper.insert(run);
 
         Long runId = run.getRunId();
-        taskExecutor.execute(() -> execute(runId, userContext));
+        // 先登记再提交：提交成功后执行线程才能看到取消标志，提交失败也能立刻摘牌
+        taskRegistry.register(runId);
+        try {
+            taskExecutor.execute(() -> execute(runId, userContext));
+        } catch (RuntimeException e) {
+            taskRegistry.unregister(runId);
+            runMapper.markInterrupted(runId, EvalRunStatus.FAILED.getCode(),
+                "任务提交失败：" + e.getMessage(), LocalDateTime.now());
+            log.error("评测任务提交失败 runId={}", runId, e);
+            throw new ServiceException("评测任务提交失败，请稍后重试");
+        }
         log.info("触发评测 runId={} datasetId={} 用例数={} userId={}",
             runId, datasetId, caseCount, userContext.userId());
         return runId;
+    }
+
+    @Override
+    public Boolean cancel(Long runId) {
+        AiEvalRun run = runMapper.selectById(runId);
+        if (run == null) {
+            throw new ServiceException("评测批次不存在：" + runId);
+        }
+        if (!EvalRunStatus.RUNNING.is(run.getStatus())) {
+            throw new ServiceException("该批次已结束，无需取消");
+        }
+        if (taskRegistry.cancel(runId)) {
+            // 执行线程会在当前用例跑完后落库，页面刷新即可看到「已取消」
+            return true;
+        }
+        // 没有对应任务，说明是上次进程遗留或任务从未启动，直接收尾即可
+        runMapper.markInterrupted(runId, EvalRunStatus.CANCELLED.getCode(),
+            "已取消（执行上下文已不存在）", LocalDateTime.now());
+        log.warn("取消无执行上下文的批次 runId={}", runId);
+        return true;
+    }
+
+    @Override
+    public int recoverInterrupted() {
+        List<AiEvalRun> running = runMapper.selectRunningList();
+        if (running.isEmpty()) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now();
+        int recovered = 0;
+        for (AiEvalRun run : running) {
+            if (taskRegistry.isActive(run.getRunId())) {
+                continue;
+            }
+            runMapper.markInterrupted(run.getRunId(), EvalRunStatus.FAILED.getCode(), INTERRUPTED_MSG, now);
+            recovered++;
+        }
+        if (recovered > 0) {
+            log.warn("回收上次进程遗留的评测批次 {} 个", recovered);
+        }
+        return recovered;
+    }
+
+    /**
+     * 确保数据集下没有本进程正在执行的批次，顺带回收残留
+     *
+     * @param datasetId 数据集ID
+     */
+    private void ensureNoActiveRun(Long datasetId) {
+        List<AiEvalRun> running = runMapper.selectRunningByDatasetId(datasetId);
+        for (AiEvalRun run : running) {
+            if (taskRegistry.isActive(run.getRunId())) {
+                throw new ServiceException("该数据集有正在执行的评测，请等待完成或先取消");
+            }
+            runMapper.markInterrupted(run.getRunId(), EvalRunStatus.FAILED.getCode(),
+                INTERRUPTED_MSG, LocalDateTime.now());
+            log.warn("回收残留的评测批次 runId={} datasetId={}", run.getRunId(), datasetId);
+        }
     }
 
     /**
