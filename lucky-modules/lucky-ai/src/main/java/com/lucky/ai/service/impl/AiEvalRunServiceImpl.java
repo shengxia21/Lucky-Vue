@@ -1,6 +1,7 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lucky.ai.config.AiEvalExecutorConfig;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.AiEvalRun;
 import com.lucky.ai.domain.bo.AiEvalRunBo;
@@ -30,6 +31,10 @@ import java.util.List;
  * 触发评测时先落一个 running 批次再异步执行，页面可以立刻拿到批次ID去轮询进度，
  * 不必等待整批跑完才响应。
  * <p>
+ * 任务提交到 {@link AiEvalExecutorConfig} 定义的独立线程池，而不是 Spring Boot 默认的
+ * {@code applicationTaskExecutor}：评测是分钟级批量任务，与智能体对话共用线程池会让
+ * 跑批期间的对话请求排队，表现为「点了没反应且没有报错」。
+ * <p>
  * 运行态的自愈分三层，缺一层都会留下「永远运行中」的死记录：
  * 1. 提交失败：线程池拒绝时立刻收尾，不留 running；
  * 2. 启动回收：上次进程崩溃留下的 running 在应用启动时统一置为失败；
@@ -58,7 +63,7 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
                                 AiEvalCaseMapper caseMapper,
                                 EvalRunner evalRunner,
                                 EvalTaskRegistry taskRegistry,
-                                @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor) {
+                                @Qualifier(AiEvalExecutorConfig.EXECUTOR_BEAN) TaskExecutor taskExecutor) {
         this.runMapper = runMapper;
         this.datasetMapper = datasetMapper;
         this.caseMapper = caseMapper;
