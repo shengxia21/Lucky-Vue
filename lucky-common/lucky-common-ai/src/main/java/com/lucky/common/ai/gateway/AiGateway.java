@@ -36,6 +36,10 @@ import java.util.function.Consumer;
  * <p>
  * 所有模型调用的唯一入口，统一承担三件事：按优先级降级、用量计量、异常收敛。
  * 业务层不应直接使用 {@link ChatModel}，否则计量会漏。
+ * <p>
+ * 调用前校验（{@link AiCallGuard}）覆盖三条链路：{@link #chat}、{@link #stream}、
+ * {@link #embedding}。此外 AiServices 会自行持有模型实例、不经过本类的 chat/stream，
+ * 那条链路通过 {@link #checkGuard} 显式复用同一套校验，避免「只在网关里拦」的漏口。
  *
  * @author lucky
  */
@@ -64,7 +68,7 @@ public class AiGateway {
         if (chain == null || chain.isEmpty()) {
             throw new AiException("没有可用的模型配置");
         }
-        invokeGuards(context);
+        checkGuard(context);
         ChatRequest request = ChatRequest.builder().messages(messages).build();
         RuntimeException lastError = null;
         for (ModelConfig config : chain) {
@@ -124,7 +128,7 @@ public class AiGateway {
             return;
         }
         try {
-            invokeGuards(context);
+            checkGuard(context);
         } catch (Exception e) {
             onError.accept(e);
             return;
@@ -133,9 +137,20 @@ public class AiGateway {
     }
 
     /**
-     * 执行调用前校验，任一不通过即中断
+     * 执行调用前校验，任一不通过即抛出
+     * <p>
+     * 除了本类的 chat / stream / embedding，AiServices 链路也会在每轮模型调用前调用这里：
+     * 那条链路由框架驱动模型实例，绕过了本类的方法，若不复用同一处校验，配额与风控
+     * 在最核心的智能体场景里就是失效的。
+     * <p>
+     * 上下文为空时直接放行：这类调用没有归属主体，配额无从判定，按系统内部任务处理。
+     *
+     * @param context 调用上下文，可为空
      */
-    private void invokeGuards(AiCallContext context) {
+    public void checkGuard(AiCallContext context) {
+        if (context == null || guards.isEmpty()) {
+            return;
+        }
         for (AiCallGuard guard : guards) {
             guard.beforeCall(context);
         }
@@ -205,6 +220,8 @@ public class AiGateway {
         if (texts == null || texts.isEmpty()) {
             return new EmbeddingResult(List.of(), 0, 0L);
         }
+        // 向量化同样消耗 Token，索引与检索前都要过校验，否则这条链路是配额的漏口
+        checkGuard(context);
         int size = batchSize > 0 ? batchSize : texts.size();
         EmbeddingModel model = factory.embedding(config);
         long start = System.currentTimeMillis();

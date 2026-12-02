@@ -1,5 +1,7 @@
 package com.lucky.ai.agent.support;
 
+import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.support.AiUserContext;
 import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.common.ai.gateway.AiGateway;
@@ -36,6 +38,10 @@ import java.util.Set;
  * <p>
  * 同时把每一轮模型调用的 Token 用量交给 {@link AiGateway} 记账——
  * AiServices 链路不经过网关的 chat/stream 方法，不补这一步调用日志会整段缺失。
+ * <p>
+ * 记账之外还要补「调用前校验」：配额、风控都挂在 {@code AiCallGuard} 上，
+ * 而守卫原本只在网关方法里执行，AiServices 自己驱动模型实例就绕过去了。
+ * 因此每轮 doChat 之前都调用 {@link AiGateway#checkGuard}，超限即中止本轮。
  *
  * @author lucky
  */
@@ -87,6 +93,16 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
     @Override
     public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
         ContextSnapshot snapshot = ContextSnapshot.capture();
+        AiCallContext callContext = resolveCallContext(snapshot);
+        try {
+            // 每轮模型调用前都过一遍校验：智能体的多轮工具调用会反复消耗 Token，
+            // 只在会话开始时校验一次，长任务依旧能把额度跑穿
+            gateway.checkGuard(callContext);
+        } catch (Exception e) {
+            log.warn("智能体调用前校验未通过 model={} reason={}", config.modelKey(), e.getMessage());
+            handler.onError(e);
+            return;
+        }
         long start = System.currentTimeMillis();
         delegate.doChat(request, new StreamingChatResponseHandler() {
 
@@ -132,13 +148,13 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
 
             @Override
             public void onCompleteResponse(ChatResponse response) {
-                record(snapshot, response, start, true, null);
+                record(callContext, response, start, true, null);
                 snapshot.run(() -> handler.onCompleteResponse(response));
             }
 
             @Override
             public void onError(Throwable error) {
-                record(snapshot, null, start, false, error.getMessage());
+                record(callContext, null, start, false, error.getMessage());
                 snapshot.run(() -> handler.onError(error));
             }
         });
@@ -147,14 +163,31 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
     /**
      * 记录单轮模型调用，失败只记日志，不影响对话
      */
-    private void record(ContextSnapshot snapshot, ChatResponse response, long start,
+    private void record(AiCallContext callContext, ChatResponse response, long start,
                         boolean success, String errorMsg) {
         try {
-            gateway.record(config, snapshot.callContext(),
+            gateway.record(config, callContext,
                 response == null ? null : response.tokenUsage(), start, success, errorMsg);
         } catch (Exception e) {
             log.debug("智能体调用计量失败 model={} reason={}", config.modelKey(), e.getMessage());
         }
+    }
+
+    /**
+     * 解析本轮的调用上下文
+     * <p>
+     * 正常情况下由业务侧在当前线程绑定（智能体对话与评测都会先 set）。
+     * 未绑定时用线程内的用户快照补一份，而不是留空——留空会让校验与记账一起被跳过，
+     * 退化成「看不见的漏口」。补出来的上下文没有既有 traceId，只能按轮次各生成一个。
+     */
+    private AiCallContext resolveCallContext(ContextSnapshot snapshot) {
+        if (snapshot.callContext() != null) {
+            return snapshot.callContext();
+        }
+        AiUserContext userContext = snapshot.userContext();
+        return AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.CHAT,
+            userContext == null ? null : userContext.userId(),
+            userContext == null ? null : userContext.deptId());
     }
 
     /**
