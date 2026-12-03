@@ -151,10 +151,15 @@ public class DocumentIndexService {
     private void markStatus(AiDocument document, DocParseStatus status, String errorMsg,
                             Integer chunkCount, Integer charCount) {
         document.setParseStatus(status.getCode());
-        if (errorMsg != null) {
+        if (errorMsg != null && !errorMsg.isBlank()) {
             document.setErrorMsg(errorMsg.length() > ERROR_MSG_MAX_LENGTH
                 ? errorMsg.substring(0, ERROR_MSG_MAX_LENGTH) : errorMsg);
-        } else if (status == DocParseStatus.READY) {
+        } else if (status == DocParseStatus.FAILED) {
+            // 异常没有 message 时也要给出可读原因，避免列表里只显示「失败」而无法排查
+            document.setErrorMsg("解析失败，未返回具体原因");
+        } else {
+            // 重新解析进入「解析中」或成功「已就绪」时，必须清掉上一次的失败原因，
+            // 否则页面会一直挂着旧错误（updateById 需要 errorMsg 声明 ALWAYS 才能写 NULL）
             document.setErrorMsg(null);
         }
         if (chunkCount != null) {
