@@ -28,6 +28,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -94,6 +95,7 @@ public class EvalTargetInvoker {
             references.stream().map(chunk -> String.valueOf(chunk.docId())).distinct().toList(),
             references.stream().map(RetrievedChunk::docName).distinct().toList(),
             totalTokensOf(context.traceId()),
+            costOf(context.traceId()),
             null
         );
     }
@@ -144,7 +146,8 @@ public class EvalTargetInvoker {
         if (errorRef.get() != null) {
             throw new ServiceException("智能体执行失败：" + errorRef.get().getMessage());
         }
-        return new EvalAnswer(buffer.toString(), List.of(), List.of(), totalTokensOf(context.traceId()), null);
+        return new EvalAnswer(buffer.toString(), List.of(), List.of(),
+            totalTokensOf(context.traceId()), costOf(context.traceId()), null);
     }
 
     /**
@@ -153,14 +156,16 @@ public class EvalTargetInvoker {
     private EvalAnswer invokeChat(AiEvalDataset dataset, String question) {
         String scene = StringUtils.isBlank(dataset.getScene()) ? AiScenes.CHAT : dataset.getScene();
         List<ModelConfig> chain = modelResolver.resolveChain(scene);
+        AiCallContext context = callContext(scene);
         ChatResult result = aiGateway.chat(
             chain,
             List.of(UserMessage.from(question)),
-            callContext(scene)
+            context
         );
         return new EvalAnswer(
             result.text(), List.of(), List.of(),
-            result.promptTokens() + result.completionTokens(), null
+            result.promptTokens() + result.completionTokens(),
+            costOf(context.traceId()), null
         );
     }
 
@@ -188,6 +193,18 @@ public class EvalTargetInvoker {
      */
     private int totalTokensOf(String traceId) {
         return (int) logMapper.sumTokensByTraceId(traceId);
+    }
+
+    /**
+     * 汇总一次用例的成本
+     * <p>
+     * 与 Token 同源：成本随调用日志按条落库，这里按 traceId 相加，
+     * 因此检索向量化、多轮工具调用的花费都不会漏。
+     *
+     * @param traceId 链路标识
+     */
+    private BigDecimal costOf(String traceId) {
+        return logMapper.sumCostByTraceId(traceId);
     }
 
 }

@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,7 +82,33 @@ class EvalRunnerTest {
         assertThat(run.getFailCount()).isZero();
         assertThat(run.getPassRate()).isEqualByComparingTo("100.00");
         assertThat(run.getErrorMsg()).isNull();
+        // 没有配置期望文档的用例时，引用命中率应为空而不是 0%——「没有样本」和「一条都没命中」不是一回事
+        assertThat(run.getDocCaseCount()).isZero();
+        assertThat(run.getDocHitRate()).isNull();
         verify(resultMapper, times(2)).insert(any(AiEvalResult.class));
+    }
+
+    @Test
+    @DisplayName("引用命中率只统计配置了期望文档的用例，成本按用例累加")
+    void aggregatesDocHitRateAndCost() {
+        AiEvalCase withDoc = evalCase(1L);
+        withDoc.setExpectDocIds("102");
+        AiEvalCase anotherWithDoc = evalCase(2L);
+        anotherWithDoc.setExpectDocIds("103");
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(dataset());
+        when(caseMapper.selectEnabledByDatasetId(DATASET_ID)).thenReturn(List.of(withDoc, anotherWithDoc));
+        when(targetInvoker.invoke(any(), anyString())).thenReturn(
+            answerWithDocs("订单已发货", List.of("102"), "0.002"),
+            answerWithDocs("订单已发货", List.of("999"), "0.004"));
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getDocCaseCount()).isEqualTo(2);
+        assertThat(run.getDocHitCount()).isEqualTo(1);
+        assertThat(run.getDocHitRate()).isEqualByComparingTo("50.00");
+        assertThat(run.getTotalCost()).isEqualByComparingTo("0.006");
     }
 
     @Test
@@ -174,7 +201,11 @@ class EvalRunnerTest {
     }
 
     private EvalAnswer answer(String text) {
-        return new EvalAnswer(text, List.of(), List.of(), 10, null);
+        return new EvalAnswer(text, List.of(), List.of(), 10, BigDecimal.ZERO, null);
+    }
+
+    private EvalAnswer answerWithDocs(String text, List<String> docIds, String cost) {
+        return new EvalAnswer(text, docIds, List.of("员工手册"), 10, new BigDecimal(cost), null);
     }
 
 }

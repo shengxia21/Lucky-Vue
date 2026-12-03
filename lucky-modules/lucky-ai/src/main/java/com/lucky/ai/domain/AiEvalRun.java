@@ -75,6 +75,26 @@ public class AiEvalRun implements Serializable {
     private Long totalTokens;
 
     /**
+     * 累计成本（元）
+     */
+    private BigDecimal totalCost;
+
+    /**
+     * 配置了期望文档的用例数，作为引用命中率的分母
+     */
+    private Integer docCaseCount;
+
+    /**
+     * 引用命中期望文档的用例数
+     */
+    private Integer docHitCount;
+
+    /**
+     * 引用命中率（百分比），没有配置期望文档的用例时为空
+     */
+    private BigDecimal docHitRate;
+
+    /**
      * 状态（running/finished/failed）
      */
     private String status;

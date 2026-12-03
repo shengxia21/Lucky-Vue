@@ -11,6 +11,7 @@ import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +49,7 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         List<Map<String, Object>> rows = this.selectMaps(buildConditions(bo)
             .selectCountAll("total")
             .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
+            .selectSum(AiInvocationLog::getCost, "total_cost")
             .selectAvg(AiInvocationLog::getLatencyMs, "avg_latency")
             .build());
         Map<String, Object> row = rows.isEmpty() ? Map.of() : rows.get(0);
@@ -62,6 +64,7 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         statistics.put("successCount", success);
         statistics.put("failCount", Math.max(0, total - success));
         statistics.put("totalTokens", longOf(row.get("total_tokens")));
+        statistics.put("totalCost", BigDecimal.ZERO.add(decimalOf(row.get("total_cost"))));
         statistics.put("avgLatency", Math.round(doubleOf(row.get("avg_latency"))));
         return statistics;
     }
@@ -91,6 +94,30 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
     }
 
     /**
+     * 汇总某条链路的成本
+     * <p>
+     * 与 {@link #sumTokensByTraceId} 同样按 traceId 聚合：一次评测用例可能包含检索向量化与
+     * 多轮工具调用，成本分散在多条日志里，只有汇总才能得到真实单次花费。
+     *
+     * @param traceId 链路标识
+     * @return 成本合计（元），无记录时为 0
+     */
+    default BigDecimal sumCostByTraceId(String traceId) {
+        if (StringUtils.isBlank(traceId)) {
+            return BigDecimal.ZERO;
+        }
+        List<Object> values = this.selectObjs(QueryBuilder.lambda(AiInvocationLog.class)
+            .selectSum(AiInvocationLog::getCost)
+            .eq(AiInvocationLog::getTraceId, traceId)
+            .build());
+        if (CollUtil.isEmpty(values) || values.get(0) == null) {
+            return BigDecimal.ZERO;
+        }
+        Object value = values.get(0);
+        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
+    }
+
+    /**
      * 统一的筛选条件，列表与统计共用，避免两边条件写歪导致「列表和汇总对不上」
      */
     private LambdaQueryBuilder<AiInvocationLog> buildConditions(AiInvocationLogBo bo) {
@@ -111,6 +138,13 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
 
     private static double doubleOf(Object value) {
         return value instanceof Number number ? number.doubleValue() : 0D;
+    }
+
+    private static BigDecimal decimalOf(Object value) {
+        if (value == null) {
+            return BigDecimal.ZERO;
+        }
+        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
     }
 
 }

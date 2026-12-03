@@ -74,6 +74,10 @@ public class EvalRunner {
             int passCount = 0;
             long totalLatency = 0;
             long totalTokens = 0;
+            BigDecimal totalCost = BigDecimal.ZERO;
+            // 引用命中率的分母只算「配置了期望文档」的用例，否则没有期望文档的用例会把命中率稀释成无意义的值
+            int docCaseCount = 0;
+            int docHitCount = 0;
             boolean cancelled = false;
             for (AiEvalCase evalCase : cases) {
                 if (taskRegistry.isCancelled(runId)) {
@@ -96,8 +100,15 @@ public class EvalRunner {
                 if (score.passed()) {
                     passCount++;
                 }
+                if (StringUtils.isNotBlank(evalCase.getExpectDocIds())) {
+                    docCaseCount++;
+                    if (!score.hitDocIds().isEmpty()) {
+                        docHitCount++;
+                    }
+                }
                 totalLatency += latency;
                 totalTokens += answer.totalTokens();
+                totalCost = totalCost.add(answer.cost() == null ? BigDecimal.ZERO : answer.cost());
             }
 
             run.setTotalCount(cases.size());
@@ -107,6 +118,10 @@ public class EvalRunner {
             run.setPassRate(executed == 0 ? BigDecimal.ZERO : rateOf(passCount, executed));
             run.setAvgLatencyMs(executed == 0 ? 0L : totalLatency / executed);
             run.setTotalTokens(totalTokens);
+            run.setTotalCost(totalCost);
+            run.setDocCaseCount(docCaseCount);
+            run.setDocHitCount(docHitCount);
+            run.setDocHitRate(docCaseCount == 0 ? null : rateOf(docHitCount, docCaseCount));
             run.setStatus(cancelled ? EvalRunStatus.CANCELLED.getCode() : EvalRunStatus.FINISHED.getCode());
             if (cancelled) {
                 run.setErrorMsg("已取消，执行 " + executed + " / " + cases.size() + " 条用例");
@@ -116,7 +131,8 @@ public class EvalRunner {
             if (cancelled) {
                 log.info("评测已取消 runId={} 执行 {}/{}", runId, executed, cases.size());
             } else {
-                log.info("评测完成 runId={} 通过 {}/{}", runId, passCount, cases.size());
+                log.info("评测完成 runId={} 通过 {}/{}{}", runId, passCount, cases.size(),
+                    docCaseCount == 0 ? "" : "，引用命中 " + docHitCount + "/" + docCaseCount);
             }
         } catch (Exception e) {
             log.error("评测执行失败 runId={}", runId, e);
@@ -154,6 +170,7 @@ public class EvalRunner {
         result.setHitDocIds(joinLimited(score.hitDocIds()));
         result.setLatencyMs(latency);
         result.setTotalTokens(answer.totalTokens());
+        result.setCost(answer.cost() == null ? BigDecimal.ZERO : answer.cost());
         result.setErrorMsg(truncate(answer.error(), EvalLimits.ERROR_MAX_LENGTH));
         result.setCreateTime(LocalDateTime.now());
         resultMapper.insert(result);

@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -77,6 +78,11 @@ public class AiInvocationLog implements Serializable {
      * 总Token
      */
     private Integer totalTokens;
+
+    /**
+     * 成本（元），按模型单价与本次 Token 计算
+     */
+    private BigDecimal cost;
 
     /**
      * 耗时（毫秒）

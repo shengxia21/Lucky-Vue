@@ -95,6 +95,11 @@ public class AiEvalResult implements Serializable {
     private Integer totalTokens;
 
     /**
+     * 本条成本（元）
+     */
+    private BigDecimal cost;
+
+    /**
      * 失败原因，单条执行异常时写入
      */
     private String errorMsg;

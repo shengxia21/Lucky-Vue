@@ -6,6 +6,7 @@ import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
 import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
+import com.lucky.ai.quota.ModelPriceCache;
 import com.lucky.ai.service.IAiInvocationLogService;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.spi.AiUsageSink;
@@ -33,6 +34,7 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
     private static final int ERROR_MSG_MAX_LENGTH = 1000;
 
     private final AiInvocationLogMapper logMapper;
+    private final ModelPriceCache modelPriceCache;
 
     @Override
     public void accept(AiUsage usage) {
@@ -48,6 +50,8 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
             entity.setPromptTokens(usage.promptTokens());
             entity.setCompletionTokens(usage.completionTokens());
             entity.setTotalTokens(usage.totalTokens());
+            // 成本随日志一起落库：审计页能看到单次花费，评测也能按 traceId 汇出单条用例的成本
+            entity.setCost(modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens()));
             entity.setLatencyMs(usage.latencyMs());
             entity.setStatus(AiInvocationStatus.of(usage.success()).getCode());
             entity.setErrorMsg(truncate(usage.errorMsg()));
