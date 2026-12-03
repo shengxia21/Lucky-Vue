@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.config.AiChatExecutorConfig;
 import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.constant.SseEvents;
 import com.lucky.ai.agent.support.ToolExecutionContext;
@@ -27,12 +28,17 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 智能体对话服务实现
  * <p>
  * 智能体调用是同步阻塞的（工具可能多轮调用），因此放到独立线程执行，
  * 主线程立即返回 SSE 连接，再把过程事件推给前端。
+ * <p>
+ * 线程池与后台任务隔离（见 {@link AiChatExecutorConfig}）：对话是用户在前台等的任务，
+ * 不能被文档索引、评测这类批处理挤占；并发用尽时直接以 SSE 错误事件告知，
+ * 而不是让用户对着「思考中」无限等待。
  * <p>
  * 工具执行的线程与对话线程一致，这也是 {@link ToolExecutionContext} 采用
  * ThreadLocal 传参的前提。
@@ -45,6 +51,11 @@ public class AgentChatServiceImpl implements IAgentChatService {
 
     private static final long SSE_TIMEOUT_MS = 10 * 60 * 1000L;
 
+    /**
+     * 并发额度用尽时返回给前端的提示
+     */
+    private static final String BUSY_MESSAGE = "当前使用人数较多，请稍后重试";
+
     private final AiAgentMapper agentMapper;
     private final AgentRuntime agentRuntime;
     private final TaskExecutor taskExecutor;
@@ -52,7 +63,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
 
     public AgentChatServiceImpl(AiAgentMapper agentMapper,
                                 AgentRuntime agentRuntime,
-                                @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
+                                @Qualifier(AiChatExecutorConfig.EXECUTOR_BEAN) TaskExecutor taskExecutor,
                                 ResourceGrantChecker resourceGrantChecker) {
         this.agentMapper = agentMapper;
         this.agentRuntime = agentRuntime;
@@ -70,7 +81,15 @@ public class AgentChatServiceImpl implements IAgentChatService {
         emitter.onTimeout(emitter::complete);
         emitter.onError(e -> log.warn("智能体 SSE 异常 traceId={}", traceId, e));
 
-        taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage(), userContext));
+        try {
+            taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage(), userContext));
+        } catch (RejectedExecutionException e) {
+            // 并发额度用尽：必须给出明确提示并结束连接。
+            // 若放任排队，用户会一直停在「思考中」，比直接拒绝体验更差。
+            log.warn("对话并发已满，拒绝请求 traceId={} agent={}", traceId, agent.getAgentCode());
+            send(emitter, SseEvents.ERROR, Map.of("message", BUSY_MESSAGE));
+            emitter.complete();
+        }
         return emitter;
     }
 

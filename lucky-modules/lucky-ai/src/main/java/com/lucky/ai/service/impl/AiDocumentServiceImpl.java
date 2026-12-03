@@ -27,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * AI 知识库文档服务实现
@@ -91,7 +92,7 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             throw new ServiceException("文件读取失败：" + e.getMessage());
         }
 
-        documentIndexService.indexAsync(document.getDocId());
+        submitIndex(document.getDocId());
         return true;
     }
 
@@ -102,8 +103,32 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             throw new ServiceException("文档不存在");
         }
         requireVisible(document.getKbId());
-        documentIndexService.indexAsync(docId);
+        submitIndex(docId);
         return true;
+    }
+
+    /**
+     * 提交异步索引
+     * <p>
+     * 索引跑在独立的后台池上（1 核 + 50 队列），队列满说明解析任务已积压。
+     * 这时不能留一条永远「待解析」的记录：把文档标成失败并给出可重试的提示，
+     * 用户在列表里能看到原因，点「重新解析」即可重来。
+     *
+     * @param docId 文档ID
+     */
+    private void submitIndex(Long docId) {
+        try {
+            documentIndexService.indexAsync(docId);
+        } catch (RejectedExecutionException e) {
+            log.warn("索引队列已满，文档暂不解析 docId={}", docId);
+            // 只更新状态字段，避免把整行覆盖成空值（updateById 默认跳过 null）
+            AiDocument patch = new AiDocument();
+            patch.setDocId(docId);
+            patch.setParseStatus(DocParseStatus.FAILED.getCode());
+            patch.setErrorMsg("索引队列繁忙，请稍后重新解析");
+            documentMapper.updateById(patch);
+            throw new ServiceException("索引队列繁忙，请稍后重试");
+        }
     }
 
     @Override

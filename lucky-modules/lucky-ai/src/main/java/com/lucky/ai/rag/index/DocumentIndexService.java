@@ -1,6 +1,7 @@
 package com.lucky.ai.rag.index;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.lucky.ai.config.AiIndexExecutorConfig;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.enums.DocParseStatus;
@@ -50,8 +51,10 @@ public class DocumentIndexService {
 
     /**
      * 异步索引，供上传接口调用
+     * <p>
+     * 走独立的 {@code aiIndexExecutor}：索引是分钟级批处理，不能和智能体对话抢线程。
      */
-    @Async
+    @Async(AiIndexExecutorConfig.EXECUTOR_BEAN)
     public void indexAsync(Long docId) {
         index(docId);
     }
