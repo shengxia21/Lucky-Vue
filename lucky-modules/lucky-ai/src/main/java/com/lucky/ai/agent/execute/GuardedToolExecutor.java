@@ -69,6 +69,14 @@ public class GuardedToolExecutor implements ToolExecutor {
 
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
+        // 用户已关闭页面：后续工具一律不执行。
+        // 尤其是写操作——没人会看到结果，却可能已经改动了业务数据。
+        ToolExecutionContext.Context context = ToolExecutionContext.get();
+        if (context != null && context.isCancelled()) {
+            log.info("对话已取消，跳过工具调用 tool={}", toolCode);
+            return "[已取消] 用户中断了本次对话，工具「" + nullSafe(toolName) + "」未执行。";
+        }
+
         ToolExecutionContext.emit(ToolEventTypes.CALL, toolCode, Map.of(
             "toolName", nullSafe(toolName),
             "arguments", nullSafe(request.arguments()),

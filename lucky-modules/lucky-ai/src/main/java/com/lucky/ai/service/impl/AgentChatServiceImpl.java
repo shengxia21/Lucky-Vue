@@ -2,10 +2,11 @@ package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.agent.support.ChatExecution;
+import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.config.AiChatExecutorConfig;
 import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.constant.SseEvents;
-import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.dto.AgentChatRequest;
 import com.lucky.ai.mapper.AiAgentMapper;
@@ -78,23 +79,34 @@ public class AgentChatServiceImpl implements IAgentChatService {
         AiUserContext userContext = AiUserContext.capture();
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
-        emitter.onTimeout(emitter::complete);
-        emitter.onError(e -> log.warn("智能体 SSE 异常 traceId={}", traceId, e));
+        ChatExecution execution = new ChatExecution();
+        // 连接断开或超时都要终止执行：否则用户已经关掉页面，服务端还在继续要 token、调工具
+        emitter.onTimeout(() -> {
+            log.warn("对话 SSE 超时，终止执行 traceId={}", traceId);
+            execution.cancel();
+            emitter.complete();
+        });
+        emitter.onError(e -> {
+            log.info("对话连接已断开，终止执行 traceId={} reason={}", traceId, e.getMessage());
+            execution.cancel();
+        });
 
         try {
-            taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage(), userContext));
+            taskExecutor.execute(() -> execute(emitter, agent, traceId, request.getMessage(), userContext, execution));
         } catch (RejectedExecutionException e) {
             // 并发额度用尽：必须给出明确提示并结束连接。
             // 若放任排队，用户会一直停在「思考中」，比直接拒绝体验更差。
             log.warn("对话并发已满，拒绝请求 traceId={} agent={}", traceId, agent.getAgentCode());
-            send(emitter, SseEvents.ERROR, Map.of("message", BUSY_MESSAGE));
+            send(emitter, SseEvents.ERROR, Map.of("message", BUSY_MESSAGE), null);
             emitter.complete();
         }
         return emitter;
     }
 
-    private void execute(SseEmitter emitter, AiAgent agent, String traceId, String message, AiUserContext userContext) {
+    private void execute(SseEmitter emitter, AiAgent agent, String traceId, String message,
+                         AiUserContext userContext, ChatExecution execution) {
         long startAt = System.currentTimeMillis();
+        execution.bind(Thread.currentThread());
         AiUserContext.set(userContext);
         AiCallContextHolder.set(AiCallContext.of(traceId,
             StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene(),
@@ -103,34 +115,59 @@ public class AgentChatServiceImpl implements IAgentChatService {
             traceId,
             agent.getAgentId(),
             agent.getAgentCode(),
-            event -> send(emitter, SseEvents.TOOL, toToolPayload(event))
+            event -> send(emitter, SseEvents.TOOL, toToolPayload(event), execution),
+            execution::isCancelled
         ));
         try {
+            // 断开发生在任务排队期间：此时没必要再启动一次模型调用
+            if (execution.isCancelled()) {
+                log.info("对话在开始前已取消 traceId={}", traceId);
+                return;
+            }
             send(emitter, SseEvents.START, Map.of(
                 "traceId", traceId,
                 "agentName", nullSafe(agent.getAgentName())
-            ));
+            ), execution);
             TokenStream stream = agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), message);
-            stream.onPartialResponse(token -> send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(token))))
+            stream.onPartialResponse(token -> {
+                    if (execution.isCancelled()) {
+                        return;
+                    }
+                    send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(token)), execution);
+                })
                 .onCompleteResponse(response -> {
+                    if (execution.isCancelled()) {
+                        return;
+                    }
                     send(emitter, SseEvents.DONE, Map.of(
                         "traceId", traceId,
                         "elapsedMs", System.currentTimeMillis() - startAt
-                    ));
+                    ), execution);
                     emitter.complete();
                 })
                 .onError(error -> {
+                    if (execution.isCancelled()) {
+                        log.info("对话已取消，忽略执行异常 traceId={} reason={}", traceId, error.getMessage());
+                        return;
+                    }
                     log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), error);
                     send(emitter, SseEvents.ERROR,
-                        Map.of("message", error.getMessage() == null ? "执行失败" : error.getMessage()));
+                        Map.of("message", error.getMessage() == null ? "执行失败" : error.getMessage()), execution);
                     emitter.complete();
                 })
                 .start();
         } catch (Exception e) {
+            if (execution.isCancelled()) {
+                log.info("对话已取消，忽略执行异常 traceId={} reason={}", traceId, e.getMessage());
+                return;
+            }
             log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), e);
-            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()));
+            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()), execution);
             emitter.complete();
         } finally {
+            execution.finish();
+            // 中断标志会留在复用的线程上，必须清掉，否则下一个任务可能带着中断状态启动
+            Thread.interrupted();
             ToolExecutionContext.clear();
             AiUserContext.clear();
             AiCallContextHolder.clear();
@@ -162,11 +199,23 @@ public class AgentChatServiceImpl implements IAgentChatService {
         return agent;
     }
 
-    private void send(SseEmitter emitter, String name, Object data) {
+    /**
+     * 推送 SSE 事件
+     * <p>
+     * 写失败基本只有一种原因：客户端已经断开。因此这里把「发送失败」当成断开信号，
+     * 立刻请求取消执行——否则异常被吞掉，onError 也不会触发，任务会一路跑完，
+     * 用户早已关掉页面，服务端还在继续消耗 token、调用工具。
+     *
+     * @param execution 执行句柄，拒绝并发等尚未开始的场景可传 null
+     */
+    private void send(SseEmitter emitter, String name, Object data, ChatExecution execution) {
         try {
             emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
         } catch (Exception e) {
-            log.debug("SSE 推送失败：{}", name);
+            log.debug("SSE 推送失败，判定连接已断开：{}", name);
+            if (execution != null) {
+                execution.cancel();
+            }
         }
     }
 

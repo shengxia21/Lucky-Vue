@@ -1,6 +1,7 @@
 package com.lucky.ai.agent.support;
 
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -28,9 +29,27 @@ public final class ToolExecutionContext {
      * @param agentId   智能体ID
      * @param agentCode 智能体编码
      * @param eventSink 事件回调，用于向 SSE 推送工具调用过程
+     * @param cancelled 取消信号，对话断开后为 true；无信号源时为空
      */
     public record Context(String traceId, Long agentId, String agentCode,
-                          Consumer<ToolEvent> eventSink) {
+                          Consumer<ToolEvent> eventSink, BooleanSupplier cancelled) {
+
+        /**
+         * 无取消信号源的构造：评测等不受用户断连影响的场景使用
+         */
+        public Context(String traceId, Long agentId, String agentCode, Consumer<ToolEvent> eventSink) {
+            this(traceId, agentId, agentCode, eventSink, null);
+        }
+
+        /**
+         * 对话是否已被取消
+         * <p>
+         * 用户关闭页面后不应再调用任何外部系统——尤其是写操作与高风险动作，
+         * 没有人会看到结果，却可能已经产生了副作用。
+         */
+        public boolean isCancelled() {
+            return cancelled != null && cancelled.getAsBoolean();
+        }
 
     }
 
