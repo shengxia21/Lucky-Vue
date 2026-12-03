@@ -85,6 +85,7 @@ public class AiModelServiceImpl implements IAiModelService {
         // 非法类型必须在落库前拦住：否则维度校验会被跳过，问题推迟到建知识库才暴露
         bo.setModelType(AiModelType.of(bo.getModelType()).getCode());
         checkDimension(bo);
+        normalizeByType(bo);
         AiModel entity = MapstructUtils.convert(bo, AiModel.class);
         return modelMapper.insert(entity) > 0;
     }
@@ -93,6 +94,7 @@ public class AiModelServiceImpl implements IAiModelService {
     public Boolean update(AiModelBo bo) {
         bo.setModelType(AiModelType.of(bo.getModelType()).getCode());
         checkDimension(bo);
+        normalizeByType(bo);
         AiModel entity = MapstructUtils.convert(bo, AiModel.class);
         boolean ok = modelMapper.updateById(entity) > 0;
         evictModels();
@@ -127,6 +129,27 @@ public class AiModelServiceImpl implements IAiModelService {
         }
         Map<Long, String> nameMap = providerMapper.selectProviderNameMap();
         list.forEach(vo -> vo.setProviderName(nameMap.get(vo.getProviderId())));
+    }
+
+    /**
+     * 按模型类型裁剪互斥字段
+     * <p>
+     * 页面上切换类型只会隐藏输入项，字段值仍留在表单里：新增向量模型时上下文、温度等
+     * 还带着对话模型的默认值，随表单一起提交就会被写进库；把已有模型从对话改为向量时，
+     * 旧的对话参数也会一直留在行里。这里统一按类型清空，保证一行只带它用得上的参数。
+     * 对应的实体字段声明了 ALWAYS 策略，置空才能真正落成 NULL。
+     */
+    private void normalizeByType(AiModelBo bo) {
+        if (AiModelType.EMBEDDING.is(bo.getModelType())) {
+            bo.setContextWindow(null);
+            bo.setMaxTokens(null);
+            bo.setTemperature(null);
+            bo.setSupportStream(null);
+            bo.setSupportTool(null);
+            bo.setSupportVision(null);
+            return;
+        }
+        bo.setDimension(null);
     }
 
     /**
