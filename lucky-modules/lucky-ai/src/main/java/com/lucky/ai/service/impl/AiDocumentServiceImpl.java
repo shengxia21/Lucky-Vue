@@ -1,6 +1,8 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.constant.AiScenes;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.domain.bo.AiDocumentBo;
@@ -11,10 +13,12 @@ import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.rag.index.DocumentIndexService;
 import com.lucky.ai.rag.storage.DocumentStorage;
 import com.lucky.ai.service.IAiDocumentService;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.ai.support.KbVisibilityScope;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
 import com.lucky.ai.vector.config.VectorProperties;
+import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.mybatis.core.page.PageQuery;
@@ -118,7 +122,7 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
      */
     private void submitIndex(Long docId) {
         try {
-            documentIndexService.indexAsync(docId);
+            documentIndexService.indexAsync(docId, indexContext());
         } catch (RejectedExecutionException e) {
             log.warn("索引队列已满，文档暂不解析 docId={}", docId);
             // 只更新状态字段，避免把整行覆盖成空值（updateById 默认跳过 null）
@@ -129,6 +133,18 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             documentMapper.updateById(patch);
             throw new ServiceException("索引队列繁忙，请稍后重试");
         }
+    }
+
+    /**
+     * 构造索引任务的调用上下文
+     * <p>
+     * 上传与重新解析都在请求线程发起，此时登录态还可读；真正的解析跑在后台池上，
+     * 那里读不到用户，向量化的调用日志会退化成匿名记录（user_id、dept_id 为空），
+     * 按用户统计用量时就会对不上。因此在这里抓一份用户快照，随任务带进异步线程。
+     */
+    private AiCallContext indexContext() {
+        AiUserContext user = AiUserContext.capture();
+        return AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.RAG, user.userId(), user.deptId());
     }
 
     @Override

@@ -16,6 +16,8 @@ import com.lucky.ai.vector.ChunkVector;
 import com.lucky.ai.vector.VectorSpace;
 import com.lucky.ai.vector.VectorStore;
 import com.lucky.ai.vector.config.VectorProperties;
+import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,10 +55,31 @@ public class DocumentIndexService {
      * 异步索引，供上传接口调用
      * <p>
      * 走独立的 {@code aiIndexExecutor}：索引是分钟级批处理，不能和智能体对话抢线程。
+     * <p>
+     * 登录态只存在于请求线程，后台线程读不到，因此由调用方把用户与部门随任务带进来，
+     * 在这里绑定到 {@link AiCallContextHolder}，向量化产生的调用日志才有归属。
+     * 用完必须清理：线程池会复用线程，残留上下文会让下一个任务串用上一个用户的身份。
+     *
+     * @param docId   文档ID
+     * @param context 请求线程抓取的调用上下文
      */
     @Async(AiIndexExecutorConfig.EXECUTOR_BEAN)
-    public void indexAsync(Long docId) {
-        index(docId);
+    public void indexAsync(Long docId, AiCallContext context) {
+        AiCallContext previous = AiCallContextHolder.get();
+        if (context != null) {
+            AiCallContextHolder.set(context);
+        }
+        try {
+            index(docId);
+        } finally {
+            if (context != null) {
+                if (previous == null) {
+                    AiCallContextHolder.clear();
+                } else {
+                    AiCallContextHolder.set(previous);
+                }
+            }
+        }
     }
 
     /**

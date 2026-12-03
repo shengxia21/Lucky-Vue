@@ -39,6 +39,12 @@ public class PgVectorStore implements VectorStore {
 
     private static final Pattern TABLE_NAME = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 
+    /**
+     * pgvector 的 HNSW 索引对 vector 类型最多支持 2000 维，超过时建索引会直接报错。
+     * 高维模型（如 2048 维）只能放弃索引走顺序扫描，否则整个集合初始化失败、知识库不可用。
+     */
+    private static final int HNSW_MAX_DIMENSION = 2000;
+
     private final VectorProperties properties;
     private final JdbcTemplate jdbcTemplate;
 
@@ -90,9 +96,17 @@ public class PgVectorStore implements VectorStore {
                 + "_kb ON " + space.collection() + " (kb_id)");
             jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
                 + "_doc ON " + space.collection() + " (doc_id)");
-            jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
-                + "_embedding ON " + space.collection()
-                + " USING hnsw (embedding vector_cosine_ops)");
+            if (space.dimension() <= HNSW_MAX_DIMENSION) {
+                jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
+                    + "_embedding ON " + space.collection()
+                    + " USING hnsw (embedding vector_cosine_ops)");
+            } else {
+                // 维度超限时不建向量索引：检索结果仍然正确，只是走顺序扫描。
+                // 这里不能抛异常，否则整张表都用不了；成本在检索耗时长体现，日志里给出可操作的提示。
+                log.warn("向量维度 {} 超过 HNSW 索引上限 {}，集合 {} 跳过向量索引，检索将走顺序扫描；"
+                        + "数据量大时建议改用不超过 {} 维的向量模型",
+                    space.dimension(), HNSW_MAX_DIMENSION, space.collection(), HNSW_MAX_DIMENSION);
+            }
             readySpaces.add(space.collection());
             log.info("向量集合初始化完成：{}（维度 {}）", space.collection(), space.dimension());
         }

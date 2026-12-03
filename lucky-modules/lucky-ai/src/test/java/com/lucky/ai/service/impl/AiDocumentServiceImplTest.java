@@ -66,7 +66,7 @@ class AiDocumentServiceImplTest {
     void marksFailedWhenIndexQueueRejects() {
         when(documentMapper.selectById(DOC_ID)).thenReturn(document());
         when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(new AiKnowledgeBase());
-        doThrow(new RejectedExecutionException("队列已满")).when(documentIndexService).indexAsync(DOC_ID);
+        doThrow(new RejectedExecutionException("队列已满")).when(documentIndexService).indexAsync(eq(DOC_ID), any());
 
         assertThatThrownBy(() -> documentService.reindex(DOC_ID))
             .isInstanceOf(ServiceException.class)
@@ -87,7 +87,7 @@ class AiDocumentServiceImplTest {
 
         assertThat(documentService.reindex(DOC_ID)).isTrue();
 
-        verify(documentIndexService).indexAsync(DOC_ID);
+        verify(documentIndexService).indexAsync(eq(DOC_ID), any());
         verify(documentMapper, org.mockito.Mockito.never()).updateById(any(AiDocument.class));
     }
 
