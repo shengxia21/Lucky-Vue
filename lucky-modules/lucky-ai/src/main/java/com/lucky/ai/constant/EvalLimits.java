@@ -30,6 +30,16 @@ public final class EvalLimits {
     public static final int KEYWORD_FIELD_MAX_LENGTH = 500;
 
     /**
+     * 期望关键词快照的最大长度，与用例表字段保持一致
+     */
+    public static final int EXPECT_KEYWORD_MAX_LENGTH = 1000;
+
+    /**
+     * 期望文档名称快照的最大长度
+     */
+    public static final int EXPECT_DOC_NAMES_MAX_LENGTH = 1000;
+
+    /**
      * 错误信息入库的最大长度
      */
     public static final int ERROR_MAX_LENGTH = 1000;

@@ -82,6 +82,31 @@ public class AiEvalResultVo implements Serializable {
     private String hitDocIds;
 
     /**
+     * 期望关键词快照
+     */
+    private String expectKeywords;
+
+    /**
+     * 禁止词快照
+     */
+    private String forbidKeywords;
+
+    /**
+     * 期望文档ID快照
+     */
+    private String expectDocIds;
+
+    /**
+     * 期望文档名称快照，与期望文档ID同序
+     */
+    private String expectDocNames;
+
+    /**
+     * 参考答案快照
+     */
+    private String referenceAnswer;
+
+    /**
      * 耗时（毫秒）
      */
     private Long latencyMs;

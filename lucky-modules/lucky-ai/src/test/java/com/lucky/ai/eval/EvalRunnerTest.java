@@ -9,6 +9,7 @@ import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalResultMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
+import com.lucky.ai.mapper.AiDocumentMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -52,6 +54,8 @@ class EvalRunnerTest {
     @Mock
     private AiEvalResultMapper resultMapper;
     @Mock
+    private AiDocumentMapper documentMapper;
+    @Mock
     private EvalTargetInvoker targetInvoker;
 
     private EvalTaskRegistry registry;
@@ -61,7 +65,7 @@ class EvalRunnerTest {
     @BeforeEach
     void setUp() {
         registry = new EvalTaskRegistry();
-        runner = new EvalRunner(runMapper, datasetMapper, caseMapper, resultMapper,
+        runner = new EvalRunner(runMapper, datasetMapper, caseMapper, resultMapper, documentMapper,
             targetInvoker, new EvalScorer(), registry);
     }
 
@@ -101,6 +105,7 @@ class EvalRunnerTest {
         when(targetInvoker.invoke(any(), anyString())).thenReturn(
             answerWithDocs("订单已发货", List.of("102"), "0.002"),
             answerWithDocs("订单已发货", List.of("999"), "0.004"));
+        when(documentMapper.selectDocNameMap(any())).thenReturn(Map.of(102L, "员工手册", 103L, "报销制度"));
 
         runner.execute(RUN_ID);
 
@@ -109,6 +114,13 @@ class EvalRunnerTest {
         assertThat(run.getDocHitCount()).isEqualTo(1);
         assertThat(run.getDocHitRate()).isEqualByComparingTo("50.00");
         assertThat(run.getTotalCost()).isEqualByComparingTo("0.006");
+
+        // 判定标准随结果留档：用例以后改了期望文档，历史明细仍能还原当时的条件
+        ArgumentCaptor<AiEvalResult> resultCaptor = ArgumentCaptor.forClass(AiEvalResult.class);
+        verify(resultMapper, times(2)).insert(resultCaptor.capture());
+        assertThat(resultCaptor.getAllValues().get(0).getExpectDocIds()).isEqualTo("102");
+        assertThat(resultCaptor.getAllValues().get(0).getExpectDocNames()).isEqualTo("员工手册");
+        assertThat(resultCaptor.getAllValues().get(1).getExpectDocNames()).isEqualTo("报销制度");
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalResultMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
+import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -21,7 +22,11 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 评测执行器
@@ -42,6 +47,7 @@ public class EvalRunner {
     private final AiEvalDatasetMapper datasetMapper;
     private final AiEvalCaseMapper caseMapper;
     private final AiEvalResultMapper resultMapper;
+    private final AiDocumentMapper documentMapper;
     private final EvalTargetInvoker targetInvoker;
     private final EvalScorer evalScorer;
     private final EvalTaskRegistry taskRegistry;
@@ -79,6 +85,8 @@ public class EvalRunner {
             int docCaseCount = 0;
             int docHitCount = 0;
             boolean cancelled = false;
+            // 同一批次内多条用例往往引用同一批文档，名称按批次缓存，避免每条用例查一次库
+            Map<Long, String> docNameCache = new HashMap<>();
             for (AiEvalCase evalCase : cases) {
                 if (taskRegistry.isCancelled(runId)) {
                     cancelled = true;
@@ -95,7 +103,7 @@ public class EvalRunner {
                 }
                 long latency = System.currentTimeMillis() - startAt;
                 EvalScore score = evalScorer.score(evalCase, answer);
-                saveResult(runId, evalCase, answer, score, latency);
+                saveResult(runId, evalCase, answer, score, latency, docNameCache);
                 executed++;
                 if (score.passed()) {
                     passCount++;
@@ -154,7 +162,8 @@ public class EvalRunner {
             .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
     }
 
-    private void saveResult(Long runId, AiEvalCase evalCase, EvalAnswer answer, EvalScore score, long latency) {
+    private void saveResult(Long runId, AiEvalCase evalCase, EvalAnswer answer, EvalScore score, long latency,
+                            Map<Long, String> docNameCache) {
         AiEvalResult result = new AiEvalResult();
         result.setResultId(IdWorker.getId());
         result.setRunId(runId);
@@ -168,6 +177,12 @@ public class EvalRunner {
         result.setMissKeywords(joinLimited(score.missKeywords()));
         result.setForbidHits(joinLimited(score.forbidHits()));
         result.setHitDocIds(joinLimited(score.hitDocIds()));
+        // 判定标准随结果一起留档：用例后续调整过关键词或期望文档，历史明细仍要能解释当时为什么没过
+        result.setExpectKeywords(truncate(evalCase.getExpectKeywords(), EvalLimits.EXPECT_KEYWORD_MAX_LENGTH));
+        result.setForbidKeywords(truncate(evalCase.getForbidKeywords(), EvalLimits.EXPECT_KEYWORD_MAX_LENGTH));
+        result.setExpectDocIds(truncate(evalCase.getExpectDocIds(), EvalLimits.KEYWORD_FIELD_MAX_LENGTH));
+        result.setExpectDocNames(buildExpectDocNames(evalCase.getExpectDocIds(), docNameCache));
+        result.setReferenceAnswer(truncate(evalCase.getReferenceAnswer(), EvalLimits.ANSWER_MAX_LENGTH));
         result.setLatencyMs(latency);
         result.setTotalTokens(answer.totalTokens());
         result.setCost(answer.cost() == null ? BigDecimal.ZERO : answer.cost());
@@ -181,6 +196,52 @@ public class EvalRunner {
             return null;
         }
         return truncate(String.join("、", answer.docNames()), EvalLimits.REFERENCES_MAX_LENGTH);
+    }
+
+    /**
+     * 期望文档名称快照
+     * <p>
+     * 明细要展示「期望文档里哪些被引用了」，只存 ID 的话文档删除后就成了数字。
+     * 名称与 ID 保持同序，前端按索引对应；查不到的文档用 #ID 兜底，不隐藏配置错误。
+     *
+     * @param expectDocIds  用例配置的期望文档ID，英文逗号分隔
+     * @param docNameCache  批次级名称缓存，避免多条用例重复查询同一批文档
+     */
+    private String buildExpectDocNames(String expectDocIds, Map<Long, String> docNameCache) {
+        List<Long> docIds = parseDocIds(expectDocIds);
+        if (docIds.isEmpty()) {
+            return null;
+        }
+        List<Long> missing = docIds.stream().filter(id -> !docNameCache.containsKey(id)).toList();
+        if (!missing.isEmpty()) {
+            Map<Long, String> loaded = documentMapper.selectDocNameMap(missing);
+            for (Long id : missing) {
+                // 文档已删除时也记住占位值，避免后续用例反复查同一个不存在的ID
+                docNameCache.put(id, loaded.getOrDefault(id, "#" + id));
+            }
+        }
+        String names = docIds.stream()
+            .map(docNameCache::get)
+            .collect(Collectors.joining(EvalLimits.KEYWORD_SEPARATOR));
+        return truncate(names, EvalLimits.EXPECT_DOC_NAMES_MAX_LENGTH);
+    }
+
+    private List<Long> parseDocIds(String expectDocIds) {
+        if (StringUtils.isBlank(expectDocIds)) {
+            return List.of();
+        }
+        List<Long> docIds = new ArrayList<>();
+        for (String item : expectDocIds.split(EvalLimits.KEYWORD_SEPARATOR)) {
+            try {
+                if (!item.isBlank()) {
+                    docIds.add(Long.parseLong(item.trim()));
+                }
+            } catch (NumberFormatException e) {
+                // 用例配置了非法ID时跳过，不能因为一个脏值让整条结果写不进去
+                log.warn("评测用例的期望文档ID非法，已跳过：{}", item);
+            }
+        }
+        return docIds;
     }
 
     private String joinLimited(List<String> values) {

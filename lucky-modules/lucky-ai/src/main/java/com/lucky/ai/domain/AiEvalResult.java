@@ -85,6 +85,33 @@ public class AiEvalResult implements Serializable {
     private String hitDocIds;
 
     /**
+     * 期望关键词快照
+     * <p>
+     * 判定标准必须和结果一起留档：用例后来改过关键词，历史明细仍要能解释「当时为什么没过」。
+     */
+    private String expectKeywords;
+
+    /**
+     * 禁止词快照
+     */
+    private String forbidKeywords;
+
+    /**
+     * 期望文档ID快照
+     */
+    private String expectDocIds;
+
+    /**
+     * 期望文档名称快照，与期望文档ID同序；文档被删除后明细仍可读
+     */
+    private String expectDocNames;
+
+    /**
+     * 参考答案快照，仅供人工比对
+     */
+    private String referenceAnswer;
+
+    /**
      * 耗时（毫秒）
      */
     private Long latencyMs;
