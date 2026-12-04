@@ -1,6 +1,7 @@
 package com.lucky.ai.controller;
 
 import com.lucky.common.core.domain.R;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -17,10 +18,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 这里用内存假数据替代，避免样板间依赖外部系统。
  * <p>
  * 注意：这是演示代码，没有真实业务逻辑与数据校验，不要接入生产。
+ * 默认不注册，仅当 {@code lucky.ai.demo.enabled=true} 时生效（dev 环境已开启），
+ * 避免生产环境暴露一个免登录的退款入口。
  *
  * @author lucky
  */
 @RestController
+@ConditionalOnProperty(prefix = "lucky.ai.demo", name = "enabled", havingValue = "true")
 @RequestMapping("/ai/demo")
 public class DemoOrderController {
 

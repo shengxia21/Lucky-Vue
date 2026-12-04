@@ -74,6 +74,21 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     @Override
     public Boolean update(AiQuotaBo bo) {
         AiQuota entity = MapstructUtils.convert(bo, AiQuota.class);
+        // 周期变更必须重算重置点：从「每月」改成「每日」后若沿用旧的月初时间，
+        // 这个配额要到下个月才第一次清零，等于日限额一直不生效
+        if (entity.getQuotaId() != null && entity.getPeriod() != null) {
+            QuotaPeriod period = QuotaPeriod.ofNullable(entity.getPeriod());
+            if (period == null) {
+                throw new ServiceException("配额周期非法：" + entity.getPeriod());
+            }
+            AiQuota existing = quotaMapper.selectById(entity.getQuotaId());
+            if (existing == null) {
+                throw new ServiceException("配额不存在：" + entity.getQuotaId());
+            }
+            if (!period.is(existing.getPeriod())) {
+                entity.setResetTime(period.nextResetTime(LocalDateTime.now()));
+            }
+        }
         return quotaMapper.updateById(entity) > 0;
     }
 

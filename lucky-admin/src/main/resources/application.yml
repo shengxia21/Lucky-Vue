@@ -117,6 +117,8 @@ security:
     - /error
     - /*/api-docs
     - /*/api-docs/**
+    # 样板间演示接口：控制器仅在 lucky.ai.demo.enabled=true 时注册，
+    # 生产默认关闭该开关，即使路径仍在排除列表也不会存在对应接口
     - /ai/demo/**
 
 # MyBatisPlus配置

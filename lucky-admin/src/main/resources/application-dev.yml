@@ -1,6 +1,9 @@
 --- # AI 能力配置（开发环境）
 lucky:
   ai:
+    # 样板间演示接口（/ai/demo/**），仅本地/开发环境开启；生产环境不要开
+    demo:
+      enabled: true
     # 知识库文档原始文件存放目录，相对应用启动目录
     rag:
       upload-dir: ./data/ai-docs
