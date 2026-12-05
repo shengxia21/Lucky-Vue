@@ -2,26 +2,26 @@ package com.lucky.ai.domain;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.lucky.common.mybatis.core.domain.BaseEntity;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
  * AI 评测运行批次 ai_eval_run
  * <p>
- * 追加型数据，保存数据集名称与目标类型快照，避免数据集改名或改配置后历史批次失真。
+ * 保存数据集名称与目标类型快照，避免数据集改名或改配置后历史批次失真。
+ * 批次在执行过程中会被反复更新进度，是有状态的业务记录，因此继承 BaseEntity，
+ * 审计字段与其他业务表保持一致：创建者即触发评测的用户，更新时间即最后一次进度写入时间。
  *
  * @author lucky
  */
 @Data
+@EqualsAndHashCode(callSuper = true)
 @TableName("ai_eval_run")
-public class AiEvalRun implements Serializable {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
+public class AiEvalRun extends BaseEntity {
 
     /**
      * 批次ID
@@ -113,20 +113,5 @@ public class AiEvalRun implements Serializable {
      * 结束时间
      */
     private LocalDateTime endTime;
-
-    /**
-     * 创建部门，即触发评测的用户所属部门
-     */
-    private Long createDept;
-
-    /**
-     * 创建者，触发评测的用户ID
-     */
-    private Long createBy;
-
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createTime;
 
 }

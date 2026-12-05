@@ -7,6 +7,8 @@ import com.lucky.ai.domain.AiEvalRun;
 import com.lucky.ai.domain.bo.AiEvalRunBo;
 import com.lucky.ai.domain.vo.AiEvalRunVo;
 import com.lucky.ai.enums.EvalRunStatus;
+import com.lucky.ai.enums.EvalTargetType;
+import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.eval.EvalRunner;
 import com.lucky.ai.eval.EvalTaskRegistry;
 import com.lucky.ai.mapper.AiEvalCaseMapper;
@@ -14,6 +16,8 @@ import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
 import com.lucky.ai.service.IAiEvalRunService;
 import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.support.KbAccessService;
+import com.lucky.ai.support.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.mybatis.core.page.PageQuery;
@@ -57,19 +61,25 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
     private final EvalRunner evalRunner;
     private final EvalTaskRegistry taskRegistry;
     private final TaskExecutor taskExecutor;
+    private final ResourceGrantChecker resourceGrantChecker;
+    private final KbAccessService kbAccessService;
 
     public AiEvalRunServiceImpl(AiEvalRunMapper runMapper,
                                 AiEvalDatasetMapper datasetMapper,
                                 AiEvalCaseMapper caseMapper,
                                 EvalRunner evalRunner,
                                 EvalTaskRegistry taskRegistry,
-                                @Qualifier(AiEvalExecutorConfig.EXECUTOR_BEAN) TaskExecutor taskExecutor) {
+                                @Qualifier(AiEvalExecutorConfig.EXECUTOR_BEAN) TaskExecutor taskExecutor,
+                                ResourceGrantChecker resourceGrantChecker,
+                                KbAccessService kbAccessService) {
         this.runMapper = runMapper;
         this.datasetMapper = datasetMapper;
         this.caseMapper = caseMapper;
         this.evalRunner = evalRunner;
         this.taskRegistry = taskRegistry;
         this.taskExecutor = taskExecutor;
+        this.resourceGrantChecker = resourceGrantChecker;
+        this.kbAccessService = kbAccessService;
     }
 
     @Override
@@ -84,6 +94,7 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
         if (dataset == null) {
             throw new ServiceException("数据集不存在：" + datasetId);
         }
+        assertTargetUsable(dataset);
         // 先回收再判重：否则上次进程留下的 running 会让这个数据集永久无法触发
         ensureNoActiveRun(datasetId);
         long caseCount = caseMapper.countEnabledByDatasetId(datasetId);
@@ -165,6 +176,26 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
             log.warn("回收上次进程遗留的评测批次 {} 个", recovered);
         }
         return recovered;
+    }
+
+    /**
+     * 校验当前账号能使用被测目标
+     * <p>
+     * 评测就是替发起人去调用被测的智能体或知识库，与直接对话没有区别。
+     * 不校验的话，持有评测权限就能绕过资源授权去用任意智能体，并从明细里读到它的回答。
+     * 知识库要同时过可见范围与资源授权两道闸门，所以按「检索时能否看到它」来判。
+     *
+     * @param dataset 数据集
+     */
+    private void assertTargetUsable(AiEvalDataset dataset) {
+        EvalTargetType type = EvalTargetType.ofNullable(dataset.getTargetType());
+        if (type == EvalTargetType.AGENT
+            && !resourceGrantChecker.canAccess(ResourceGrantType.AGENT, dataset.getAgentId())) {
+            throw new ServiceException("你没有使用该被测智能体的权限，无法发起评测，请联系管理员授权");
+        }
+        if (type == EvalTargetType.RAG && kbAccessService.visibleKnowledgeBases(dataset.getKbId()).isEmpty()) {
+            throw new ServiceException("你没有使用该被测知识库的权限，无法发起评测，请联系管理员授权");
+        }
     }
 
     /**

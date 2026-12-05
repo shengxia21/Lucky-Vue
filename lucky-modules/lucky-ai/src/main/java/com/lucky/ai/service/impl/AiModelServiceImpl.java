@@ -50,6 +50,7 @@ public class AiModelServiceImpl implements IAiModelService {
     public PageResult<AiModelVo> queryPage(AiModelBo bo, PageQuery pageQuery) {
         Page<AiModelVo> page = modelMapper.selectPageModelList(pageQuery.build(), bo);
         fillProviderName(page.getRecords());
+        fillGranted(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
@@ -129,6 +130,21 @@ public class AiModelServiceImpl implements IAiModelService {
         }
         Map<Long, String> nameMap = providerMapper.selectProviderNameMap();
         list.forEach(vo -> vo.setProviderName(nameMap.get(vo.getProviderId())));
+    }
+
+    /**
+     * 回填当前账号的使用授权结论
+     * <p>
+     * 管理列表按菜单权限看全量，资源授权只约束使用面，两者并行。
+     * 授权结论随行返回，页面才能明确区分「我能配置，但没被授权使用」。
+     */
+    private void fillGranted(List<AiModelVo> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Set<Long> granted = resourceGrantChecker.filterAccessible(
+            ResourceGrantType.MODEL, list.stream().map(AiModelVo::getModelId).toList());
+        list.forEach(vo -> vo.setGranted(granted.contains(vo.getModelId())));
     }
 
     /**

@@ -99,6 +99,14 @@ public class AiKnowledgeBaseVo implements Serializable {
     private Integer grantCount;
 
     /**
+     * 当前账号是否获得了该知识库的使用授权
+     * <p>
+     * 管理列表不按授权过滤，授权只约束使用面。把结论随行带出来，
+     * 页面才能区分「能管理但没被授权使用」的知识库，检索测试这类使用侧操作也据此隐藏入口。
+     */
+    private Boolean granted;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

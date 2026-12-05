@@ -86,6 +86,15 @@ public class AiAgentVo implements Serializable {
     private String remark;
 
     /**
+     * 当前账号是否获得了该智能体的使用授权
+     * <p>
+     * 管理列表不按授权过滤，授权只约束使用面。把结论随行带出来，
+     * 页面才能区分「能管理但没被授权使用」的智能体，而不是等到对话时才报错。
+     * 仅管理列表回填，使用面接口不返回该字段。
+     */
+    private Boolean granted;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

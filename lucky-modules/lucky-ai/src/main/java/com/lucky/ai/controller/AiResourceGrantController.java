@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
 import com.lucky.ai.domain.bo.AiResourceGrantItemBo;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
+import com.lucky.ai.domain.vo.AiResourceGrantExcludedVo;
 import com.lucky.ai.domain.vo.AiResourceGrantItemVo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.ai.service.IAiResourceGrantService;
@@ -79,6 +80,18 @@ public class AiResourceGrantController extends BaseController {
     @PostMapping("/save")
     public R<Void> saveGrants(@Valid @RequestBody AiResourceGrantSaveBo bo) {
         return toAjax(grantService.saveGrants(bo));
+    }
+
+    /**
+     * 查询不需要、也不允许被授权的对象
+     * <p>
+     * 超级管理员及其角色默认拥有全部资源的使用权限，
+     * 授权页的角色、用户下拉都不应再把它们列为可选项。
+     */
+    @SaCheckPermission("ai:grant:list")
+    @GetMapping("/excluded-subjects")
+    public R<AiResourceGrantExcludedVo> excludedSubjects() {
+        return R.ok(grantService.queryExcludedSubjects());
     }
 
     /**

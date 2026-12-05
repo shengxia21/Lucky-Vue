@@ -12,6 +12,7 @@ import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
 import com.lucky.ai.domain.vo.AiAgentVo;
 import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
 import com.lucky.ai.domain.vo.AiModelVo;
+import com.lucky.ai.domain.vo.AiResourceGrantExcludedVo;
 import com.lucky.ai.domain.vo.AiResourceGrantItemVo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.ai.enums.GrantSubjectType;
@@ -132,6 +133,12 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
         if (resourceId == null) {
             throw new ServiceException("资源ID不能为空");
         }
+        // 超管账号和它的角色在判定侧是直接放行的，给它们配授权不会产生任何效果，
+        // 只会让人误以为它的权限来自这条记录
+        if (containsSubject(bo.getRoleIds(), SystemConstants.SUPER_ADMIN_ROLE_ID)
+            || containsSubject(bo.getUserIds(), SystemConstants.SUPER_ADMIN_USER_ID)) {
+            throw new ServiceException("超级管理员默认拥有全部资源的权限，无需授权");
+        }
 
         // 覆盖式保存：先清空该资源的全部授权再写入。
         // 不能只清角色不清用户，否则页面不展示用户时会把人悄悄清掉。
@@ -162,6 +169,21 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
             resourceGrantChecker.evictCache();
         }
         return removed;
+    }
+
+    @Override
+    public AiResourceGrantExcludedVo queryExcludedSubjects() {
+        AiResourceGrantExcludedVo vo = new AiResourceGrantExcludedVo();
+        vo.setRoleIds(List.of(SystemConstants.SUPER_ADMIN_ROLE_ID));
+        vo.setUserIds(List.of(SystemConstants.SUPER_ADMIN_USER_ID));
+        return vo;
+    }
+
+    /**
+     * 授权对象里是否包含指定对象
+     */
+    private boolean containsSubject(List<Long> subjectIds, Long subjectId) {
+        return subjectIds != null && subjectIds.contains(subjectId);
     }
 
     /**

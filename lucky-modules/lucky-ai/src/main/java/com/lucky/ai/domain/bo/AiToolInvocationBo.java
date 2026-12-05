@@ -23,6 +23,16 @@ public class AiToolInvocationBo implements Serializable {
     private Long agentId;
 
     /**
+     * 申请人（创建者）ID
+     */
+    private Long createBy;
+
+    /**
+     * 申请人所属部门ID
+     */
+    private Long createDept;
+
+    /**
      * 工具编码
      */
     private String toolCode;

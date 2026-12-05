@@ -3,14 +3,19 @@ package com.lucky.ai.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.bo.AiEvalDatasetBo;
+import com.lucky.ai.domain.vo.AiAgentVo;
 import com.lucky.ai.domain.vo.AiEvalDatasetVo;
+import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
 import com.lucky.ai.enums.EvalTargetType;
+import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiEvalCaseMapper;
 import com.lucky.ai.mapper.AiEvalDatasetMapper;
+import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.service.IAiEvalDatasetService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
+import com.lucky.common.core.utils.StreamUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * AI 评测数据集服务实现
@@ -31,11 +39,14 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
 
     private final AiEvalDatasetMapper datasetMapper;
     private final AiEvalCaseMapper caseMapper;
+    private final AiAgentMapper agentMapper;
+    private final AiKnowledgeBaseMapper knowledgeBaseMapper;
 
     @Override
     public PageResult<AiEvalDatasetVo> queryPage(AiEvalDatasetBo bo, PageQuery pageQuery) {
         Page<AiEvalDatasetVo> page = datasetMapper.selectPageDatasetList(pageQuery.build(), bo);
         fillCaseCount(page.getRecords());
+        fillTargetName(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
@@ -43,6 +54,7 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
     public List<AiEvalDatasetVo> queryList() {
         List<AiEvalDatasetVo> list = datasetMapper.selectEnabledDatasetList();
         fillCaseCount(list);
+        fillTargetName(list);
         return list;
     }
 
@@ -101,6 +113,42 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
         List<Long> datasetIds = list.stream().map(AiEvalDatasetVo::getDatasetId).toList();
         Map<Long, Integer> countMap = caseMapper.selectCaseCountMap(datasetIds);
         list.forEach(vo -> vo.setCaseCount(countMap.getOrDefault(vo.getDatasetId(), 0)));
+    }
+
+    /**
+     * 回填被测对象名称
+     * <p>
+     * 页面上选被测对象用的下拉只列出当前账号被授权使用的智能体与知识库（使用面口径），
+     * 如果拿下拉数据去拼列表里的名称，没被授权的对象就会显示成一列 ID。
+     * 管理列表的名称由后端按ID直接取，不经过授权过滤；对象已删除时留空，由页面回退显示 ID。
+     */
+    private void fillTargetName(List<AiEvalDatasetVo> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Set<Long> agentIds = list.stream()
+            .filter(vo -> EvalTargetType.AGENT == EvalTargetType.ofNullable(vo.getTargetType()))
+            .map(AiEvalDatasetVo::getAgentId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Set<Long> kbIds = list.stream()
+            .filter(vo -> EvalTargetType.RAG == EvalTargetType.ofNullable(vo.getTargetType()))
+            .map(AiEvalDatasetVo::getKbId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<Long, String> agentNames = agentIds.isEmpty() ? Map.of()
+            : StreamUtils.toMap(agentMapper.selectVoByIds(agentIds), AiAgentVo::getAgentId, AiAgentVo::getAgentName);
+        Map<Long, String> kbNames = kbIds.isEmpty() ? Map.of()
+            : StreamUtils.toMap(knowledgeBaseMapper.selectVoByIds(kbIds),
+                AiKnowledgeBaseVo::getKbId, AiKnowledgeBaseVo::getKbName);
+        for (AiEvalDatasetVo vo : list) {
+            EvalTargetType type = EvalTargetType.ofNullable(vo.getTargetType());
+            if (type == EvalTargetType.AGENT) {
+                vo.setTargetName(agentNames.get(vo.getAgentId()));
+            } else if (type == EvalTargetType.RAG) {
+                vo.setTargetName(kbNames.get(vo.getKbId()));
+            }
+        }
     }
 
 }

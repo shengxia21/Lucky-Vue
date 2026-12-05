@@ -7,6 +7,8 @@ import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
 import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.common.mybatis.annotation.DataColumn;
+import com.lucky.common.mybatis.annotation.DataPermission;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
@@ -25,11 +27,18 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
 
     /**
      * 分页查询调用日志
+     * <p>
+     * 按角色数据范围过滤：部门维度看 {@code dept_id}，仅本人看 {@code user_id}，
+     * 与系统模块用户列表的口径一致。没有归属人的系统调用（定时任务、后台索引）对非全量范围的角色不可见。
      *
      * @param page 分页参数
      * @param bo   查询条件
      * @return 日志分页数据
      */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
     default Page<AiInvocationLogVo> selectPageLogList(Page<AiInvocationLog> page, AiInvocationLogBo bo) {
         return this.selectVoPage(page, buildConditions(bo)
             .orderByDesc(AiInvocationLog::getCreateTime)
@@ -41,10 +50,15 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      * <p>
      * 汇总走独立聚合查询而不是把分页结果加起来：审计页要的是「这一段时间一共花了多少」，
      * 不能只统计当前页。成功数单独统计一次，避免在 select 中拼 case when 这类原生 SQL。
+     * 数据范围与列表保持同一口径，否则卡片上的总数会比列表能看到的多出一截。
      *
      * @param bo 查询条件
      * @return 调用数、成功数、失败数、Token、平均耗时
      */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
     default Map<String, Object> selectStatistics(AiInvocationLogBo bo) {
         List<Map<String, Object>> rows = this.selectMaps(buildConditions(bo)
             .selectCountAll("total")

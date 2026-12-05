@@ -2,25 +2,24 @@ package com.lucky.ai.domain;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.lucky.common.mybatis.core.domain.BaseEntity;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
-import java.io.Serial;
-import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
  * AI 工具调用记录 ai_tool_invocation
  * <p>
- * 既是审批单，也是工具调用的审计凭证。追加型数据，不继承 BaseEntity。
+ * 既是审批单，也是工具调用的审计凭证。审批单有状态流转，不是追加型数据，因此继承 BaseEntity：
+ * 创建者即发起对话的用户（申请人），创建部门是其所属部门，审批中心按这两个字段做数据权限。
  *
  * @author lucky
  */
 @Data
+@EqualsAndHashCode(callSuper = true)
 @TableName("ai_tool_invocation")
-public class AiToolInvocation implements Serializable {
-
-    @Serial
-    private static final long serialVersionUID = 1L;
+public class AiToolInvocation extends BaseEntity {
 
     /**
      * 调用ID
@@ -92,10 +91,5 @@ public class AiToolInvocation implements Serializable {
      * 失败原因
      */
     private String errorMsg;
-
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createTime;
 
 }

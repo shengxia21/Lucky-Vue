@@ -91,6 +91,21 @@ public class AiToolInvocationVo implements Serializable {
     private String errorMsg;
 
     /**
+     * 创建者，即发起对话的用户（申请人）ID
+     */
+    private Long createBy;
+
+    /**
+     * 创建部门，即申请人所属部门ID
+     */
+    private Long createDept;
+
+    /**
+     * 申请人昵称，由服务端按当前页批量回填
+     */
+    private String userName;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

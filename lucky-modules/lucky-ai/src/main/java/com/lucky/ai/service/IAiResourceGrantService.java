@@ -3,6 +3,7 @@ package com.lucky.ai.service;
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
 import com.lucky.ai.domain.bo.AiResourceGrantItemBo;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
+import com.lucky.ai.domain.vo.AiResourceGrantExcludedVo;
 import com.lucky.ai.domain.vo.AiResourceGrantItemVo;
 import com.lucky.ai.domain.vo.AiResourceGrantVo;
 import com.lucky.common.core.domain.PageResult;
@@ -56,6 +57,15 @@ public interface IAiResourceGrantService {
      * @return 是否成功
      */
     Boolean saveGrants(AiResourceGrantSaveBo bo);
+
+    /**
+     * 查询不需要、也不允许被授权的对象
+     * <p>
+     * 超级管理员默认拥有全部资源的使用权限，授权页的角色、用户下拉都不应再把它列为可选项。
+     *
+     * @return 不允许被授权的角色ID与用户ID
+     */
+    AiResourceGrantExcludedVo queryExcludedSubjects();
 
     /**
      * 批量删除授权

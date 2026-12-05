@@ -38,6 +38,7 @@ public class AiAgentServiceImpl implements IAiAgentService {
     @Override
     public PageResult<AiAgentVo> queryPage(AiAgentBo bo, PageQuery pageQuery) {
         Page<AiAgentVo> page = agentMapper.selectPageAgentList(pageQuery.build(), bo);
+        fillGranted(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
@@ -96,6 +97,21 @@ public class AiAgentServiceImpl implements IAiAgentService {
         if (agentMapper.countByAgentCode(code, excludeId) > 0) {
             throw new ServiceException("智能体编码已存在：" + code);
         }
+    }
+
+    /**
+     * 标注当前账号能否使用
+     * <p>
+     * 管理列表按菜单权限看全量，资源授权只约束使用面，两者并行。
+     * 授权结论随行返回，页面才能明确区分「我能配置，但没被授权使用」。
+     */
+    private void fillGranted(List<AiAgentVo> list) {
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Set<Long> granted = resourceGrantChecker.filterAccessible(
+            ResourceGrantType.AGENT, list.stream().map(AiAgentVo::getAgentId).toList());
+        list.forEach(vo -> vo.setGranted(granted.contains(vo.getAgentId())));
     }
 
     /**

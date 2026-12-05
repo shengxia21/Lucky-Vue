@@ -201,7 +201,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
     }
 
     /**
-     * 回填资源授权状态，让列表能直接标出「已限定 N 个角色/用户」
+     * 回填资源授权状态，让列表能直接标出「已限定 N 个角色/用户」以及当前账号能否使用
      * <p>
      * 知识库同时受可见范围与资源授权两道闸门约束，只在授权页看配置很容易漏掉另一道，
      * 所以在列表上把授权状态显式带出来。
@@ -212,10 +212,13 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         }
         List<Long> kbIds = list.stream().map(AiKnowledgeBaseVo::getKbId).toList();
         Map<Long, Integer> countMap = kbAccessService.grantCounts(kbIds);
+        // 列表本身已按可见范围过滤，能否使用只差资源授权这一道闸门
+        Set<Long> granted = kbAccessService.accessibleIds(kbIds);
         for (AiKnowledgeBaseVo vo : list) {
             int count = countMap.getOrDefault(vo.getKbId(), 0);
             vo.setGrantCount(count);
             vo.setGrantRestricted(count > 0);
+            vo.setGranted(granted.contains(vo.getKbId()));
         }
     }
 

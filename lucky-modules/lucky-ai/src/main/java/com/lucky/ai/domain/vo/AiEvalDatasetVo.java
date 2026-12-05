@@ -71,6 +71,11 @@ public class AiEvalDatasetVo implements Serializable {
     private Integer caseCount;
 
     /**
+     * 被测对象名称（智能体名称或知识库名称），便于页面直接展示；通用对话或对象已删除时为空
+     */
+    private String targetName;
+
+    /**
      * 创建时间
      */
     private LocalDateTime createTime;

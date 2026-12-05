@@ -3,6 +3,7 @@ package com.lucky.ai.agent.execute;
 import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.constant.ToolEventTypes;
 import com.lucky.ai.constant.ToolResultLimits;
+import com.lucky.ai.support.AiUserContext;
 import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.ai.domain.AiToolInvocation;
@@ -135,6 +136,7 @@ public class GuardedToolExecutor implements ToolExecutor {
         invocation.setRiskLevel(riskLevel.getCode());
         invocation.setStatus(AiApprovalStatus.PENDING.getCode());
         invocation.setCreateTime(LocalDateTime.now());
+        fillRequester(invocation);
         try {
             invocationMapper.insert(invocation);
         } catch (Exception e) {
@@ -142,6 +144,21 @@ public class GuardedToolExecutor implements ToolExecutor {
             return -1L;
         }
         return invocation.getInvocationId();
+    }
+
+    /**
+     * 记录发起人
+     * <p>
+     * 对话在线程池里执行，BaseEntity 的自动填充拿不到登录态，会把创建者写成 -1。
+     * 用户上下文由请求线程快照后带进异步线程，从这里取到的才是真正的申请人。
+     */
+    private void fillRequester(AiToolInvocation invocation) {
+        AiUserContext user = AiUserContext.capture();
+        if (user.userId() == null) {
+            return;
+        }
+        invocation.setCreateBy(user.userId());
+        invocation.setCreateDept(user.deptId());
     }
 
     /**
@@ -165,6 +182,7 @@ public class GuardedToolExecutor implements ToolExecutor {
             invocation.setStatus(status.getCode());
             invocation.setErrorMsg(truncateAudit(errorMsg, ERROR_MSG_MAX_LENGTH));
             invocation.setCreateTime(LocalDateTime.now());
+            fillRequester(invocation);
             invocationMapper.insert(invocation);
         } catch (Exception e) {
             log.error("工具审计写入失败，不影响主流程 tool={}", toolCode, e);

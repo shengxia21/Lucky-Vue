@@ -14,6 +14,8 @@ import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.system.api.DeptService;
+import com.lucky.system.api.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * AI 配额服务实现
@@ -42,11 +47,13 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
 
     private final AiQuotaMapper quotaMapper;
     private final ModelPriceCache modelPriceCache;
+    private final DeptService deptService;
+    private final UserService userService;
 
     @Override
     public PageResult<AiQuotaVo> queryPage(AiQuotaBo bo, PageQuery pageQuery) {
         Page<AiQuotaVo> page = quotaMapper.selectPageQuotaList(pageQuery.build(), bo);
-        page.getRecords().forEach(this::fillSubjectName);
+        fillSubjectName(page.getRecords());
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
@@ -181,14 +188,43 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     }
 
     /**
-     * 填充主体名称，仅全局配额可直接给出名称
+     * 回填主体名称
      * <p>
-     * 部门与用户名称在系统模块，AI 模块不反向依赖，页面用「类型 + ID」展示即可。
+     * 名称要随行返回，不能留给页面拿系统接口的部门树、用户列表去拼：
+     * 账号没有 system:user 权限，或数据范围覆盖不到该主体时，「主体名称」这一列就只剩 ID。
+     * 系统模块只经 {@code lucky-api} 暴露按ID批量取名，AI 模块不反向依赖它的实现。
+     * 主体已删除时取不到名称，保留为空，由页面回退显示 ID。
      */
-    private void fillSubjectName(AiQuotaVo vo) {
-        if (QuotaSubjectType.GLOBAL.is(vo.getSubjectType())) {
-            vo.setSubjectName("全局");
+    private void fillSubjectName(List<AiQuotaVo> list) {
+        if (list == null || list.isEmpty()) {
+            return;
         }
+        Set<Long> deptIds = subjectIds(list, QuotaSubjectType.DEPT);
+        Set<Long> userIds = subjectIds(list, QuotaSubjectType.USER);
+        Map<Long, String> deptNames = deptIds.isEmpty() ? Map.of() : deptService.selectDeptNamesByIds(deptIds);
+        Map<Long, String> userNames = userIds.isEmpty() ? Map.of() : userService.selectUserNicksByIds(userIds);
+        for (AiQuotaVo vo : list) {
+            if (vo.getSubjectId() == null) {
+                continue;
+            }
+            if (QuotaSubjectType.GLOBAL.is(vo.getSubjectType())) {
+                vo.setSubjectName("全局");
+            } else if (QuotaSubjectType.DEPT.is(vo.getSubjectType())) {
+                vo.setSubjectName(deptNames.get(vo.getSubjectId()));
+            } else if (QuotaSubjectType.USER.is(vo.getSubjectType())) {
+                vo.setSubjectName(userNames.get(vo.getSubjectId()));
+            }
+        }
+    }
+
+    /**
+     * 收集某一类型的主体ID，当前页同一主体可能有日、月两条配额，先去重再查
+     */
+    private Set<Long> subjectIds(List<AiQuotaVo> list, QuotaSubjectType type) {
+        return list.stream()
+            .filter(vo -> type.is(vo.getSubjectType()) && vo.getSubjectId() != null)
+            .map(AiQuotaVo::getSubjectId)
+            .collect(Collectors.toSet());
     }
 
 }

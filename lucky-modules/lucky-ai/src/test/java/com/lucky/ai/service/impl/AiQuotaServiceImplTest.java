@@ -1,12 +1,18 @@
 package com.lucky.ai.service.impl;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiQuota;
+import com.lucky.ai.domain.bo.AiQuotaBo;
+import com.lucky.ai.domain.vo.AiQuotaVo;
 import com.lucky.ai.enums.QuotaPeriod;
 import com.lucky.ai.enums.QuotaSubjectType;
 import com.lucky.ai.mapper.AiQuotaMapper;
 import com.lucky.ai.quota.ModelPriceCache;
 import com.lucky.ai.quota.QuotaUsage;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.system.api.DeptService;
+import com.lucky.system.api.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +24,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -49,6 +57,10 @@ class AiQuotaServiceImplTest {
     private AiQuotaMapper quotaMapper;
     @Mock
     private ModelPriceCache modelPriceCache;
+    @Mock
+    private DeptService deptService;
+    @Mock
+    private UserService userService;
 
     @InjectMocks
     private AiQuotaServiceImpl quotaService;
@@ -134,6 +146,36 @@ class AiQuotaServiceImplTest {
         assertThat(captor.getValue()).isBefore(LocalDateTime.now().plusDays(2));
     }
 
+    @Test
+    @DisplayName("列表：主体名称由后端按ID回填，不依赖页面的部门树与用户列表权限")
+    void fillsSubjectNameForList() {
+        Page<AiQuotaVo> page = new Page<>();
+        page.setRecords(List.of(
+            quotaVo(QuotaSubjectType.DEPT.getCode(), DEPT_ID),
+            quotaVo(QuotaSubjectType.USER.getCode(), USER_ID),
+            quotaVo(QuotaSubjectType.GLOBAL.getCode(), 0L)));
+        when(quotaMapper.selectPageQuotaList(any(), any())).thenReturn(page);
+        when(deptService.selectDeptNamesByIds(Set.of(DEPT_ID))).thenReturn(Map.of(DEPT_ID, "研发部门"));
+        when(userService.selectUserNicksByIds(Set.of(USER_ID))).thenReturn(Map.of(USER_ID, "测试用户"));
+
+        List<AiQuotaVo> rows = quotaService.queryPage(new AiQuotaBo(), new PageQuery(10, 1)).getRows().stream().toList();
+
+        assertThat(rows).extracting(AiQuotaVo::getSubjectName).containsExactly("研发部门", "测试用户", "全局");
+    }
+
+    @Test
+    @DisplayName("列表：主体已删除时名称留空，由页面回退显示ID，不报错")
+    void leavesSubjectNameEmptyWhenSubjectMissing() {
+        Page<AiQuotaVo> page = new Page<>();
+        page.setRecords(List.of(quotaVo(QuotaSubjectType.USER.getCode(), 404L)));
+        when(quotaMapper.selectPageQuotaList(any(), any())).thenReturn(page);
+        when(userService.selectUserNicksByIds(Set.of(404L))).thenReturn(Map.of());
+
+        List<AiQuotaVo> rows = quotaService.queryPage(new AiQuotaBo(), new PageQuery(10, 1)).getRows().stream().toList();
+
+        assertThat(rows).extracting(AiQuotaVo::getSubjectName).containsOnlyNulls();
+    }
+
     // ------------------------------------------------------------------ 构造
 
     /**
@@ -151,6 +193,13 @@ class AiQuotaServiceImplTest {
 
     private LocalDateTime futureReset() {
         return LocalDateTime.now().plusDays(1);
+    }
+
+    private AiQuotaVo quotaVo(String subjectType, Long subjectId) {
+        AiQuotaVo vo = new AiQuotaVo();
+        vo.setSubjectType(subjectType);
+        vo.setSubjectId(subjectId);
+        return vo;
     }
 
     private AiQuota userQuota(Long quotaId, Long used, LocalDateTime resetTime) {

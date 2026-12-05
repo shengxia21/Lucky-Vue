@@ -37,6 +37,11 @@ public class AiInvocationLogVo implements Serializable {
     private Long userId;
 
     /**
+     * 用户昵称，便于页面直接展示；系统调用或用户已删除时为空
+     */
+    private String userName;
+
+    /**
      * 部门ID
      */
     private Long deptId;

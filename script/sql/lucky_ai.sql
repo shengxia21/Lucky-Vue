@@ -274,11 +274,16 @@ create table ai_tool_invocation (
     approve_time        datetime                                   comment '审批时间',
     approve_remark      varchar(500)    default null               comment '审批意见',
     error_msg           varchar(1000)   default null               comment '失败原因',
+    create_dept         bigint(20)      default null               comment '创建部门',
+    create_by           bigint(20)      default null               comment '创建者',
     create_time         datetime                                   comment '创建时间',
+    update_by           bigint(20)      default null               comment '更新者',
+    update_time         datetime                                   comment '更新时间',
     primary key (invocation_id),
     key idx_status (status),
     key idx_agent (agent_id),
-    key idx_create_time (create_time)
+    key idx_create_time (create_time),
+    key idx_create_dept (create_dept)
 ) engine=innodb comment = 'AI工具调用记录表';
 
 -- ----------------------------
@@ -378,6 +383,8 @@ create table ai_eval_run (
     create_dept         bigint(20)      default null               comment '创建部门',
     create_by           bigint(20)      default null               comment '创建者',
     create_time         datetime                                   comment '创建时间',
+    update_by           bigint(20)      default null               comment '更新者',
+    update_time         datetime                                   comment '更新时间',
     primary key (run_id),
     key idx_dataset (dataset_id)
 ) engine=innodb comment = 'AI评测运行批次';
