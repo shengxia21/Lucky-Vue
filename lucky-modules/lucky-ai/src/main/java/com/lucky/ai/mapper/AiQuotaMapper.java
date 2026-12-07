@@ -1,14 +1,15 @@
 package com.lucky.ai.mapper;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiQuota;
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
+import com.lucky.ai.enums.QuotaSubjectType;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.annotation.DataColumn;
 import com.lucky.common.mybatis.annotation.DataPermission;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
+import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
 import java.math.BigDecimal;
@@ -28,7 +29,7 @@ public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
      * 配额没有独立的 dept_id / user_id 列，部门与用户主体统一落在 {@code subject_type + subject_id} 上，
      * 因此把主体ID按类型映射成数据权限要比较的值：部门主体直接取 {@code subject_id}，
      * 用户主体借助 {@code sys_user} 换算出所属部门，这样「部门及以下」范围的角色也能看到成员的个人配额。
-     * 全局主体不属于任何部门，通过 ELSE 0 落到范围之外，只对「全部数据权限」角色可见。
+     * 全局主体不参与本条件，由 {@link #selectGlobalQuotaList} 单独放行。
      */
     String DEPT_SUBJECT_SCOPE = "(CASE WHEN subject_type = 'dept' THEN subject_id "
         + "WHEN subject_type = 'user' THEN (SELECT u.dept_id FROM sys_user u WHERE u.user_id = ai_quota.subject_id) "
@@ -42,21 +43,70 @@ public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
     String USER_SUBJECT_SCOPE = "(CASE WHEN subject_type = 'user' THEN subject_id ELSE 0 END)";
 
     /**
-     * 分页查询配额列表
+     * 查询全局配额
      * <p>
-     * 按角色数据范围过滤：部门维度看主体的所属部门，仅本人看主体是否当前用户。
-     * 没有经过数据范围授权的部门、用户配额不会出现在列表里，与系统模块用户列表口径一致。
+     * 全局配额约束所有 AI 调用，但不属于任何部门，不能按主体所属部门做数据范围过滤，
+     * 否则普通用户连自己受哪条全局额度约束都看不到。全局行数量很少（每个周期最多一条），
+     * 不分页，由调用方与数据范围内的部门/用户配额合并。
      *
-     * @param page 分页参数
-     * @param bo   查询条件
-     * @return 配额分页数据
+     * @param bo 查询条件
+     * @return 匹配条件的全局配额
+     */
+    default List<AiQuotaVo> selectGlobalQuotaList(AiQuotaBo bo) {
+        return this.selectVoList(buildQuotaQuery(bo)
+            .eq(AiQuota::getSubjectType, QuotaSubjectType.GLOBAL.getCode())
+            .orderByAsc(AiQuota::getQuotaId)
+            .build());
+    }
+
+    /**
+     * 分页查询数据范围内的部门/用户配额
+     * <p>
+     * 全局主体由 {@link #selectGlobalQuotaList} 单独查询，这里固定排除，避免重复。
+     * 用 LIMIT 而不是分页插件：全局行排在列表最前，部门/用户行的起始位置随全局行数偏移，
+     * 不一定是页大小的整数倍，无法用 current/size 表达。
+     *
+     * @param bo     查询条件
+     * @param offset 起始行号
+     * @param limit  本次取多少行
+     * @return 当前页的部门/用户配额
      */
     @DataPermission({
         @DataColumn(key = "deptName", value = DEPT_SUBJECT_SCOPE),
         @DataColumn(key = "userName", value = USER_SUBJECT_SCOPE)
     })
-    default Page<AiQuotaVo> selectPageQuotaList(Page<AiQuota> page, AiQuotaBo bo) {
-        return this.selectVoPage(page, QueryBuilder.lambda(AiQuota.class)
+    default List<AiQuotaVo> selectScopedQuotaList(AiQuotaBo bo, long offset, long limit) {
+        return this.selectVoList(buildQuotaQuery(bo)
+            .ne(AiQuota::getSubjectType, QuotaSubjectType.GLOBAL.getCode())
+            .orderByAsc(AiQuota::getSubjectType)
+            .orderByAsc(AiQuota::getQuotaId)
+            .last("LIMIT " + offset + ", " + limit)
+            .build());
+    }
+
+    /**
+     * 统计数据范围内的部门/用户配额总数
+     * <p>
+     * 条件与 {@link #selectScopedQuotaList} 保持一致，否则总数与列表会对不上。
+     *
+     * @param bo 查询条件
+     * @return 部门/用户配额总数
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = DEPT_SUBJECT_SCOPE),
+        @DataColumn(key = "userName", value = USER_SUBJECT_SCOPE)
+    })
+    default long countScopedQuotaList(AiQuotaBo bo) {
+        return this.selectCount(buildQuotaQuery(bo)
+            .ne(AiQuota::getSubjectType, QuotaSubjectType.GLOBAL.getCode())
+            .build());
+    }
+
+    /**
+     * 列表筛选条件，全局与部门/用户两条查询共用，避免两边条件写歪
+     */
+    private LambdaQueryBuilder<AiQuota> buildQuotaQuery(AiQuotaBo bo) {
+        return QueryBuilder.lambda(AiQuota.class)
             .eqIfText(AiQuota::getSubjectType, bo.getSubjectType())
             .eqIfPresent(AiQuota::getSubjectId, bo.getSubjectId())
             .eqIfText(AiQuota::getPeriod, bo.getPeriod())
@@ -66,9 +116,7 @@ public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
                 "((subject_type = 'dept' AND subject_id IN (SELECT dept_id FROM sys_dept WHERE dept_name LIKE {0})) "
                     + "OR (subject_type = 'user' AND subject_id IN "
                     + "(SELECT user_id FROM sys_user WHERE nick_name LIKE {0} OR user_name LIKE {0})))",
-                "%" + bo.getSubjectName() + "%")
-            .orderByAsc(AiQuota::getSubjectType)
-            .build());
+                "%" + bo.getSubjectName() + "%");
     }
 
     /**

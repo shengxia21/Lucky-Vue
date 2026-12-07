@@ -50,11 +50,35 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     private final DeptService deptService;
     private final UserService userService;
 
+    /**
+     * 分页查询配额列表
+     * <p>
+     * 全局配额不受数据权限限制且排在列表最前，部门/用户配额仍按角色数据范围过滤。
+     * 两部分分开查询再按页合并：全局行数量少且位置固定，合并后的起始偏移不再是页大小的整数倍，
+     * 因此数据范围内的部分用显式 LIMIT 取，总数取两部分之和，保证分页与列表一致。
+     */
     @Override
     public PageResult<AiQuotaVo> queryPage(AiQuotaBo bo, PageQuery pageQuery) {
-        Page<AiQuotaVo> page = quotaMapper.selectPageQuotaList(pageQuery.build(), bo);
-        fillSubjectName(page.getRecords());
-        return PageResult.build(page.getRecords(), page.getTotal());
+        Page<AiQuotaVo> page = pageQuery.build();
+        long pageSize = page.getSize();
+        long offset = Math.max(0, page.offset());
+
+        List<AiQuotaVo> globals = quotaMapper.selectGlobalQuotaList(bo);
+        long scopedTotal = quotaMapper.countScopedQuotaList(bo);
+        long total = scopedTotal + globals.size();
+
+        List<AiQuotaVo> rows = new ArrayList<>();
+        int globalFrom = (int) Math.min(offset, globals.size());
+        int globalTo = (int) Math.min(offset + pageSize, globals.size());
+        rows.addAll(globals.subList(globalFrom, globalTo));
+
+        long scopedOffset = Math.max(0, offset - globals.size());
+        long scopedLimit = pageSize - rows.size();
+        if (scopedLimit > 0 && scopedOffset < scopedTotal) {
+            rows.addAll(quotaMapper.selectScopedQuotaList(bo, scopedOffset, scopedLimit));
+        }
+        fillSubjectName(rows);
+        return PageResult.build(rows, total);
     }
 
     @Override
@@ -152,6 +176,9 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
 
     /**
      * 匹配命中的配额，顺序为「用户 → 部门 → 全局」
+     * <p>
+     * 全局层始终参与：用户与部门取不到时（后台任务、未绑定身份的调用）至少命中全局配额，
+     * 保证所有 AI 调用都被同一份额度约束。
      */
     private List<AiQuota> matchQuotas(Long userId, Long deptId) {
         List<AiQuota> result = new ArrayList<>(3);

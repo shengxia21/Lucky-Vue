@@ -66,9 +66,12 @@ public interface IAiQuotaService {
 
     /**
      * 调用前校验：任一命中的配额超限即抛异常
+     * <p>
+     * 全局配额始终参与校验；{@code userId} / {@code deptId} 为空时只校验全局层，
+     * 保证没有用户归属的后台调用也受总额度约束。
      *
-     * @param userId 用户ID
-     * @param deptId 部门ID
+     * @param userId 用户ID，可为空
+     * @param deptId 部门ID，可为空
      */
     void assertAvailable(Long userId, Long deptId);
 

@@ -143,12 +143,13 @@ public class AiGateway {
      * 那条链路由框架驱动模型实例，绕过了本类的方法，若不复用同一处校验，配额与风控
      * 在最核心的智能体场景里就是失效的。
      * <p>
-     * 上下文为空时直接放行：这类调用没有归属主体，配额无从判定，按系统内部任务处理。
+     * 上下文为空时也要执行：这类调用没有用户与部门归属，但全局配额对它们依旧生效，
+     * 不能因为取不到主体就整条跳过校验，否则后台任务等无身份调用会成为额度漏口。
      *
      * @param context 调用上下文，可为空
      */
     public void checkGuard(AiCallContext context) {
-        if (context == null || guards.isEmpty()) {
+        if (guards.isEmpty()) {
             return;
         }
         for (AiCallGuard guard : guards) {
@@ -282,11 +283,13 @@ public class AiGateway {
         if (sinks.isEmpty()) {
             return;
         }
+        // 上下文缺失时仍要上报：没有用户与部门，用量会落到全局配额上，
+        // 直接跳过会让无身份调用的消耗不计入任何额度
         AiUsage aiUsage = new AiUsage(
-            context.traceId(),
-            context.scene(),
-            context.userId(),
-            context.deptId(),
+            context == null ? null : context.traceId(),
+            context == null ? null : context.scene(),
+            context == null ? null : context.userId(),
+            context == null ? null : context.deptId(),
             config.providerId(),
             config.modelId(),
             config.modelKey(),

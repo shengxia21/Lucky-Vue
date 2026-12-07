@@ -1,6 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiQuota;
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
@@ -149,26 +148,28 @@ class AiQuotaServiceImplTest {
     @Test
     @DisplayName("列表：主体名称由后端按ID回填，不依赖页面的部门树与用户列表权限")
     void fillsSubjectNameForList() {
-        Page<AiQuotaVo> page = new Page<>();
-        page.setRecords(List.of(
+        // 全局配额单独查询且排在最前，部门/用户配额走数据范围过滤后的分页结果
+        when(quotaMapper.selectGlobalQuotaList(any()))
+            .thenReturn(List.of(quotaVo(QuotaSubjectType.GLOBAL.getCode(), 0L)));
+        when(quotaMapper.countScopedQuotaList(any())).thenReturn(2L);
+        when(quotaMapper.selectScopedQuotaList(any(), eq(0L), eq(9L))).thenReturn(List.of(
             quotaVo(QuotaSubjectType.DEPT.getCode(), DEPT_ID),
-            quotaVo(QuotaSubjectType.USER.getCode(), USER_ID),
-            quotaVo(QuotaSubjectType.GLOBAL.getCode(), 0L)));
-        when(quotaMapper.selectPageQuotaList(any(), any())).thenReturn(page);
+            quotaVo(QuotaSubjectType.USER.getCode(), USER_ID)));
         when(deptService.selectDeptNamesByIds(Set.of(DEPT_ID))).thenReturn(Map.of(DEPT_ID, "研发部门"));
         when(userService.selectUserNicksByIds(Set.of(USER_ID))).thenReturn(Map.of(USER_ID, "测试用户"));
 
         List<AiQuotaVo> rows = quotaService.queryPage(new AiQuotaBo(), new PageQuery(10, 1)).getRows().stream().toList();
 
-        assertThat(rows).extracting(AiQuotaVo::getSubjectName).containsExactly("研发部门", "测试用户", "全局");
+        assertThat(rows).extracting(AiQuotaVo::getSubjectName).containsExactly("全局", "研发部门", "测试用户");
     }
 
     @Test
     @DisplayName("列表：主体已删除时名称留空，由页面回退显示ID，不报错")
     void leavesSubjectNameEmptyWhenSubjectMissing() {
-        Page<AiQuotaVo> page = new Page<>();
-        page.setRecords(List.of(quotaVo(QuotaSubjectType.USER.getCode(), 404L)));
-        when(quotaMapper.selectPageQuotaList(any(), any())).thenReturn(page);
+        when(quotaMapper.selectGlobalQuotaList(any())).thenReturn(List.of());
+        when(quotaMapper.countScopedQuotaList(any())).thenReturn(1L);
+        when(quotaMapper.selectScopedQuotaList(any(), eq(0L), eq(10L)))
+            .thenReturn(List.of(quotaVo(QuotaSubjectType.USER.getCode(), 404L)));
         when(userService.selectUserNicksByIds(Set.of(404L))).thenReturn(Map.of());
 
         List<AiQuotaVo> rows = quotaService.queryPage(new AiQuotaBo(), new PageQuery(10, 1)).getRows().stream().toList();
