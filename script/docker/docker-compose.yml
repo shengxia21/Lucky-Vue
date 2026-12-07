@@ -123,7 +123,7 @@ services:
     network_mode: "host"
 
   lucky-server1:
-    image: lucky/lucky-server:1.0.0-alpha.5
+    image: lucky/lucky-server:1.0.0-alpha.6
     container_name: lucky-server1
     environment:
       # 时区上海
@@ -137,7 +137,7 @@ services:
     network_mode: "host"
 
   lucky-server2:
-    image: lucky/lucky-server:1.0.0-alpha.5
+    image: lucky/lucky-server:1.0.0-alpha.6
     container_name: lucky-server2
     environment:
       # 时区上海
@@ -151,7 +151,7 @@ services:
     network_mode: "host"
 
   lucky-monitor-admin:
-    image: lucky/lucky-monitor-admin:1.0.0-alpha.5
+    image: lucky/lucky-monitor-admin:1.0.0-alpha.6
     container_name: lucky-monitor-admin
     environment:
       # 时区上海
@@ -163,7 +163,7 @@ services:
     network_mode: "host"
 
   lucky-snailjob-server:
-    image: lucky/lucky-snailjob-server:1.0.0-alpha.5
+    image: lucky/lucky-snailjob-server:1.0.0-alpha.6
     container_name: lucky-snailjob-server
     environment:
       # 时区上海
