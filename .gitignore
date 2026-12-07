@@ -42,10 +42,8 @@ nbdist/
 .nb-gradle/
 
 ### AI CODING ###
-.claude/
-.codex/
 .trae/
-.workbuddy/
+.codebuddy/
 
 ######################################################################
 # Others
