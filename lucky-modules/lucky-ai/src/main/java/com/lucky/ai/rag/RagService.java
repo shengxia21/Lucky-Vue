@@ -1,8 +1,8 @@
 package com.lucky.ai.rag;
 
 import cn.hutool.core.util.IdUtil;
-import com.lucky.ai.constant.AiScenes;
-import com.lucky.ai.constant.SseEvents;
+import com.lucky.ai.api.AiScenes;
+import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.dto.RagRequest;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;

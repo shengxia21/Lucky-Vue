@@ -3,20 +3,18 @@ package com.lucky.ai.rag.retrieve;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
-import com.lucky.ai.rag.EmbeddingService;
 import com.lucky.ai.support.KbAccessService;
-import com.lucky.ai.vector.ChunkHit;
-import com.lucky.ai.vector.VectorSpace;
-import com.lucky.ai.vector.VectorStore;
-import com.lucky.ai.vector.config.VectorProperties;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.rag.retrieve.RagChunk;
+import com.lucky.common.rag.retrieve.RagRetriever;
+import com.lucky.common.rag.retrieve.RetrievalScope;
+import com.lucky.common.vector.VectorSpace;
+import com.lucky.common.vector.config.VectorProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,8 +23,10 @@ import java.util.stream.Collectors;
 /**
  * 混合检索器
  * <p>
- * 两条召回路径：向量召回负责语义相近，关键词召回负责专有名词与数字精确命中，
- * 再用 RRF（倒数排名融合）合并。权限过滤在检索前完成，避免先取后筛导致召回缺失。
+ * 业务侧只负责两件内核不知道的事：可见知识库范围、分片所属的知识库与文档名称。
+ * 召回与 RRF 融合由 {@link RagRetriever} 完成，保证检索算法只有一份实现。
+ * <p>
+ * 权限过滤在检索前完成，避免先取后筛导致召回缺失。
  *
  * @author lucky
  */
@@ -34,16 +34,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class HybridRetriever {
 
-    /**
-     * RRF 平滑参数，取经验值
-     */
-    private static final int RRF_K = 60;
-
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final AiDocumentMapper documentMapper;
-    private final VectorStore vectorStore;
+    private final RagRetriever ragRetriever;
     private final VectorProperties vectorProperties;
-    private final EmbeddingService embeddingService;
     private final KbAccessService kbAccessService;
 
     /**
@@ -64,10 +58,6 @@ public class HybridRetriever {
             throw new ServiceException("没有可用的知识库，请先创建并上传文档");
         }
 
-        int recallSize = Math.max(topK * 4, 20);
-        List<ChunkHit> vectorHits = new ArrayList<>();
-        List<ChunkHit> keywordHits = new ArrayList<>();
-
         // 一个向量模型对应一个向量空间，表内维度由模型声明，因此必须按模型分组检索
         Map<Long, List<AiKnowledgeBase>> modelGroups = kbs.stream()
             .filter(kb -> kb.getEmbeddingModelId() != null)
@@ -77,16 +67,15 @@ public class HybridRetriever {
                 Collectors.toList()
             ));
 
+        List<RetrievalScope> scopes = new ArrayList<>(modelGroups.size());
         for (Map.Entry<Long, List<AiKnowledgeBase>> entry : modelGroups.entrySet()) {
             List<AiKnowledgeBase> group = entry.getValue();
             VectorSpace space = spaceOf(entry.getKey(), group.get(0).getDimension());
             List<Long> kbIds = group.stream().map(AiKnowledgeBase::getKbId).toList();
-            float[] queryVector = embeddingService.embed(entry.getKey(), query);
-            vectorHits.addAll(vectorStore.vectorSearch(space, kbIds, queryVector, recallSize));
-            keywordHits.addAll(vectorStore.keywordSearch(space, kbIds, query, recallSize));
+            scopes.add(new RetrievalScope(entry.getKey(), space, kbIds));
         }
 
-        return fuse(vectorHits, keywordHits, topK);
+        return enrich(ragRetriever.retrieve(query, topK, scopes));
     }
 
     /**
@@ -113,51 +102,23 @@ public class HybridRetriever {
     }
 
     /**
-     * RRF 融合：两个召回列表分别按下标计分，累加后排序
+     * 回填知识库与文档名称，同时转换为前端与提示词使用的结构
      */
-    private List<RetrievedChunk> fuse(List<ChunkHit> vectorHits, List<ChunkHit> keywordHits, int topK) {
-        Map<Long, ChunkHit> hitMap = new HashMap<>();
-        Map<Long, Double> scoreMap = new HashMap<>();
-        Map<Long, Double> vectorScoreMap = new HashMap<>();
-        Set<Long> keywordHitIds = new LinkedHashSet<>();
-
-        for (int i = 0; i < vectorHits.size(); i++) {
-            ChunkHit hit = vectorHits.get(i);
-            hitMap.putIfAbsent(hit.chunkId(), hit);
-            scoreMap.merge(hit.chunkId(), 1.0 / (RRF_K + i + 1), Double::sum);
-            vectorScoreMap.merge(hit.chunkId(), hit.score(), Math::max);
-        }
-        for (int i = 0; i < keywordHits.size(); i++) {
-            ChunkHit hit = keywordHits.get(i);
-            hitMap.putIfAbsent(hit.chunkId(), hit);
-            scoreMap.merge(hit.chunkId(), 1.0 / (RRF_K + i + 1), Double::sum);
-            keywordHitIds.add(hit.chunkId());
-        }
-
-        List<Long> topIds = scoreMap.entrySet().stream()
-            .sorted(Map.Entry.<Long, Double>comparingByValue().reversed())
-            .limit(topK)
-            .map(Map.Entry::getKey)
-            .toList();
-        if (topIds.isEmpty()) {
+    private List<RetrievedChunk> enrich(List<RagChunk> chunks) {
+        if (chunks.isEmpty()) {
             return List.of();
         }
-
-        Set<Long> kbIds = topIds.stream().map(id -> hitMap.get(id).kbId()).collect(Collectors.toSet());
-        Set<Long> docIds = topIds.stream().map(id -> hitMap.get(id).docId()).collect(Collectors.toSet());
+        Set<Long> kbIds = chunks.stream().map(RagChunk::kbId).collect(Collectors.toSet());
+        Set<Long> docIds = chunks.stream().map(RagChunk::docId).collect(Collectors.toSet());
         Map<Long, String> kbNames = knowledgeBaseMapper.selectKbNameMap(kbIds);
         Map<Long, String> docNames = documentMapper.selectDocNameMap(docIds);
 
-        return topIds.stream().map(id -> {
-            ChunkHit hit = hitMap.get(id);
-            return new RetrievedChunk(
-                hit.chunkId(), hit.kbId(), kbNames.getOrDefault(hit.kbId(), ""),
-                hit.docId(), docNames.getOrDefault(hit.docId(), ""),
-                hit.chunkIndex(), hit.content(), scoreMap.get(id),
-                vectorScoreMap.getOrDefault(id, 0.0),
-                keywordHitIds.contains(id) ? 1.0 : 0.0
-            );
-        }).toList();
+        return chunks.stream().map(chunk -> new RetrievedChunk(
+            chunk.chunkId(), chunk.kbId(), kbNames.getOrDefault(chunk.kbId(), ""),
+            chunk.docId(), docNames.getOrDefault(chunk.docId(), ""),
+            chunk.chunkIndex(), chunk.content(), chunk.score(),
+            chunk.vectorScore(), chunk.keywordScore()
+        )).toList();
     }
 
 }

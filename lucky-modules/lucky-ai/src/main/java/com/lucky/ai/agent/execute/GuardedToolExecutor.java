@@ -1,8 +1,8 @@
 package com.lucky.ai.agent.execute;
 
 import com.lucky.ai.agent.support.ToolExecutionContext;
-import com.lucky.ai.constant.ToolEventTypes;
-import com.lucky.ai.constant.ToolResultLimits;
+import com.lucky.common.ai.event.ToolEventTypes;
+import com.lucky.common.agent.tool.ToolResultLimits;
 import com.lucky.ai.support.AiUserContext;
 import com.lucky.ai.support.EvalExecutionMarker;
 import com.lucky.ai.domain.AiTool;

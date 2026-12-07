@@ -9,6 +9,8 @@ import com.lucky.ai.enums.ToolType;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
 import com.lucky.ai.mapper.AiToolMapper;
 import com.lucky.ai.support.AiUserContext;
+import com.lucky.common.agent.tool.ToolDefinition;
+import com.lucky.common.agent.tool.ToolSpecBuilder;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.satoken.utils.LoginHelper;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -68,7 +70,8 @@ public class ToolAssembler {
             }
             ToolExecutor delegate = toolExecutorFactory.create(tool);
             ToolExecutor guarded = new GuardedToolExecutor(tool, delegate, riskLevel, invocationMapper);
-            result.put(ToolSpecBuilder.build(tool), guarded);
+            ToolDefinition definition = ToolDefinitions.of(tool);
+            result.put(ToolSpecBuilder.build(definition), guarded);
         }
         return result;
     }

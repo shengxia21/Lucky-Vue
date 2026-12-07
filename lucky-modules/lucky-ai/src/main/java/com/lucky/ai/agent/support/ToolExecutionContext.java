@@ -56,7 +56,7 @@ public final class ToolExecutionContext {
     /**
      * 工具调用事件
      *
-     * @param type     事件类型，取值见 {@link com.lucky.ai.constant.ToolEventTypes}
+     * @param type     事件类型，取值见 {@link com.lucky.common.ai.event.ToolEventTypes}
      * @param toolCode 工具编码
      * @param payload  附加信息
      */

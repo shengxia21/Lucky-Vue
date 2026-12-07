@@ -3,8 +3,8 @@ package com.lucky.ai.agent;
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
 import com.lucky.ai.agent.mcp.McpClientManager;
-import com.lucky.ai.agent.support.MeteredStreamingChatModel;
-import com.lucky.ai.constant.AiScenes;
+import com.lucky.common.ai.runtime.MeteredStreamingChatModel;
+import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
@@ -13,6 +13,7 @@ import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.ai.spi.AiCallContextPropagator;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -57,6 +58,7 @@ public class AgentRuntime {
     private final ToolAssembler toolAssembler;
     private final McpClientManager mcpClientManager;
     private final HybridRetriever hybridRetriever;
+    private final List<AiCallContextPropagator> contextPropagators;
 
     private final Map<String, AgentAssistant> cache = new ConcurrentHashMap<>();
 
@@ -93,7 +95,7 @@ public class AgentRuntime {
     private AgentAssistant build(AiAgent agent) {
         ModelConfig config = resolveModel(agent);
         StreamingChatModel model = new MeteredStreamingChatModel(
-            chatModelFactory.streaming(config), config, aiGateway);
+            chatModelFactory.streaming(config), config, aiGateway, contextPropagators);
 
         Map<ToolSpecification, ToolExecutor> tools = new LinkedHashMap<>();
         tools.putAll(toolAssembler.assemble(parseIds(agent.getToolIds())));

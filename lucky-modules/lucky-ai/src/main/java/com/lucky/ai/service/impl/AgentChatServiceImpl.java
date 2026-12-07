@@ -2,11 +2,11 @@ package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
-import com.lucky.ai.agent.support.ChatExecution;
+import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.ai.config.AiChatExecutorConfig;
-import com.lucky.ai.constant.AiScenes;
-import com.lucky.ai.constant.SseEvents;
+import com.lucky.ai.api.AiScenes;
+import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.dto.AgentChatRequest;
 import com.lucky.ai.mapper.AiAgentMapper;

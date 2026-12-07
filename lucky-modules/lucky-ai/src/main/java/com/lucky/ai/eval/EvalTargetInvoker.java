@@ -8,7 +8,7 @@ import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.dto.RagRequest;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.enums.EvalTargetType;
-import com.lucky.ai.constant.AiScenes;
+import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.constant.EvalLimits;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiInvocationLogMapper;

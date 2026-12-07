@@ -1,8 +1,8 @@
 package com.lucky.ai.service.impl;
 
 import cn.hutool.core.util.IdUtil;
-import com.lucky.ai.constant.AiScenes;
-import com.lucky.ai.constant.SseEvents;
+import com.lucky.ai.api.AiScenes;
+import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.dto.AiChatMessage;
 import com.lucky.ai.domain.dto.AiChatRequest;

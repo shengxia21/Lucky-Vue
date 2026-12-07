@@ -7,6 +7,7 @@ import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.common.rag.retrieve.EmbeddingProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,13 +20,16 @@ import java.util.List;
  * 只做「模型ID + 文本」到内核调用的翻译：模型配置由 {@link AiModelResolver} 解析，
  * 实际调用统一走 {@link AiGateway}，以保证用量计量与异常收敛，业务层不直接持有模型实例。
  * 各厂商对单次请求的文本条数有限制（常见为 10 条），分批由网关完成。
+ * <p>
+ * 同时作为 {@link EmbeddingProvider} 的实现供 RAG 内核调用，
+ * 使检索算法不依赖模型解析与计量逻辑。
  *
  * @author lucky
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class EmbeddingService {
+public class EmbeddingService implements EmbeddingProvider {
 
     private static final int BATCH_SIZE = 10;
     private static final String SCENE = "rag-embedding";

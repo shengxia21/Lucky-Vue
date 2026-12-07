@@ -3,7 +3,7 @@ package com.lucky.ai.service.impl;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.ai.agent.execute.ToolExecutorFactory;
-import com.lucky.ai.constant.ToolResultLimits;
+import com.lucky.common.agent.tool.ToolResultLimits;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.ai.domain.AiToolInvocation;
 import com.lucky.ai.domain.bo.AiToolInvocationBo;

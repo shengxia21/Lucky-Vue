@@ -13,6 +13,14 @@ package com.lucky.common.ai.model;
  */
 public record AiCallContext(String traceId, String scene, Long userId, Long deptId) {
 
+    /**
+     * 默认场景
+     * <p>
+     * 仅在内核需要兜底构造上下文时使用：正常情况下业务侧会显式指定场景，
+     * 这里的取值与平台的通用对话场景保持一致。
+     */
+    public static final String DEFAULT_SCENE = "chat";
+
     public static AiCallContext of(String traceId, String scene) {
         return new AiCallContext(traceId, scene, null, null);
     }

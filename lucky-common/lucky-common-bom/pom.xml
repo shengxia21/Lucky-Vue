@@ -33,6 +33,27 @@
                 <version>${revision}</version>
             </dependency>
 
+            <!-- 向量存储内核 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-vector</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 文档解析与检索内核 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-rag</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
+            <!-- 工具执行与 MCP 内核 -->
+            <dependency>
+                <groupId>com.lucky</groupId>
+                <artifactId>lucky-common-agent</artifactId>
+                <version>${revision}</version>
+            </dependency>
+
             <!-- 接口模块 -->
             <dependency>
                 <groupId>com.lucky</groupId>

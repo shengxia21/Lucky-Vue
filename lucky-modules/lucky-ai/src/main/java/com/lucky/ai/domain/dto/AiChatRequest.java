@@ -1,6 +1,6 @@
 package com.lucky.ai.domain.dto;
 
-import com.lucky.ai.constant.AiScenes;
+import com.lucky.ai.api.AiScenes;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
 

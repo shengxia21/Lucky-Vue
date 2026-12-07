@@ -20,6 +20,9 @@
         <module>lucky-common-social</module>
         <module>lucky-common-core</module>
         <module>lucky-common-ai</module>
+        <module>lucky-common-vector</module>
+        <module>lucky-common-rag</module>
+        <module>lucky-common-agent</module>
         <module>lucky-common-doc</module>
         <module>lucky-common-excel</module>
         <module>lucky-common-job</module>
