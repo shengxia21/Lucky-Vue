@@ -63,6 +63,13 @@
             <artifactId>s3-transfer-manager</artifactId>
         </dependency>
 
+        <!-- 编译期注解处理：仅本模块编译使用，不传递给消费方 -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
     </dependencies>
 
 </project>

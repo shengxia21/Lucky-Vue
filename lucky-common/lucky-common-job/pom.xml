@@ -34,12 +34,6 @@
             <artifactId>snail-job-client-job-core</artifactId>
         </dependency>
 
-        <!-- lombok -->
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-        </dependency>
-
         <!-- 核心模块 -->
         <dependency>
             <groupId>com.lucky</groupId>

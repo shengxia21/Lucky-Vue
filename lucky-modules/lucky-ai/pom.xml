@@ -82,10 +82,23 @@
             <artifactId>lucky-common-doc</artifactId>
         </dependency>
 
+        <!-- LangChain4j 内核：AiServices、工具规格与消息模型 -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j</artifactId>
+        </dependency>
+
         <!-- MCP 协议客户端：业务侧按工具配置选取 MCP 工具 -->
         <dependency>
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-mcp</artifactId>
+        </dependency>
+
+        <!-- 编译期注解处理：仅本模块编译使用，不传递给消费方 -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
         </dependency>
 
     </dependencies>
