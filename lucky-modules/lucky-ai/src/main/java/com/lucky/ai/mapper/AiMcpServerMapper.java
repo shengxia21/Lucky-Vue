@@ -27,6 +27,8 @@ public interface AiMcpServerMapper extends BaseMapperPlus<AiMcpServer, AiMcpServ
     default Page<AiMcpServerVo> selectPageMcpList(Page<AiMcpServer> page, AiMcpServerBo bo) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiMcpServer.class)
             .likeIfText(AiMcpServer::getServerName, bo.getServerName())
+            .likeIfText(AiMcpServer::getServerCode, bo.getServerCode())
+            .eqIfText(AiMcpServer::getTransport, bo.getTransport())
             .eqIfText(AiMcpServer::getStatus, bo.getStatus())
             .orderByDesc(AiMcpServer::getCreateTime)
             .build());

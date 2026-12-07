@@ -4,6 +4,8 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * AI 评测运行批次查询对象 ai_eval_run
@@ -27,5 +29,10 @@ public class AiEvalRunBo implements Serializable {
      * 批次状态（running/finished/failed），与字典 ai_eval_run_status 对应
      */
     private String status;
+
+    /**
+     * 请求参数，承载 beginTime / endTime 这类不落库的查询条件
+     */
+    private Map<String, Object> params = new HashMap<>();
 
 }

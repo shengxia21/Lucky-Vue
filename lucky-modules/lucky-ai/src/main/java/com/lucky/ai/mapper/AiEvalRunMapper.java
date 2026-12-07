@@ -22,13 +22,14 @@ public interface AiEvalRunMapper extends BaseMapperPlus<AiEvalRun, AiEvalRunVo> 
      * 分页查询运行批次
      *
      * @param page 分页参数
-     * @param bo   查询条件，可按数据集、状态过滤
+     * @param bo   查询条件，可按数据集、状态、开始时间区间过滤
      * @return 批次分页数据
      */
     default Page<AiEvalRunVo> selectPageRunList(Page<AiEvalRun> page, AiEvalRunBo bo) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiEvalRun.class)
             .eqIfPresent(AiEvalRun::getDatasetId, bo.getDatasetId())
             .eqIfText(AiEvalRun::getStatus, bo.getStatus())
+            .betweenParams(AiEvalRun::getStartTime, bo.getParams(), "beginTime", "endTime")
             .orderByDesc(AiEvalRun::getCreateTime)
             .build());
     }

@@ -43,7 +43,8 @@ public interface AiAgentMapper extends BaseMapperPlus<AiAgent, AiAgentVo> {
     default Page<AiAgentVo> selectPageAgentList(Page<AiAgent> page, AiAgentBo bo, Collection<Long> limitIds) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiAgent.class)
             .likeIfText(AiAgent::getAgentName, bo.getAgentName())
-            .eqIfText(AiAgent::getAgentCode, bo.getAgentCode())
+            .likeIfText(AiAgent::getAgentCode, bo.getAgentCode())
+            .likeIfText(AiAgent::getScene, bo.getScene())
             .eqIfText(AiAgent::getStatus, bo.getStatus())
             .inIfNotEmpty(AiAgent::getAgentId, limitIds)
             .orderByDesc(AiAgent::getCreateTime)

@@ -28,6 +28,7 @@ public interface AiModelRouteMapper extends BaseMapperPlus<AiModelRoute, AiModel
     default Page<AiModelRouteVo> selectPageRouteList(Page<AiModelRoute> page, AiModelRouteBo bo) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiModelRoute.class)
             .likeIfText(AiModelRoute::getScene, bo.getScene())
+            .likeIfText(AiModelRoute::getSceneName, bo.getSceneName())
             .eqIfText(AiModelRoute::getStatus, bo.getStatus())
             .orderByDesc(AiModelRoute::getCreateTime)
             .build());

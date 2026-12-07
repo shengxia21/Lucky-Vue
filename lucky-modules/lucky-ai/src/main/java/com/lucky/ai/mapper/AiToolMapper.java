@@ -29,6 +29,7 @@ public interface AiToolMapper extends BaseMapperPlus<AiTool, AiToolVo> {
         return this.selectVoPage(page, QueryBuilder.lambda(AiTool.class)
             .likeIfText(AiTool::getToolName, bo.getToolName())
             .likeIfText(AiTool::getToolCode, bo.getToolCode())
+            .eqIfText(AiTool::getToolType, bo.getToolType())
             .eqIfText(AiTool::getRiskLevel, bo.getRiskLevel())
             .eqIfText(AiTool::getStatus, bo.getStatus())
             .orderByDesc(AiTool::getCreateTime)

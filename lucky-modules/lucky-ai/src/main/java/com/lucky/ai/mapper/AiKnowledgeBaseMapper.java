@@ -56,6 +56,7 @@ public interface AiKnowledgeBaseMapper extends BaseMapperPlus<AiKnowledgeBase, A
                                                      KbVisibilityScope scope, Collection<Long> limitIds) {
         LambdaQueryBuilder<AiKnowledgeBase> builder = QueryBuilder.lambda(AiKnowledgeBase.class)
             .likeIfText(AiKnowledgeBase::getKbName, bo.getKbName())
+            .eqIfText(AiKnowledgeBase::getScopeType, bo.getScopeType())
             .eqIfText(AiKnowledgeBase::getStatus, bo.getStatus())
             .inIfNotEmpty(AiKnowledgeBase::getKbId, limitIds)
             .orderByDesc(AiKnowledgeBase::getCreateTime);

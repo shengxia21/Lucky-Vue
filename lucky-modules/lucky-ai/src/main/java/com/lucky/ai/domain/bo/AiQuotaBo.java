@@ -38,6 +38,11 @@ public class AiQuotaBo implements Serializable {
     private Long subjectId;
 
     /**
+     * 主体名称关键字，按部门名称或用户昵称/账号模糊匹配，仅列表查询用，不参与入库
+     */
+    private String subjectName;
+
+    /**
      * 统计周期（daily/monthly）
      */
     @NotBlank(message = "统计周期不能为空")
