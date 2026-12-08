@@ -9,6 +9,8 @@ import com.lucky.ai.service.IAiAgentService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.core.utils.ServletUtils;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
@@ -16,6 +18,8 @@ import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
@@ -74,7 +78,7 @@ public class AiAgentController extends BaseController {
      */
     @SaCheckPermission("ai:agent:list")
     @GetMapping("/{agentId}")
-    public R<AiAgentVo> getInfo(@PathVariable Long agentId) {
+    public R<AiAgentVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long agentId) {
         return R.ok(agentService.queryById(agentId));
     }
 
@@ -85,7 +89,7 @@ public class AiAgentController extends BaseController {
     @Log(title = "AI智能体", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiAgentBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiAgentBo bo) {
         return toAjax(agentService.insert(bo));
     }
 
@@ -96,7 +100,7 @@ public class AiAgentController extends BaseController {
     @Log(title = "AI智能体", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiAgentBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiAgentBo bo) {
         return toAjax(agentService.update(bo));
     }
 
@@ -106,7 +110,7 @@ public class AiAgentController extends BaseController {
     @SaCheckPermission("ai:agent:remove")
     @Log(title = "AI智能体", businessType = BusinessType.DELETE)
     @DeleteMapping("/{agentIds}")
-    public R<Void> remove(@PathVariable Long[] agentIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] agentIds) {
         return toAjax(agentService.deleteByIds(agentIds));
     }
 

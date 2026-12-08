@@ -2,9 +2,12 @@ package com.lucky.ai.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import com.lucky.ai.domain.AiEvalDataset;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -24,13 +27,14 @@ public class AiEvalDatasetBo implements Serializable {
     /**
      * 数据集ID，新增时为空
      */
+    @NotNull(message = "数据集ID不能为空", groups = EditGroup.class)
     private Long datasetId;
 
     /**
      * 数据集名称
      */
-    @NotBlank(message = "数据集名称不能为空")
-    @Size(max = 128, message = "数据集名称不能超过{max}个字符")
+    @NotBlank(message = "数据集名称不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 128, message = "数据集名称不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String datasetName;
 
     /**
@@ -41,7 +45,7 @@ public class AiEvalDatasetBo implements Serializable {
     /**
      * 评测目标（agent/rag/chat），与字典 ai_eval_target 对应
      */
-    @NotBlank(message = "评测目标不能为空")
+    @NotBlank(message = "评测目标不能为空", groups = {AddGroup.class, EditGroup.class})
     private String targetType;
 
     /**
@@ -68,10 +72,5 @@ public class AiEvalDatasetBo implements Serializable {
      * 备注
      */
     private String remark;
-
-    /**
-     * 用例数量，仅列表展示用，不参与入库
-     */
-    private Integer caseCount;
 
 }

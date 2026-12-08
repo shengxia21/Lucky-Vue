@@ -46,8 +46,7 @@ public interface AiToolInvocationMapper extends BaseMapperPlus<AiToolInvocation,
             .eqIfText(AiToolInvocation::getStatus, bo.getStatus())
             .eqIfText(AiToolInvocation::getTraceId, bo.getTraceId())
             .eqIfText(AiToolInvocation::getRiskLevel, bo.getRiskLevel())
-            .geIfPresent(AiToolInvocation::getCreateTime, bo.getBeginTime())
-            .leIfPresent(AiToolInvocation::getCreateTime, bo.getEndTime())
+            .betweenParams(AiToolInvocation::getCreateTime, bo.getParams(), "beginTime", "endTime")
             // 不属于任何智能体的调用没有授权可判，按不限制处理；其余只保留有权使用的智能体的记录
             .and(visibleAgentIds != null, wrapper -> wrapper
                 .isNull(AiToolInvocation::getAgentId)

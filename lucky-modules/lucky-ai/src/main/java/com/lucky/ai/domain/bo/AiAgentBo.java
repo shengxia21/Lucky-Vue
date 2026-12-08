@@ -4,9 +4,12 @@ import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import com.lucky.ai.domain.AiAgent;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -26,19 +29,20 @@ public class AiAgentBo implements Serializable {
     /**
      * 智能体ID
      */
+    @NotNull(message = "智能体ID不能为空", groups = EditGroup.class)
     private Long agentId;
 
     /**
      * 智能体编码
      */
-    @NotBlank(message = "智能体编码不能为空")
-    @Size(max = 64, message = "智能体编码不能超过{max}个字符")
+    @NotBlank(message = "智能体编码不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 64, message = "智能体编码不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String agentCode;
 
     /**
      * 智能体名称
      */
-    @NotBlank(message = "智能体名称不能为空")
+    @NotBlank(message = "智能体名称不能为空", groups = {AddGroup.class, EditGroup.class})
     private String agentName;
 
     /**
@@ -49,7 +53,7 @@ public class AiAgentBo implements Serializable {
     /**
      * 系统提示词
      */
-    @NotBlank(message = "系统提示词不能为空")
+    @NotBlank(message = "系统提示词不能为空", groups = {AddGroup.class, EditGroup.class})
     private String systemPrompt;
 
     /**
@@ -80,8 +84,8 @@ public class AiAgentBo implements Serializable {
     /**
      * 最大工具调用轮数
      */
-    @Min(value = 1, message = "最大工具调用轮数不能小于{value}")
-    @Max(value = 20, message = "最大工具调用轮数不能大于{value}")
+    @Min(value = 1, message = "最大工具调用轮数不能小于{value}", groups = {AddGroup.class, EditGroup.class})
+    @Max(value = 20, message = "最大工具调用轮数不能大于{value}", groups = {AddGroup.class, EditGroup.class})
     private Integer maxSteps;
 
     /**

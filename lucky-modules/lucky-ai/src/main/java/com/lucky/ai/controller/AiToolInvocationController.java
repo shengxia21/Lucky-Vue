@@ -9,6 +9,7 @@ import com.lucky.common.core.domain.R;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -41,6 +42,7 @@ public class AiToolInvocationController extends BaseController {
      */
     @SaCheckPermission("ai:approval:approve")
     @Log(title = "AI工具审批", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
     @PostMapping("/{invocationId}/approve")
     public R<Void> approve(@PathVariable Long invocationId,
                            @RequestParam(required = false) String remark) {
@@ -52,6 +54,7 @@ public class AiToolInvocationController extends BaseController {
      */
     @SaCheckPermission("ai:approval:approve")
     @Log(title = "AI工具审批", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
     @PostMapping("/{invocationId}/reject")
     public R<Void> reject(@PathVariable Long invocationId,
                           @RequestParam(required = false) String remark) {

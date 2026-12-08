@@ -16,6 +16,7 @@ import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -100,7 +101,7 @@ public class AiResourceGrantController extends BaseController {
     @SaCheckPermission("ai:grant:remove")
     @Log(title = "AI资源授权", businessType = BusinessType.DELETE)
     @DeleteMapping("/{grantIds}")
-    public R<Void> remove(@PathVariable Long[] grantIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] grantIds) {
         return toAjax(grantService.deleteByIds(grantIds));
     }
 

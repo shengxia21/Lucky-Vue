@@ -11,12 +11,15 @@ import com.lucky.ai.service.IAiDocumentService;
 import com.lucky.ai.service.IAiKnowledgeBaseService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -74,7 +77,7 @@ public class AiKnowledgeController extends BaseController {
      */
     @SaCheckPermission("ai:kb:list")
     @GetMapping("/{kbId}")
-    public R<AiKnowledgeBaseVo> getInfo(@PathVariable Long kbId) {
+    public R<AiKnowledgeBaseVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long kbId) {
         return R.ok(knowledgeBaseService.queryById(kbId));
     }
 
@@ -85,7 +88,7 @@ public class AiKnowledgeController extends BaseController {
     @Log(title = "AI知识库", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiKnowledgeBaseBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiKnowledgeBaseBo bo) {
         return toAjax(knowledgeBaseService.insert(bo));
     }
 
@@ -96,7 +99,7 @@ public class AiKnowledgeController extends BaseController {
     @Log(title = "AI知识库", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiKnowledgeBaseBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiKnowledgeBaseBo bo) {
         return toAjax(knowledgeBaseService.update(bo));
     }
 
@@ -106,7 +109,7 @@ public class AiKnowledgeController extends BaseController {
     @SaCheckPermission("ai:kb:remove")
     @Log(title = "AI知识库", businessType = BusinessType.DELETE)
     @DeleteMapping("/{kbIds}")
-    public R<Void> remove(@PathVariable Long[] kbIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] kbIds) {
         return toAjax(knowledgeBaseService.deleteByIds(kbIds));
     }
 
@@ -133,6 +136,7 @@ public class AiKnowledgeController extends BaseController {
      */
     @SaCheckPermission("ai:kb:upload")
     @Log(title = "AI知识库文档", businessType = BusinessType.INSERT)
+    @RepeatSubmit()
     @PostMapping("/{kbId}/doc")
     public R<Void> upload(@PathVariable Long kbId, @RequestParam("file") MultipartFile file) {
         return toAjax(documentService.upload(kbId, file));
@@ -143,6 +147,7 @@ public class AiKnowledgeController extends BaseController {
      */
     @SaCheckPermission("ai:kb:upload")
     @Log(title = "AI知识库文档", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
     @PostMapping("/doc/{docId}/reindex")
     public R<Void> reindex(@PathVariable Long docId) {
         return toAjax(documentService.reindex(docId));
@@ -154,12 +159,8 @@ public class AiKnowledgeController extends BaseController {
     @SaCheckPermission("ai:kb:remove")
     @Log(title = "AI知识库文档", businessType = BusinessType.DELETE)
     @DeleteMapping("/doc/{docIds}")
-    public R<Void> removeDoc(@PathVariable Long[] docIds) {
-        boolean all = true;
-        for (Long docId : docIds) {
-            all = documentService.deleteById(docId) && all;
-        }
-        return toAjax(all);
+    public R<Void> removeDoc(@NotEmpty(message = "主键不能为空") @PathVariable Long[] docIds) {
+        return toAjax(documentService.deleteByIds(docIds));
     }
 
     /**

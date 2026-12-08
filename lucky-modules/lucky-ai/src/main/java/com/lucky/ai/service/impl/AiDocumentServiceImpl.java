@@ -163,6 +163,16 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         return documentMapper.deleteById(docId) > 0;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Boolean deleteByIds(Long[] docIds) {
+        boolean all = true;
+        for (Long docId : docIds) {
+            all = deleteById(docId) && all;
+        }
+        return all;
+    }
+
     /**
      * 读取当前用户可见的知识库，不可见等同于不存在，避免暴露资源是否存在
      */

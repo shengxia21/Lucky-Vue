@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import com.lucky.ai.domain.AiModel;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -26,26 +28,27 @@ public class AiModelBo implements Serializable {
     /**
      * 模型ID
      */
+    @NotNull(message = "模型ID不能为空", groups = EditGroup.class)
     private Long modelId;
 
     /**
      * 厂商ID
      */
-    @NotNull(message = "厂商不能为空")
+    @NotNull(message = "厂商不能为空", groups = {AddGroup.class, EditGroup.class})
     private Long providerId;
 
     /**
      * 显示名称
      */
-    @NotBlank(message = "模型名称不能为空")
-    @Size(max = 128, message = "模型名称不能超过{max}个字符")
+    @NotBlank(message = "模型名称不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 128, message = "模型名称不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String modelName;
 
     /**
      * 模型标识
      */
-    @NotBlank(message = "模型标识不能为空")
-    @Size(max = 128, message = "模型标识不能超过{max}个字符")
+    @NotBlank(message = "模型标识不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 128, message = "模型标识不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String modelKey;
 
     /**

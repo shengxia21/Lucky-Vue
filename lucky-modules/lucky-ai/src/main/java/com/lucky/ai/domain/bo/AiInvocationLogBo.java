@@ -4,7 +4,8 @@ import lombok.Data;
 
 import java.io.Serial;
 import java.io.Serializable;
-import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * AI 调用日志查询对象
@@ -51,13 +52,8 @@ public class AiInvocationLogBo implements Serializable {
     private String traceId;
 
     /**
-     * 开始时间
+     * 请求参数，承载 beginTime / endTime 这类不落库的查询条件
      */
-    private LocalDateTime beginTime;
-
-    /**
-     * 结束时间
-     */
-    private LocalDateTime endTime;
+    private Map<String, Object> params = new HashMap<>();
 
 }

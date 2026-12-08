@@ -6,12 +6,14 @@ import com.lucky.ai.domain.vo.AiQuotaVo;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -47,7 +49,7 @@ public class AiQuotaController extends BaseController {
     @Log(title = "AI配额", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiQuotaBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiQuotaBo bo) {
         return toAjax(quotaService.insert(bo));
     }
 
@@ -58,7 +60,7 @@ public class AiQuotaController extends BaseController {
     @Log(title = "AI配额", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiQuotaBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiQuotaBo bo) {
         return toAjax(quotaService.update(bo));
     }
 
@@ -68,7 +70,7 @@ public class AiQuotaController extends BaseController {
     @SaCheckPermission("ai:quota:remove")
     @Log(title = "AI配额", businessType = BusinessType.DELETE)
     @DeleteMapping("/{quotaIds}")
-    public R<Void> remove(@PathVariable Long[] quotaIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] quotaIds) {
         return toAjax(quotaService.deleteByIds(quotaIds));
     }
 

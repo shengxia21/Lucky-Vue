@@ -6,12 +6,15 @@ import com.lucky.ai.domain.vo.AiToolVo;
 import com.lucky.ai.service.IAiToolService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -54,7 +57,7 @@ public class AiToolController extends BaseController {
      */
     @SaCheckPermission("ai:tool:list")
     @GetMapping("/{toolId}")
-    public R<AiToolVo> getInfo(@PathVariable Long toolId) {
+    public R<AiToolVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long toolId) {
         return R.ok(toolService.queryById(toolId));
     }
 
@@ -65,7 +68,7 @@ public class AiToolController extends BaseController {
     @Log(title = "AI工具", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiToolBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiToolBo bo) {
         return toAjax(toolService.insert(bo));
     }
 
@@ -76,7 +79,7 @@ public class AiToolController extends BaseController {
     @Log(title = "AI工具", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiToolBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiToolBo bo) {
         return toAjax(toolService.update(bo));
     }
 
@@ -86,7 +89,7 @@ public class AiToolController extends BaseController {
     @SaCheckPermission("ai:tool:remove")
     @Log(title = "AI工具", businessType = BusinessType.DELETE)
     @DeleteMapping("/{toolIds}")
-    public R<Void> remove(@PathVariable Long[] toolIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] toolIds) {
         return toAjax(toolService.deleteByIds(toolIds));
     }
 

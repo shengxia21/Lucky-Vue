@@ -2,9 +2,12 @@ package com.lucky.ai.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import com.lucky.ai.domain.AiTool;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -24,20 +27,21 @@ public class AiToolBo implements Serializable {
     /**
      * 工具ID
      */
+    @NotNull(message = "工具ID不能为空", groups = EditGroup.class)
     private Long toolId;
 
     /**
      * 工具编码，模型可见的函数名
      */
-    @NotBlank(message = "工具编码不能为空")
-    @Size(max = 64, message = "工具编码不能超过{max}个字符")
+    @NotBlank(message = "工具编码不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 64, message = "工具编码不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String toolCode;
 
     /**
      * 工具名称
      */
-    @NotBlank(message = "工具名称不能为空")
-    @Size(max = 128, message = "工具名称不能超过{max}个字符")
+    @NotBlank(message = "工具名称不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 128, message = "工具名称不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String toolName;
 
     /**
@@ -48,8 +52,8 @@ public class AiToolBo implements Serializable {
     /**
      * 工具描述，直接影响模型调用准确率
      */
-    @NotBlank(message = "工具描述不能为空")
-    @Size(max = 1000, message = "工具描述不能超过{max}个字符")
+    @NotBlank(message = "工具描述不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 1000, message = "工具描述不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String description;
 
     /**

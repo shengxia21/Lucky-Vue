@@ -6,13 +6,15 @@ import com.lucky.ai.domain.vo.AiMcpServerVo;
 import com.lucky.ai.service.IAiMcpServerService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
 import dev.langchain4j.agent.tool.ToolSpecification;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -58,7 +60,7 @@ public class AiMcpServerController extends BaseController {
     @Log(title = "MCP服务", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiMcpServerBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiMcpServerBo bo) {
         return toAjax(mcpServerService.insert(bo));
     }
 
@@ -69,7 +71,7 @@ public class AiMcpServerController extends BaseController {
     @Log(title = "MCP服务", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiMcpServerBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiMcpServerBo bo) {
         return toAjax(mcpServerService.update(bo));
     }
 
@@ -79,7 +81,7 @@ public class AiMcpServerController extends BaseController {
     @SaCheckPermission("ai:mcp:remove")
     @Log(title = "MCP服务", businessType = BusinessType.DELETE)
     @DeleteMapping("/{serverIds}")
-    public R<Void> remove(@PathVariable Long[] serverIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] serverIds) {
         return toAjax(mcpServerService.deleteByIds(serverIds));
     }
 

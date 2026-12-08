@@ -2,8 +2,11 @@ package com.lucky.ai.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import com.lucky.ai.domain.AiQuota;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -24,12 +27,13 @@ public class AiQuotaBo implements Serializable {
     /**
      * 配额ID
      */
+    @NotNull(message = "配额ID不能为空", groups = EditGroup.class)
     private Long quotaId;
 
     /**
      * 主体类型（global/dept/user）
      */
-    @NotBlank(message = "主体类型不能为空")
+    @NotBlank(message = "主体类型不能为空", groups = {AddGroup.class, EditGroup.class})
     private String subjectType;
 
     /**
@@ -45,7 +49,7 @@ public class AiQuotaBo implements Serializable {
     /**
      * 统计周期（daily/monthly）
      */
-    @NotBlank(message = "统计周期不能为空")
+    @NotBlank(message = "统计周期不能为空", groups = {AddGroup.class, EditGroup.class})
     private String period;
 
     /**

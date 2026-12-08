@@ -6,12 +6,14 @@ import com.lucky.ai.domain.vo.AiModelRouteVo;
 import com.lucky.ai.service.IAiModelRouteService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -56,7 +58,7 @@ public class AiModelRouteController extends BaseController {
     @Log(title = "AI路由", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiModelRouteBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiModelRouteBo bo) {
         return toAjax(routeService.insert(bo));
     }
 
@@ -67,7 +69,7 @@ public class AiModelRouteController extends BaseController {
     @Log(title = "AI路由", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiModelRouteBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiModelRouteBo bo) {
         return toAjax(routeService.update(bo));
     }
 
@@ -77,7 +79,7 @@ public class AiModelRouteController extends BaseController {
     @SaCheckPermission("ai:route:remove")
     @Log(title = "AI路由", businessType = BusinessType.DELETE)
     @DeleteMapping("/{routeIds}")
-    public R<Void> remove(@PathVariable Long[] routeIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] routeIds) {
         return toAjax(routeService.deleteByIds(routeIds));
     }
 

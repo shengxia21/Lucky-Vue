@@ -6,12 +6,14 @@ import com.lucky.ai.domain.vo.AiApiKeyVo;
 import com.lucky.ai.service.IAiApiKeyService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -58,7 +60,7 @@ public class AiApiKeyController extends BaseController {
     @Log(title = "AI密钥", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiApiKeyBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiApiKeyBo bo) {
         return toAjax(apiKeyService.insert(bo));
     }
 
@@ -69,7 +71,7 @@ public class AiApiKeyController extends BaseController {
     @Log(title = "AI密钥", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiApiKeyBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiApiKeyBo bo) {
         return toAjax(apiKeyService.update(bo));
     }
 
@@ -79,7 +81,7 @@ public class AiApiKeyController extends BaseController {
     @SaCheckPermission("ai:key:remove")
     @Log(title = "AI密钥", businessType = BusinessType.DELETE)
     @DeleteMapping("/{keyIds}")
-    public R<Void> remove(@PathVariable Long[] keyIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] keyIds) {
         return toAjax(apiKeyService.deleteByIds(keyIds));
     }
 

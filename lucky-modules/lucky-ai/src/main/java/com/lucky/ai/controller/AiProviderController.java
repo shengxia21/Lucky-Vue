@@ -6,12 +6,14 @@ import com.lucky.ai.domain.vo.AiProviderVo;
 import com.lucky.ai.service.IAiProviderService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -72,7 +74,7 @@ public class AiProviderController extends BaseController {
     @Log(title = "AI厂商", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiProviderBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiProviderBo bo) {
         return toAjax(providerService.insert(bo));
     }
 
@@ -83,7 +85,7 @@ public class AiProviderController extends BaseController {
     @Log(title = "AI厂商", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiProviderBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiProviderBo bo) {
         return toAjax(providerService.update(bo));
     }
 
@@ -93,7 +95,7 @@ public class AiProviderController extends BaseController {
     @SaCheckPermission("ai:provider:remove")
     @Log(title = "AI厂商", businessType = BusinessType.DELETE)
     @DeleteMapping("/{providerIds}")
-    public R<Void> remove(@PathVariable Long[] providerIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] providerIds) {
         return toAjax(providerService.deleteByIds(providerIds));
     }
 

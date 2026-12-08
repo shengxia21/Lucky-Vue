@@ -6,12 +6,15 @@ import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.service.IAiModelService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 import com.lucky.common.log.annotation.Log;
 import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
-import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -66,7 +69,7 @@ public class AiModelController extends BaseController {
      */
     @SaCheckPermission("ai:model:query")
     @GetMapping("/{modelId}")
-    public R<AiModelVo> getInfo(@PathVariable Long modelId) {
+    public R<AiModelVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long modelId) {
         return R.ok(modelService.queryById(modelId));
     }
 
@@ -77,7 +80,7 @@ public class AiModelController extends BaseController {
     @Log(title = "AI模型", businessType = BusinessType.INSERT)
     @RepeatSubmit()
     @PostMapping
-    public R<Void> add(@Valid @RequestBody AiModelBo bo) {
+    public R<Void> add(@Validated(AddGroup.class) @RequestBody AiModelBo bo) {
         return toAjax(modelService.insert(bo));
     }
 
@@ -88,7 +91,7 @@ public class AiModelController extends BaseController {
     @Log(title = "AI模型", businessType = BusinessType.UPDATE)
     @RepeatSubmit()
     @PutMapping
-    public R<Void> edit(@Valid @RequestBody AiModelBo bo) {
+    public R<Void> edit(@Validated(EditGroup.class) @RequestBody AiModelBo bo) {
         return toAjax(modelService.update(bo));
     }
 
@@ -98,7 +101,7 @@ public class AiModelController extends BaseController {
     @SaCheckPermission("ai:model:remove")
     @Log(title = "AI模型", businessType = BusinessType.DELETE)
     @DeleteMapping("/{modelIds}")
-    public R<Void> remove(@PathVariable Long[] modelIds) {
+    public R<Void> remove(@NotEmpty(message = "主键不能为空") @PathVariable Long[] modelIds) {
         return toAjax(modelService.deleteByIds(modelIds));
     }
 

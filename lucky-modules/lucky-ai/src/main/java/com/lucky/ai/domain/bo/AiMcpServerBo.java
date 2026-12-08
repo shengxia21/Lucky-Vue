@@ -2,8 +2,11 @@ package com.lucky.ai.domain.bo;
 
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import com.lucky.ai.domain.AiMcpServer;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -23,18 +26,19 @@ public class AiMcpServerBo implements Serializable {
     /**
      * 服务ID
      */
+    @NotNull(message = "服务ID不能为空", groups = EditGroup.class)
     private Long serverId;
 
     /**
      * 服务编码
      */
-    @NotBlank(message = "服务编码不能为空")
+    @NotBlank(message = "服务编码不能为空", groups = {AddGroup.class, EditGroup.class})
     private String serverCode;
 
     /**
      * 服务名称
      */
-    @NotBlank(message = "服务名称不能为空")
+    @NotBlank(message = "服务名称不能为空", groups = {AddGroup.class, EditGroup.class})
     private String serverName;
 
     /**
@@ -45,7 +49,7 @@ public class AiMcpServerBo implements Serializable {
     /**
      * 连接地址或启动命令
      */
-    @NotBlank(message = "连接地址不能为空")
+    @NotBlank(message = "连接地址不能为空", groups = {AddGroup.class, EditGroup.class})
     private String endpoint;
 
     /**

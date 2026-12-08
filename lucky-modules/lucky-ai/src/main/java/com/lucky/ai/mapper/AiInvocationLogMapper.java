@@ -142,8 +142,7 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
             .eqIfPresent(AiInvocationLog::getModelId, bo.getModelId())
             .eqIfText(AiInvocationLog::getStatus, bo.getStatus())
             .eqIfText(AiInvocationLog::getTraceId, bo.getTraceId())
-            .geIfPresent(AiInvocationLog::getCreateTime, bo.getBeginTime())
-            .leIfPresent(AiInvocationLog::getCreateTime, bo.getEndTime());
+            .betweenParams(AiInvocationLog::getCreateTime, bo.getParams(), "beginTime", "endTime");
     }
 
     private static long longOf(Object value) {

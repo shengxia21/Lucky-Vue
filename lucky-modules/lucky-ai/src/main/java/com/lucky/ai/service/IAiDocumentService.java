@@ -57,4 +57,12 @@ public interface IAiDocumentService {
      */
     Boolean deleteById(Long docId);
 
+    /**
+     * 批量删除文档，在同一事务内清理原始文件与向量分片
+     *
+     * @param docIds 文档ID集合
+     * @return 是否全部删除成功
+     */
+    Boolean deleteByIds(Long[] docIds);
+
 }

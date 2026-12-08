@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import com.lucky.ai.domain.AiEvalCase;
+import com.lucky.common.core.validate.AddGroup;
+import com.lucky.common.core.validate.EditGroup;
 
 import java.io.Serial;
 import java.io.Serializable;
@@ -25,19 +27,20 @@ public class AiEvalCaseBo implements Serializable {
     /**
      * 用例ID，新增时为空
      */
+    @NotNull(message = "用例ID不能为空", groups = EditGroup.class)
     private Long caseId;
 
     /**
      * 所属数据集ID
      */
-    @NotNull(message = "数据集不能为空")
+    @NotNull(message = "数据集不能为空", groups = {AddGroup.class, EditGroup.class})
     private Long datasetId;
 
     /**
      * 问题
      */
-    @NotBlank(message = "问题不能为空")
-    @Size(max = 1000, message = "问题不能超过{max}个字符")
+    @NotBlank(message = "问题不能为空", groups = {AddGroup.class, EditGroup.class})
+    @Size(max = 1000, message = "问题不能超过{max}个字符", groups = {AddGroup.class, EditGroup.class})
     private String question;
 
     /**
