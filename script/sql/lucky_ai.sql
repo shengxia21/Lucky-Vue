@@ -479,83 +479,94 @@ insert into ai_quota values(2420000000000000001, 'global', 0, 'monthly', 1000000
 
 -- ----------------------------
 -- 5、AI 菜单
--- 说明：先目录后各级菜单，同一菜单下按排序号排列
+-- 说明：层级为「AI 应用 → 业务目录 → 菜单 → 按钮」，同级按排序号排列
 -- ----------------------------
 insert into sys_menu values(2400000000000000001, 'AI 应用', 0, 2, 'ai', null, '', 'N', 'Y', 'M', '0', '0', '', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI 能力目录');
 
-insert into sys_menu values(2400000000000000600, '对话测试', 2400000000000000001, 0, 'chat', 'ai/chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI对话演示页');
+-- 5.1 模型接入
+insert into sys_menu values(2400000000000000890, '模型接入', 2400000000000000001, 1, 'model-access', null, '', 'N', 'Y', 'M', '0', '0', '', 'server', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI厂商、模型、密钥与路由配置');
 
-insert into sys_menu values(2400000000000000100, '厂商管理', 2400000000000000001, 1, 'provider', 'ai/provider/index', '', 'N', 'Y', 'C', '0', '0', 'ai:provider:list', 'company', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI厂商菜单');
+insert into sys_menu values(2400000000000000100, '厂商管理', 2400000000000000890, 1, 'provider', 'ai/provider/index', '', 'N', 'Y', 'C', '0', '0', 'ai:provider:list', 'company', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI厂商菜单');
 insert into sys_menu values(2400000000000000101, '厂商查询', 2400000000000000100, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:provider:query', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000102, '厂商新增', 2400000000000000100, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:provider:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000103, '厂商修改', 2400000000000000100, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:provider:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000104, '厂商删除', 2400000000000000100, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:provider:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000200, '模型管理', 2400000000000000001, 2, 'model', 'ai/model/index', '', 'N', 'Y', 'C', '0', '0', 'ai:model:list', 'component', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI模型菜单');
+insert into sys_menu values(2400000000000000200, '模型管理', 2400000000000000890, 2, 'model', 'ai/model/index', '', 'N', 'Y', 'C', '0', '0', 'ai:model:list', 'component', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI模型菜单');
 insert into sys_menu values(2400000000000000201, '模型查询', 2400000000000000200, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:model:query', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000202, '模型新增', 2400000000000000200, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:model:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000203, '模型修改', 2400000000000000200, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:model:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000204, '模型删除', 2400000000000000200, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:model:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000205, '连通测试', 2400000000000000200, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:model:test', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000300, '密钥管理', 2400000000000000001, 3, 'key', 'ai/key/index', '', 'N', 'Y', 'C', '0', '0', 'ai:key:list', 'password', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI密钥菜单');
+insert into sys_menu values(2400000000000000300, '密钥管理', 2400000000000000890, 3, 'key', 'ai/key/index', '', 'N', 'Y', 'C', '0', '0', 'ai:key:list', 'password', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI密钥菜单');
 insert into sys_menu values(2400000000000000301, '密钥新增', 2400000000000000300, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:key:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000302, '密钥修改', 2400000000000000300, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:key:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000303, '密钥删除', 2400000000000000300, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:key:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000400, '路由管理', 2400000000000000001, 4, 'route', 'ai/route/index', '', 'N', 'Y', 'C', '0', '0', 'ai:route:list', 'guide', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI路由菜单');
+insert into sys_menu values(2400000000000000400, '路由管理', 2400000000000000890, 4, 'route', 'ai/route/index', '', 'N', 'Y', 'C', '0', '0', 'ai:route:list', 'guide', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI路由菜单');
 insert into sys_menu values(2400000000000000401, '路由新增', 2400000000000000400, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:route:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000402, '路由修改', 2400000000000000400, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:route:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000403, '路由删除', 2400000000000000400, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:route:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000500, '调用日志', 2400000000000000001, 5, 'log', 'ai/log/index', '', 'N', 'Y', 'C', '0', '0', 'ai:log:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志菜单');
-
-insert into sys_menu values(2400000000000000700, '知识库', 2400000000000000001, 6, 'knowledge', 'ai/knowledge/index', '', 'N', 'Y', 'C', '0', '0', 'ai:kb:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI知识库菜单');
+-- 5.2 知识库（单页面入口，仅一个子菜单，不再设二级目录）
+insert into sys_menu values(2400000000000000700, '知识库', 2400000000000000001, 2, 'knowledge', 'ai/knowledge/index', '', 'N', 'Y', 'C', '0', '0', 'ai:kb:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI知识库菜单');
 insert into sys_menu values(2400000000000000701, '知识库新增', 2400000000000000700, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000702, '知识库修改', 2400000000000000700, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000703, '知识库删除', 2400000000000000700, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000704, '文档上传', 2400000000000000700, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:upload', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000705, '检索测试', 2400000000000000700, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:kb:search', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000800, '知识库问答', 2400000000000000001, 7, 'rag', 'ai/rag/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'RAG知识库问答');
+-- 5.3 智能体与工具
+insert into sys_menu values(2400000000000000892, '智能体与工具', 2400000000000000001, 3, 'agent-tools', null, '', 'N', 'Y', 'M', '0', '0', '', 'skill', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI智能体、工具、MCP与审批');
 
-insert into sys_menu values(2400000000000000910, '智能体', 2400000000000000001, 8, 'agent', 'ai/agent/index', '', 'N', 'Y', 'C', '0', '0', 'ai:agent:list', 'people', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI智能体管理');
+insert into sys_menu values(2400000000000000910, '智能体', 2400000000000000892, 1, 'agent', 'ai/agent/index', '', 'N', 'Y', 'C', '0', '0', 'ai:agent:list', 'people', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI智能体管理');
 insert into sys_menu values(2400000000000000911, '智能体新增', 2400000000000000910, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000912, '智能体修改', 2400000000000000910, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000913, '智能体删除', 2400000000000000910, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000914, '智能体对话', 2400000000000000910, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:agent:chat', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000920, '工具管理', 2400000000000000001, 9, 'tool', 'ai/tool/index', '', 'N', 'Y', 'C', '0', '0', 'ai:tool:list', 'component', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI工具管理');
+insert into sys_menu values(2400000000000000920, '工具管理', 2400000000000000892, 2, 'tool', 'ai/tool/index', '', 'N', 'Y', 'C', '0', '0', 'ai:tool:list', 'component', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI工具管理');
 insert into sys_menu values(2400000000000000921, '工具新增', 2400000000000000920, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:tool:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000922, '工具修改', 2400000000000000920, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:tool:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000923, '工具删除', 2400000000000000920, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:tool:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000930, 'MCP 服务', 2400000000000000001, 10, 'mcp', 'ai/mcp/index', '', 'N', 'Y', 'C', '0', '0', 'ai:mcp:list', 'server', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'MCP服务管理');
+insert into sys_menu values(2400000000000000930, 'MCP 服务', 2400000000000000892, 3, 'mcp', 'ai/mcp/index', '', 'N', 'Y', 'C', '0', '0', 'ai:mcp:list', 'server', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'MCP服务管理');
 insert into sys_menu values(2400000000000000931, 'MCP新增', 2400000000000000930, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:mcp:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000932, 'MCP修改', 2400000000000000930, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:mcp:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000933, 'MCP删除', 2400000000000000930, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:mcp:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000940, '审批中心', 2400000000000000001, 11, 'approval', 'ai/approval/index', '', 'N', 'Y', 'C', '0', '0', 'ai:approval:list', 'checkbox', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI工具调用审批');
+insert into sys_menu values(2400000000000000940, '审批中心', 2400000000000000892, 4, 'approval', 'ai/approval/index', '', 'N', 'Y', 'C', '0', '0', 'ai:approval:list', 'checkbox', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI工具调用审批');
 insert into sys_menu values(2400000000000000941, '审批处理', 2400000000000000940, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:approval:approve', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000950, '智能体对话', 2400000000000000001, 12, 'agent-chat', 'ai/agent-chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '智能体对话演示');
+-- 5.4 运营治理
+insert into sys_menu values(2400000000000000893, '运营治理', 2400000000000000001, 4, 'ops', null, '', 'N', 'Y', 'M', '0', '0', '', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志、配额、评测与授权');
 
-insert into sys_menu values(2400000000000000960, '配额与用量', 2400000000000000001, 13, 'quota', 'ai/quota/index', '', 'N', 'Y', 'C', '0', '0', 'ai:quota:list', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI配额与用量');
+insert into sys_menu values(2400000000000000500, '调用日志', 2400000000000000893, 1, 'log', 'ai/log/index', '', 'N', 'Y', 'C', '0', '0', 'ai:log:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志菜单');
+
+insert into sys_menu values(2400000000000000960, '配额与用量', 2400000000000000893, 2, 'quota', 'ai/quota/index', '', 'N', 'Y', 'C', '0', '0', 'ai:quota:list', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI配额与用量');
 insert into sys_menu values(2400000000000000961, '配额新增', 2400000000000000960, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000962, '配额修改', 2400000000000000960, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000963, '配额删除', 2400000000000000960, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000964, '配额重置', 2400000000000000960, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:quota:reset', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000970, '评测中心', 2400000000000000001, 14, 'eval', 'ai/eval/index', '', 'N', 'Y', 'C', '0', '0', 'ai:eval:list', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI评测中心');
+insert into sys_menu values(2400000000000000970, '评测中心', 2400000000000000893, 3, 'eval', 'ai/eval/index', '', 'N', 'Y', 'C', '0', '0', 'ai:eval:list', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI评测中心');
 insert into sys_menu values(2400000000000000971, '数据集新增', 2400000000000000970, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000972, '数据集修改', 2400000000000000970, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:edit', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000973, '数据集删除', 2400000000000000970, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000974, '执行评测', 2400000000000000970, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:run', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000975, '取消评测', 2400000000000000970, 5, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:eval:cancel', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
-insert into sys_menu values(2400000000000000980, '资源授权', 2400000000000000001, 15, 'grant', 'ai/grant/index', '', 'N', 'Y', 'C', '0', '0', 'ai:grant:list', 'peoples', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI资源授权');
+insert into sys_menu values(2400000000000000980, '资源授权', 2400000000000000893, 4, 'grant', 'ai/grant/index', '', 'N', 'Y', 'C', '0', '0', 'ai:grant:list', 'peoples', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI资源授权');
 insert into sys_menu values(2400000000000000981, '授权新增', 2400000000000000980, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:grant:add', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 insert into sys_menu values(2400000000000000982, '授权删除', 2400000000000000980, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:grant:remove', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
+
+-- 5.5 对话体验
+insert into sys_menu values(2400000000000000894, '对话体验', 2400000000000000001, 5, 'playground', null, '', 'N', 'Y', 'M', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI对话、问答体验入口');
+
+insert into sys_menu values(2400000000000000600, '对话测试', 2400000000000000894, 1, 'chat', 'ai/chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI对话演示页');
+insert into sys_menu values(2400000000000000800, '知识库问答', 2400000000000000894, 2, 'rag', 'ai/rag/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'RAG知识库问答');
+insert into sys_menu values(2400000000000000950, '智能体对话', 2400000000000000894, 3, 'agent-chat', 'ai/agent-chat/index', '', 'N', 'Y', 'C', '0', '0', '', 'message', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '智能体对话演示');
 
 
 -- ----------------------------
