@@ -544,7 +544,9 @@ insert into sys_menu values(2400000000000000940, '审批中心', 240000000000000
 insert into sys_menu values(2400000000000000941, '审批处理', 2400000000000000940, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'ai:approval:approve', '#', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, '');
 
 -- 5.5 运营治理
-insert into sys_menu values(2400000000000000893, '运营治理', 2400000000000000001, 5, 'ops', null, '', 'N', 'Y', 'M', '0', '0', '', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志、配额、评测与授权');
+insert into sys_menu values(2400000000000000893, '运营治理', 2400000000000000001, 5, 'ops', null, '', 'N', 'Y', 'M', '0', '0', '', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI运营概览、调用日志、配额、评测与授权');
+
+insert into sys_menu values(2400000000000000900, '运营概览', 2400000000000000893, 0, 'overview', 'ai/overview/index', '', 'N', 'Y', 'C', '0', '0', 'ai:overview:list', 'chart', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI运营概览：调用、成本、配额、审批、知识库与评测');
 
 insert into sys_menu values(2400000000000000500, '调用日志', 2400000000000000893, 1, 'log', 'ai/log/index', '', 'N', 'Y', 'C', '0', '0', 'ai:log:list', 'documentation', '', '', 1761000000000000103, 1761100000000000001, sysdate(), null, null, 'AI调用日志菜单');
 

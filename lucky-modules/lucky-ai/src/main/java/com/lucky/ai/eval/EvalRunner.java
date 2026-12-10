@@ -204,8 +204,8 @@ public class EvalRunner {
      * 明细要展示「期望文档里哪些被引用了」，只存 ID 的话文档删除后就成了数字。
      * 名称与 ID 保持同序，前端按索引对应；查不到的文档用 #ID 兜底，不隐藏配置错误。
      *
-     * @param expectDocIds  用例配置的期望文档ID，英文逗号分隔
-     * @param docNameCache  批次级名称缓存，避免多条用例重复查询同一批文档
+     * @param expectDocIds 用例配置的期望文档ID，英文逗号分隔
+     * @param docNameCache 批次级名称缓存，避免多条用例重复查询同一批文档
      */
     private String buildExpectDocNames(String expectDocIds, Map<Long, String> docNameCache) {
         List<Long> docIds = parseDocIds(expectDocIds);

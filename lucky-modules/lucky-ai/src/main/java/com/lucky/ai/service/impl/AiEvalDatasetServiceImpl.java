@@ -144,7 +144,7 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
             : StreamUtils.toMap(agentMapper.selectVoByIds(agentIds), AiAgentVo::getAgentId, AiAgentVo::getAgentName);
         Map<Long, String> kbNames = kbIds.isEmpty() ? Map.of()
             : StreamUtils.toMap(knowledgeBaseMapper.selectVoByIds(kbIds),
-                AiKnowledgeBaseVo::getKbId, AiKnowledgeBaseVo::getKbName);
+            AiKnowledgeBaseVo::getKbId, AiKnowledgeBaseVo::getKbName);
         for (AiEvalDatasetVo vo : list) {
             EvalTargetType type = EvalTargetType.ofNullable(vo.getTargetType());
             if (type == EvalTargetType.AGENT) {

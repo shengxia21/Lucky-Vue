@@ -1,6 +1,7 @@
 package com.lucky.ai.mapper;
 
 import cn.hutool.core.collection.CollUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
@@ -14,6 +15,7 @@ import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +83,141 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         statistics.put("totalCost", BigDecimal.ZERO.add(decimalOf(row.get("total_cost"))));
         statistics.put("avgLatency", Math.round(doubleOf(row.get("avg_latency"))));
         return statistics;
+    }
+
+    /**
+     * 按时间桶统计调用趋势
+     * <p>
+     * 趋势图需要把一条条调用压成「天/小时」维度的序列，Lambda 包装器只能按字段分组，
+     * 不能按 {@code DATE_FORMAT} 表达式分组，因此这里用字符串列名的 {@link QueryWrapper}。
+     * 时间桶表达式只接受调用方传入的布尔开关，不拼接外部字符串；数据权限仍由
+     * {@link DataPermission} 统一加在 {@code dept_id} / {@code user_id} 上。
+     *
+     * @param begin  起始时间（含）
+     * @param end    结束时间（含）
+     * @param hourly true 按小时分桶，false 按天分桶
+     * @return 每个时间桶的调用数、成功数、Token 与成本
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
+    default List<Map<String, Object>> selectTrendByRange(LocalDateTime begin, LocalDateTime end, boolean hourly) {
+        String bucket = hourly
+            ? "DATE_FORMAT(create_time, '%Y-%m-%d %H:00')"
+            : "DATE_FORMAT(create_time, '%Y-%m-%d')";
+        QueryWrapper<AiInvocationLog> wrapper = new QueryWrapper<>();
+        wrapper.select(bucket + " AS bucket",
+                "COUNT(*) AS total_calls",
+                "COALESCE(SUM(CASE WHEN status = '0' THEN 1 ELSE 0 END), 0) AS success_calls",
+                "COALESCE(SUM(total_tokens), 0) AS total_tokens",
+                "COALESCE(SUM(cost), 0) AS total_cost")
+            .between("create_time", begin, end)
+            .groupBy("bucket")
+            .orderByAsc("bucket");
+        return this.selectMaps(wrapper);
+    }
+
+    /**
+     * 按场景统计调用分布
+     *
+     * @param begin 起始时间（含）
+     * @param end   结束时间（含）
+     * @return 场景、调用数、Token 与成本
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
+    default List<Map<String, Object>> selectSceneDistribution(LocalDateTime begin, LocalDateTime end) {
+        return this.selectMaps(QueryBuilder.lambda(AiInvocationLog.class)
+            .select(AiInvocationLog::getScene)
+            .selectCountAll("total_calls")
+            .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
+            .selectSum(AiInvocationLog::getCost, "total_cost")
+            .between(AiInvocationLog::getCreateTime, begin, end)
+            .groupBy(AiInvocationLog::getScene)
+            .build());
+    }
+
+    /**
+     * 按模型统计调用分布
+     * <p>
+     * 同时带出 {@code model_key}，模型改名后历史日志仍能按当时的标识展示。
+     *
+     * @param begin 起始时间（含）
+     * @param end   结束时间（含）
+     * @return 模型、调用数、Token 与成本
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
+    default List<Map<String, Object>> selectModelDistribution(LocalDateTime begin, LocalDateTime end) {
+        return this.selectMaps(QueryBuilder.lambda(AiInvocationLog.class)
+            .select(AiInvocationLog::getModelId, AiInvocationLog::getModelKey)
+            .selectCountAll("total_calls")
+            .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
+            .selectSum(AiInvocationLog::getCost, "total_cost")
+            .between(AiInvocationLog::getCreateTime, begin, end)
+            .groupBy(AiInvocationLog::getModelId, AiInvocationLog::getModelKey)
+            .build());
+    }
+
+    /**
+     * 按用户统计调用排行
+     * <p>
+     * 只返回用户ID与聚合值，昵称由业务层批量回填，避免在 SQL 里关联系统表破坏数据权限口径。
+     *
+     * @param begin 起始时间（含）
+     * @param end   结束时间（含）
+     * @param limit 返回条数
+     * @return 用户、调用数、Token 与成本
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
+    default List<Map<String, Object>> selectUserRanking(LocalDateTime begin, LocalDateTime end, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        return this.selectMaps(QueryBuilder.lambda(AiInvocationLog.class)
+            .select(AiInvocationLog::getUserId)
+            .selectCountAll("total_calls")
+            .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
+            .selectSum(AiInvocationLog::getCost, "total_cost")
+            .isNotNull(AiInvocationLog::getUserId)
+            .between(AiInvocationLog::getCreateTime, begin, end)
+            .groupBy(AiInvocationLog::getUserId)
+            .apply(wrapper -> wrapper.last("ORDER BY total_calls DESC LIMIT " + safeLimit))
+            .build());
+    }
+
+    /**
+     * 统计失败原因排行
+     * <p>
+     * {@code error_msg} 是自由文本，直接分组会非常碎，这里先截断到 120 字再聚合，
+     * 空原因统一归到「未记录原因」，前端只展示 Top N。
+     *
+     * @param begin 起始时间（含）
+     * @param end   结束时间（含）
+     * @param limit 返回条数
+     * @return 失败原因与次数
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "dept_id"),
+        @DataColumn(key = "userName", value = "user_id")
+    })
+    default List<Map<String, Object>> selectFailureReasons(LocalDateTime begin, LocalDateTime end, int limit) {
+        int safeLimit = Math.max(1, Math.min(limit, 20));
+        QueryWrapper<AiInvocationLog> wrapper = new QueryWrapper<>();
+        wrapper.select("COALESCE(NULLIF(LEFT(error_msg, 120), ''), '未记录原因') AS reason",
+                "COUNT(*) AS total")
+            .eq("status", AiInvocationStatus.FAILURE.getCode())
+            .between("create_time", begin, end)
+            .groupBy("reason")
+            .orderByDesc("total")
+            .last("LIMIT " + safeLimit);
+        return this.selectMaps(wrapper);
     }
 
     /**

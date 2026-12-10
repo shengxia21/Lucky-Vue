@@ -93,8 +93,8 @@ public class KbAccessService {
     /**
      * 判断当前用户是否可以使用某知识库，不可用时抛出可读异常
      *
-     * @param kbId     知识库ID
-     * @param kbName   知识库名称
+     * @param kbId   知识库ID
+     * @param kbName 知识库名称
      */
     public void assertAccess(Long kbId, String kbName) {
         resourceGrantChecker.assertAccess(ResourceGrantType.KB, kbId, kbName);

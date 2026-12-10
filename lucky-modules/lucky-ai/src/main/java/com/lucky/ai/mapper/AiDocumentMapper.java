@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.bo.AiDocumentBo;
 import com.lucky.ai.domain.vo.AiDocumentVo;
+import com.lucky.ai.enums.DocParseStatus;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
@@ -88,6 +89,33 @@ public interface AiDocumentMapper extends BaseMapperPlus<AiDocument, AiDocumentV
             }
         }
         return countMap;
+    }
+
+    /**
+     * 按解析状态统计文档分布
+     * <p>
+     * 同时汇总分片数，运营概览可以据此判断知识库是否完成向量化。
+     *
+     * @return 解析状态、文档数与分片数
+     */
+    default List<Map<String, Object>> selectParseStatusDistribution() {
+        return this.selectMaps(QueryBuilder.lambda(AiDocument.class)
+            .select(AiDocument::getParseStatus)
+            .selectCountAll("doc_count")
+            .selectSum(AiDocument::getChunkCount, "chunk_count")
+            .groupBy(AiDocument::getParseStatus)
+            .build());
+    }
+
+    /**
+     * 统计解析失败的文档数量
+     *
+     * @return 失败文档数
+     */
+    default long selectFailedCount() {
+        return this.selectCount(QueryBuilder.lambda(AiDocument.class)
+            .eq(AiDocument::getParseStatus, DocParseStatus.FAILED.getCode())
+            .build());
     }
 
     /**

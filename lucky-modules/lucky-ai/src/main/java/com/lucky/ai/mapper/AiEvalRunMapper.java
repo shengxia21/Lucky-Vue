@@ -1,5 +1,6 @@
 package com.lucky.ai.mapper;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiEvalRun;
 import com.lucky.ai.domain.bo.AiEvalRunBo;
@@ -10,6 +11,7 @@ import com.lucky.common.mybatis.core.query.QueryBuilder;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * AI 评测运行批次数据层
@@ -32,6 +34,30 @@ public interface AiEvalRunMapper extends BaseMapperPlus<AiEvalRun, AiEvalRunVo> 
             .betweenParams(AiEvalRun::getStartTime, bo.getParams(), "beginTime", "endTime")
             .orderByDesc(AiEvalRun::getCreateTime)
             .build());
+    }
+
+    /**
+     * 按天统计已完成评测批次的质量趋势
+     * <p>
+     * 同一自然日可能有多个数据集批次，这里按天取平均通过率与平均引用命中率，
+     * 由前端补齐没有批次日期并展示为 0。Lambda 包装器无法按 {@code DATE_FORMAT} 分组，
+     * 因此使用字符串列名的 {@link QueryWrapper}。
+     *
+     * @param begin 起始时间（含）
+     * @param end   结束时间（含）
+     * @return 日期、平均通过率、平均引用命中率、批次数量
+     */
+    default List<Map<String, Object>> selectDailyQualityTrend(LocalDateTime begin, LocalDateTime end) {
+        QueryWrapper<AiEvalRun> wrapper = new QueryWrapper<>();
+        wrapper.select("DATE_FORMAT(create_time, '%Y-%m-%d') AS bucket",
+                "AVG(pass_rate) AS pass_rate",
+                "AVG(doc_hit_rate) AS doc_hit_rate",
+                "COUNT(*) AS run_count")
+            .eq("status", EvalRunStatus.FINISHED.getCode())
+            .between("create_time", begin, end)
+            .groupBy("bucket")
+            .orderByAsc("bucket");
+        return this.selectMaps(wrapper);
     }
 
     /**

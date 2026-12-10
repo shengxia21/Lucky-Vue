@@ -4,11 +4,15 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiToolInvocation;
 import com.lucky.ai.domain.bo.AiToolInvocationBo;
 import com.lucky.ai.domain.vo.AiToolInvocationVo;
+import com.lucky.ai.enums.AiApprovalStatus;
 import com.lucky.common.mybatis.annotation.DataColumn;
 import com.lucky.common.mybatis.annotation.DataPermission;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -37,7 +41,7 @@ public interface AiToolInvocationMapper extends BaseMapperPlus<AiToolInvocation,
         @DataColumn(key = "userName", value = "create_by")
     })
     default Page<AiToolInvocationVo> selectPageInvocationList(Page<AiToolInvocation> page, AiToolInvocationBo bo,
-                                                               Set<Long> visibleAgentIds) {
+                                                              Set<Long> visibleAgentIds) {
         return this.selectVoPage(page, QueryBuilder.lambda(AiToolInvocation.class)
             .eqIfPresent(AiToolInvocation::getAgentId, bo.getAgentId())
             .eqIfPresent(AiToolInvocation::getCreateBy, bo.getCreateBy())
@@ -71,6 +75,41 @@ public interface AiToolInvocationMapper extends BaseMapperPlus<AiToolInvocation,
     })
     default AiToolInvocation selectByIdInDataScope(Long invocationId) {
         return this.selectById(invocationId);
+    }
+
+    /**
+     * 按状态统计时间范围内的工具调用与审批单
+     *
+     * @param begin 起始时间（含）
+     * @param end   结束时间（含）
+     * @return 状态与数量
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default List<Map<String, Object>> selectStatusDistribution(LocalDateTime begin, LocalDateTime end) {
+        return this.selectMaps(QueryBuilder.lambda(AiToolInvocation.class)
+            .select(AiToolInvocation::getStatus)
+            .selectCountAll("total")
+            .between(AiToolInvocation::getCreateTime, begin, end)
+            .groupBy(AiToolInvocation::getStatus)
+            .build());
+    }
+
+    /**
+     * 统计当前数据范围内待审批的审批单数量
+     *
+     * @return 待审批数量
+     */
+    @DataPermission({
+        @DataColumn(key = "deptName", value = "create_dept"),
+        @DataColumn(key = "userName", value = "create_by")
+    })
+    default long selectPendingCount() {
+        return this.selectCount(QueryBuilder.lambda(AiToolInvocation.class)
+            .eq(AiToolInvocation::getStatus, AiApprovalStatus.PENDING.getCode())
+            .build());
     }
 
     /**
