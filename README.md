@@ -50,7 +50,7 @@
 
 - **后端架构**：Spring Boot 4 + LangChain4j
 - **数据存储**：MySQL 8.0 + Redis + PostgreSQL 17 (pgvector)
-- **前端技术**：Vue 3 + pinia + element-plus + ts
+- **前端技术**：Vue 3 + pinia + element-plus + typeScript
 - **安全认证**：Sa-Token + JWT 双重保障
 - **实时通信**：SSE 流式响应
 
