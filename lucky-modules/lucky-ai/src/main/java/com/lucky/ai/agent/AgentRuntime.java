@@ -3,6 +3,7 @@ package com.lucky.ai.agent;
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
 import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.common.ai.runtime.FailoverStreamingChatModel;
 import com.lucky.common.ai.runtime.MeteredStreamingChatModel;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiAgent;
@@ -93,9 +94,16 @@ public class AgentRuntime {
     }
 
     private AgentAssistant build(AiAgent agent) {
-        ModelConfig config = resolveModel(agent);
-        StreamingChatModel model = new MeteredStreamingChatModel(
-            chatModelFactory.streaming(config), config, aiGateway, contextPropagators);
+        List<ModelConfig> chain = resolveModelChain(agent);
+        List<StreamingChatModel> models = new ArrayList<>(chain.size());
+        for (ModelConfig config : chain) {
+            models.add(new MeteredStreamingChatModel(
+                chatModelFactory.streaming(config), config, aiGateway, contextPropagators));
+        }
+        // 多模型时按降级链逐级尝试，只包装单模型时保持原样
+        StreamingChatModel model = models.size() == 1
+            ? models.get(0)
+            : new FailoverStreamingChatModel(chain, models);
 
         Map<ToolSpecification, ToolExecutor> tools = new LinkedHashMap<>();
         tools.putAll(toolAssembler.assemble(parseIds(agent.getToolIds())));
@@ -123,24 +131,46 @@ public class AgentRuntime {
     }
 
     /**
-     * 解析模型：优先使用智能体指定模型，否则按场景路由取主模型
+     * 解析模型降级链：优先使用智能体指定模型，否则按场景路由取整条降级链
+     * <p>
+     * 指定模型可用时把它放在链首，并追加场景路由中的备用模型（去重），
+     * 使智能体与普通对话、RAG 一样具备主模型故障切换能力；场景未配置路由时只使用指定模型。
      */
-    private ModelConfig resolveModel(AiAgent agent) {
+    List<ModelConfig> resolveModelChain(AiAgent agent) {
+        String scene = StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene();
         if (agent.getModelId() != null) {
             // 指定模型同样受资源授权约束：未授权时回退到按授权过滤后的场景路由
             ModelConfig config = modelResolver.buildGrantedConfig(agent.getModelId());
             if (config != null) {
-                return config;
+                List<ModelConfig> chain = new ArrayList<>();
+                chain.add(config);
+                for (ModelConfig backup : routeChainOrEmpty(scene)) {
+                    if (!backup.modelId().equals(config.modelId())) {
+                        chain.add(backup);
+                    }
+                }
+                return chain;
             }
             log.warn("智能体指定模型不可用或未授权，回退到场景路由 agent={} modelId={}",
                 agent.getAgentCode(), agent.getModelId());
         }
-        String scene = StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene();
         List<ModelConfig> chain = modelResolver.resolveChain(scene);
         if (chain.isEmpty()) {
             throw new ServiceException("智能体没有可用模型：" + agent.getAgentCode());
         }
-        return chain.get(0);
+        return chain;
+    }
+
+    /**
+     * 指定模型可用时尝试取场景路由作为备用模型来源；路由未配置不影响主模型使用
+     */
+    private List<ModelConfig> routeChainOrEmpty(String scene) {
+        try {
+            return modelResolver.resolveChain(scene);
+        } catch (Exception e) {
+            log.warn("智能体场景路由不可用，指定模型无备用模型 scene={} reason={}", scene, e.getMessage());
+            return List.of();
+        }
     }
 
     /**
