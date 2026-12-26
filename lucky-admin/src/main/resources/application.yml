@@ -23,6 +23,14 @@ lucky:
     timeout: 60s
     # 是否打印模型请求与响应日志（含密钥与原文），生产环境必须关闭
     log-requests: false
+    # 工具执行安全边界（对应 lucky-common-agent 的 AgentSecurityProperties），默认最小权限：白名单为空时禁止对应能力
+    agent:
+      # HTTP 工具允许访问的域名白名单，支持 *.example.com 通配子域；留空表示禁止所有 HTTP 工具调用
+      http-allowed-hosts: []
+      # MCP stdio 允许执行的命令白名单，按可执行文件名匹配（如 node、python）；留空表示禁止所有 stdio 服务
+      stdio-allowed-commands: []
+      # MCP stdio 允许使用的工作目录根路径；未配置时不允许 stdio 服务指定 workingDirectory
+      stdio-allowed-working-directories: []
 
 captcha:
   # 是否启用验证码校验

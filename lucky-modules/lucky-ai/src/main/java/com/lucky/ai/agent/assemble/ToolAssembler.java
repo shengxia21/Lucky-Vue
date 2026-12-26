@@ -11,6 +11,7 @@ import com.lucky.ai.mapper.AiToolMapper;
 import com.lucky.ai.support.AiUserContext;
 import com.lucky.common.agent.tool.ToolDefinition;
 import com.lucky.common.agent.tool.ToolSpecBuilder;
+import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.satoken.utils.LoginHelper;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -68,7 +69,14 @@ public class ToolAssembler {
             if (riskLevel == null) {
                 riskLevel = ToolRiskLevel.LOW;
             }
-            ToolExecutor delegate = toolExecutorFactory.create(tool);
+            ToolExecutor delegate;
+            try {
+                delegate = toolExecutorFactory.create(tool);
+            } catch (ServiceException e) {
+                // 例如本地工具未登记 @LocalTool、配置缺失等：跳过该工具而不是让整个智能体无法装配
+                log.warn("工具装配校验失败，已跳过 tool={} reason={}", tool.getToolCode(), e.getMessage());
+                continue;
+            }
             ToolExecutor guarded = new GuardedToolExecutor(tool, delegate, riskLevel, invocationMapper);
             ToolDefinition definition = ToolDefinitions.of(tool);
             result.put(ToolSpecBuilder.build(definition), guarded);

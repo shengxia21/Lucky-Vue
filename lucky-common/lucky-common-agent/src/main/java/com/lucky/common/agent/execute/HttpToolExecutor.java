@@ -17,6 +17,10 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,6 +29,9 @@ import java.util.Map;
  * 把模型的调用参数转成一次 HTTP 请求：
  * GET/DELETE 拼到查询串，POST/PUT/PATCH 作为 JSON 请求体。
  * URL 与请求头支持 {@code ${参数名}} 占位符。
+ * <p>
+ * 占位符替换后的最终地址与请求头都要经过 {@link HttpToolGuard} 校验：
+ * 只允许白名单域名与公网地址，禁止重定向跟随，防止提示词注入放大为 SSRF 与 CR/LF 注入。
  *
  * @author lucky
  */
@@ -37,8 +44,18 @@ public class HttpToolExecutor implements ToolExecutor {
 
     private final RestClient restClient;
 
+    private final HttpToolGuard guard;
+
+    /**
+     * 未提供安全策略时默认拒绝所有 HTTP 调用，避免误用裸构造器绕过白名单
+     */
     public HttpToolExecutor(ToolDefinition tool) {
+        this(tool, new HttpToolGuard(List.of()));
+    }
+
+    public HttpToolExecutor(ToolDefinition tool, HttpToolGuard guard) {
         this.tool = tool;
+        this.guard = guard == null ? new HttpToolGuard(List.of()) : guard;
         this.restClient = buildRestClient();
     }
 
@@ -47,9 +64,16 @@ public class HttpToolExecutor implements ToolExecutor {
      * <p>
      * 默认的 RestClient.create() 没有超时，一旦上游不响应会永久阻塞，
      * 进而拖住整个智能体对话线程。
+     * 同时关闭自动重定向：GET 默认会跟随 30x，可能被跳转到白名单之外或内网地址。
      */
     private static RestClient buildRestClient() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
+            @Override
+            protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws IOException {
+                super.prepareConnection(connection, httpMethod);
+                connection.setInstanceFollowRedirects(false);
+            }
+        };
         factory.setConnectTimeout(ToolTimeouts.CONNECT_TIMEOUT_MS);
         factory.setReadTimeout(ToolTimeouts.READ_TIMEOUT_MS);
         return RestClient.builder().requestFactory(factory).build();
@@ -91,13 +115,21 @@ public class HttpToolExecutor implements ToolExecutor {
             url = builder.build().toUriString();
         }
 
+        JSONObject headers = config.getJSONObject(ToolConfigKeys.HEADERS);
+        Map<String, String> resolvedHeaders = new LinkedHashMap<>();
+        if (headers != null) {
+            for (String key : headers.keySet()) {
+                resolvedHeaders.put(key, replace(headers.getStr(key), args));
+            }
+        }
+        // 占位符替换后再校验最终地址与请求头，防止模型生成的参数改变主机或注入换行
+        guard.validateHeaders(resolvedHeaders);
+        guard.validateUrl(url);
+
         try {
             RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
-            JSONObject headers = config.getJSONObject(ToolConfigKeys.HEADERS);
-            if (headers != null) {
-                for (String key : headers.keySet()) {
-                    spec.header(key, replace(headers.getStr(key), args));
-                }
+            for (Map.Entry<String, String> entry : resolvedHeaders.entrySet()) {
+                spec.header(entry.getKey(), entry.getValue());
             }
             if (bodyMethod) {
                 spec.contentType(MediaType.APPLICATION_JSON).body(args.toString());
@@ -111,6 +143,9 @@ public class HttpToolExecutor implements ToolExecutor {
     }
 
     private String replace(String template, JSONObject args) {
+        if (template == null) {
+            return "";
+        }
         String result = template;
         for (String key : args.keySet()) {
             Object value = args.get(key);

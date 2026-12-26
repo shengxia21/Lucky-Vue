@@ -2,6 +2,7 @@ package com.lucky.common.agent.execute;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.lucky.common.agent.tool.LocalTool;
 import com.lucky.common.agent.tool.ToolConfigKeys;
 import com.lucky.common.agent.tool.ToolDefinition;
 import com.lucky.common.agent.tool.ToolResultLimits;
@@ -14,6 +15,7 @@ import org.springframework.aop.support.AopUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.ParameterNameDiscoverer;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.support.DefaultConversionService;
 
@@ -34,6 +36,9 @@ import java.util.List;
  * <p>
  * 同名方法存在重载时优先按参数个数精确匹配，仍无法区分则直接报错，
  * 避免"调到了另一个重载"这种难以排查的问题。
+ * <p>
+ * 安全边界：只允许调用显式登记的本地工具——Bean 类与目标方法都必须标注 {@link LocalTool}，
+ * 否则即使配置了 bean / method 也会被拒绝，防止配置权限被滥用为任意 Bean 方法反射调用。
  *
  * @author lucky
  */
@@ -51,6 +56,41 @@ public class LocalToolExecutor implements ToolExecutor {
     public LocalToolExecutor(ToolDefinition tool, ApplicationContext applicationContext) {
         this.tool = tool;
         this.applicationContext = applicationContext;
+        validateRegistration();
+    }
+
+    /**
+     * 装配时校验登记情况：Bean 存在、Bean 类已标注 {@link LocalTool}，且存在同名且已标注的公开方法
+     * <p>
+     * 校验不通过直接抛出，由装配层决定跳过该工具——未登记的本地工具不会出现在模型可见的工具列表中。
+     */
+    private void validateRegistration() {
+        JSONObject config = parseConfig();
+        String beanName = config.getStr(ToolConfigKeys.BEAN);
+        String methodName = config.getStr(ToolConfigKeys.METHOD);
+        if (StringUtils.isBlank(beanName) || StringUtils.isBlank(methodName)) {
+            throw new ServiceException("本地工具未配置 bean 或 method：" + tool.code());
+        }
+        Object bean = resolveBean(beanName);
+        Class<?> targetClass = AopUtils.getTargetClass(bean);
+        if (!AnnotatedElementUtils.hasAnnotation(targetClass, LocalTool.class)) {
+            throw new ServiceException("本地工具 Bean 未登记（缺少 @LocalTool）：" + beanName);
+        }
+        boolean methodExists = false;
+        for (Method method : targetClass.getMethods()) {
+            if (!method.getName().equals(methodName) || method.isBridge() || method.isSynthetic()) {
+                continue;
+            }
+            methodExists = true;
+            if (AnnotatedElementUtils.hasAnnotation(method, LocalTool.class)) {
+                return;
+            }
+        }
+        if (methodExists) {
+            throw new ServiceException("本地工具方法未登记（缺少 @LocalTool）："
+                + targetClass.getSimpleName() + "#" + methodName);
+        }
+        throw new ServiceException("本地工具方法不存在：" + targetClass.getSimpleName() + "#" + methodName);
     }
 
     @Override
@@ -64,7 +104,11 @@ public class LocalToolExecutor implements ToolExecutor {
 
         JSONObject args = parseArguments(request);
         Object bean = resolveBean(beanName);
-        Method method = resolveMethod(AopUtils.getTargetClass(bean), methodName, args.size());
+        Class<?> targetClass = AopUtils.getTargetClass(bean);
+        if (!AnnotatedElementUtils.hasAnnotation(targetClass, LocalTool.class)) {
+            throw new ServiceException("本地工具 Bean 未登记（缺少 @LocalTool）：" + beanName);
+        }
+        Method method = resolveMethod(targetClass, methodName, args.size());
         Object[] values = bindArguments(method, args);
 
         long startAt = System.currentTimeMillis();
@@ -120,17 +164,26 @@ public class LocalToolExecutor implements ToolExecutor {
     }
 
     /**
-     * 定位目标方法：先按名称筛，再按参数个数精确匹配
+     * 定位目标方法：只保留标注了 {@link LocalTool} 的方法，再按名称与参数个数精确匹配
      */
     private Method resolveMethod(Class<?> targetClass, String methodName, int argCount) {
         List<Method> candidates = new ArrayList<>();
+        boolean nameExists = false;
         for (Method method : targetClass.getMethods()) {
             // 跳过泛型桥接方法与编译器合成方法，避免误命中
-            if (method.getName().equals(methodName) && !method.isBridge() && !method.isSynthetic()) {
+            if (!method.getName().equals(methodName) || method.isBridge() || method.isSynthetic()) {
+                continue;
+            }
+            nameExists = true;
+            if (AnnotatedElementUtils.hasAnnotation(method, LocalTool.class)) {
                 candidates.add(method);
             }
         }
         if (candidates.isEmpty()) {
+            if (nameExists) {
+                throw new ServiceException("本地工具方法未登记（缺少 @LocalTool）："
+                    + targetClass.getSimpleName() + "#" + methodName);
+            }
             throw new ServiceException("本地工具方法不存在：" + targetClass.getSimpleName() + "#" + methodName);
         }
         for (Method candidate : candidates) {

@@ -5,6 +5,7 @@ import com.lucky.ai.agent.mcp.McpClientManager;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.ai.enums.ToolType;
 import com.lucky.common.agent.execute.HttpToolExecutor;
+import com.lucky.common.agent.execute.HttpToolGuard;
 import com.lucky.common.agent.execute.LocalToolExecutor;
 import com.lucky.common.agent.tool.ToolDefinition;
 import dev.langchain4j.service.tool.ToolExecutor;
@@ -31,6 +32,8 @@ public class ToolExecutorFactory {
 
     private final ApplicationContext applicationContext;
 
+    private final HttpToolGuard httpToolGuard;
+
     /**
      * 按接入方式创建执行器
      *
@@ -46,7 +49,7 @@ public class ToolExecutorFactory {
         return switch (toolType) {
             case LOCAL -> new LocalToolExecutor(definition, applicationContext);
             case MCP -> new McpServerToolExecutor(definition, mcpClientManager);
-            case HTTP -> new HttpToolExecutor(definition);
+            case HTTP -> new HttpToolExecutor(definition, httpToolGuard);
         };
     }
 
