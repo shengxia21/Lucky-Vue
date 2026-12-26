@@ -21,11 +21,14 @@ import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 文档索引服务
@@ -50,6 +53,7 @@ public class DocumentIndexService {
     private final EmbeddingService embeddingService;
     private final VectorStore vectorStore;
     private final VectorProperties vectorProperties;
+    private final RedissonClient redissonClient;
 
     /**
      * 异步索引，供上传接口调用
@@ -84,10 +88,36 @@ public class DocumentIndexService {
 
     /**
      * 执行索引
+     * <p>
+     * 同一文档的索引任务按 docId 加分布式锁互斥：重复点击「重新解析」或上一条任务尚未结束时，
+     * 后到的任务直接跳过，避免并发删写产生不完整分片。
      *
      * @param docId 文档ID
      */
     public void index(Long docId) {
+        RLock lock = redissonClient.getLock("ai:doc:index:" + docId);
+        boolean locked;
+        try {
+            locked = lock.tryLock(0, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.warn("文档索引等待锁被中断，跳过任务 docId={}", docId);
+            return;
+        }
+        if (!locked) {
+            log.info("文档正在索引中，跳过重复任务 docId={}", docId);
+            return;
+        }
+        try {
+            doIndex(docId);
+        } finally {
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+        }
+    }
+
+    private void doIndex(Long docId) {
         AiDocument document = documentMapper.selectById(docId);
         if (document == null) {
             log.warn("文档不存在，跳过索引：{}", docId);
@@ -123,7 +153,6 @@ public class DocumentIndexService {
                 }
             }
 
-            vectorStore.deleteByDoc(space, docId);
             List<ChunkVector> chunkVectors = new ArrayList<>(chunks.size());
             for (int i = 0; i < chunks.size(); i++) {
                 chunkVectors.add(new ChunkVector(
@@ -137,14 +166,16 @@ public class DocumentIndexService {
                     vectors.get(i)
                 ));
             }
-            vectorStore.insertBatch(space, chunkVectors);
+            // 原子替换：新分片先写入暂存区，全部成功后再一次切换并清理旧分片；失败保留旧索引
+            vectorStore.replaceDocument(space, docId, knowledgeBase.getKbId(), chunkVectors);
 
             markStatus(document, DocParseStatus.READY, null, chunkVectors.size(), parsed.charCount());
             log.info("文档索引完成 docId={} 分片={} 耗时={}ms", docId, chunkVectors.size(),
                 System.currentTimeMillis() - startAt);
         } catch (Exception e) {
             log.error("文档索引失败 docId={}", docId, e);
-            markStatus(document, DocParseStatus.FAILED, e.getMessage(), 0, 0);
+            // 失败时保留旧索引的统计信息，不清空分片数与字符数，仅记录失败原因
+            markStatus(document, DocParseStatus.FAILED, e.getMessage(), null, null);
         }
     }
 

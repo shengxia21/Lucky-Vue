@@ -1,6 +1,7 @@
 package com.lucky.common.vector.pgvector;
 
 import com.lucky.common.vector.ChunkHit;
+import com.lucky.common.vector.ChunkVector;
 import com.lucky.common.vector.VectorSpace;
 import com.lucky.common.vector.config.VectorJdbcAccessor;
 import com.lucky.common.vector.config.VectorProperties;
@@ -20,6 +21,10 @@ import org.springframework.jdbc.core.RowMapper;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -102,6 +107,76 @@ class PgVectorStoreTest {
         assertThat(vectorStore.keywordSearch(space, List.of(10L), List.of(), 20)).isEmpty();
 
         verifyNoInteractions(jdbcTemplate);
+    }
+
+    @Test
+    @DisplayName("原子替换：新分片先以暂存标识写入，再用单条 CTE 原子切换并清理旧分片")
+    @SuppressWarnings("unchecked")
+    void replaceDocumentWritesStagedThenSwitchesAtomically() {
+        VectorSpace space = new VectorSpace("ai_chunk_m1024", 1024);
+        List<ChunkVector> chunks = List.of(testChunk(1001L, 1L, 7L));
+
+        vectorStore.replaceDocument(space, 7L, 1L, chunks);
+
+        ArgumentCaptor<String> insertSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<List<Object[]>> rowsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(jdbcTemplate).batchUpdate(insertSql.capture(), rowsCaptor.capture());
+        assertThat(insertSql.getValue()).contains("INSERT INTO ai_chunk_m1024");
+        Object[] row = rowsCaptor.getValue().get(0);
+        assertThat(row[0]).isEqualTo(1001L);
+        // 暂存行的知识库与文档使用按位取反的负数标识：检索按正数知识库过滤，不会召回未完成的新分片
+        assertThat(row[1]).isEqualTo(~1L);
+        assertThat(row[2]).isEqualTo(~7L);
+
+        ArgumentCaptor<String> switchSql = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> switchArgs = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).update(switchSql.capture(), switchArgs.capture());
+        assertThat(switchSql.getValue())
+            .contains("WITH removed AS (DELETE FROM ai_chunk_m1024 WHERE doc_id = ? AND kb_id = ?)")
+            .contains("UPDATE ai_chunk_m1024 SET doc_id = ?, kb_id = ? WHERE doc_id = ? AND kb_id = ?");
+        assertThat(switchArgs.getValue()).containsExactly(7L, 1L, 7L, 1L, ~7L, ~1L);
+    }
+
+    @Test
+    @DisplayName("原子替换：新分片写入失败时清理暂存分片，不删除已就绪的旧分片")
+    void replaceDocumentKeepsOldChunksWhenInsertFails() {
+        VectorSpace space = new VectorSpace("ai_chunk_m1024", 1024);
+        List<ChunkVector> chunks = List.of(testChunk(1001L, 1L, 7L));
+        when(jdbcTemplate.batchUpdate(anyString(), anyList())).thenThrow(new RuntimeException("pg down"));
+
+        assertThatThrownBy(() -> vectorStore.replaceDocument(space, 7L, 1L, chunks))
+            .isInstanceOf(RuntimeException.class)
+            .hasMessageContaining("pg down");
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> argsCaptor = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).update(sqlCaptor.capture(), argsCaptor.capture());
+        assertThat(sqlCaptor.getValue()).contains("DELETE FROM ai_chunk_m1024 WHERE doc_id = ? AND kb_id = ?");
+        assertThat(argsCaptor.getValue()).containsExactly(~7L, ~1L);
+        assertThat(sqlCaptor.getAllValues()).noneMatch(sql -> sql.contains("WITH removed AS"));
+    }
+
+    @Test
+    @DisplayName("原子替换：切换语句失败时同样清理暂存分片并上抛异常")
+    void replaceDocumentDiscardsStagedWhenSwitchFails() {
+        VectorSpace space = new VectorSpace("ai_chunk_m1024", 1024);
+        List<ChunkVector> chunks = List.of(testChunk(1001L, 1L, 7L));
+        when(jdbcTemplate.update(anyString(), any(Object[].class)))
+            .thenThrow(new RuntimeException("switch failed"))
+            .thenReturn(1);
+
+        assertThatThrownBy(() -> vectorStore.replaceDocument(space, 7L, 1L, chunks))
+            .isInstanceOf(RuntimeException.class)
+            .hasMessageContaining("switch failed");
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate, org.mockito.Mockito.times(2)).update(sqlCaptor.capture(), any(Object[].class));
+        assertThat(sqlCaptor.getAllValues().get(0)).contains("WITH removed AS");
+        assertThat(sqlCaptor.getAllValues().get(1)).contains("DELETE FROM ai_chunk_m1024 WHERE doc_id = ? AND kb_id = ?");
+    }
+
+    private static ChunkVector testChunk(long chunkId, long kbId, long docId) {
+        return new ChunkVector(chunkId, kbId, docId, 0, "分片内容", 4, null, new float[]{0.1f, 0.2f});
     }
 
     private List<String> executedSql() {

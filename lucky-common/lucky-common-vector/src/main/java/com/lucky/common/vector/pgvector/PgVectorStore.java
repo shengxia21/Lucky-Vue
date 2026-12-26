@@ -122,6 +122,61 @@ public class PgVectorStore implements VectorStore {
             return;
         }
         ensureSpace(space);
+        insertRows(space, chunks);
+    }
+
+    /**
+     * 原子替换某文档的全部分片
+     * <p>
+     * 先用负数临时标识写入新分片（kb_id 取负，检索过滤正数知识库时不可见），
+     * 写入全部成功后再用一条 PostgreSQL 数据修改 CTE 同时删除旧分片、把新分片切换为正式标识；
+     * 单条语句在数据库内原子执行，切换过程中检索要么看到旧版本、要么看到新版本，不会出现空窗或重复。
+     * 任一阶段失败都会清理暂存分片，已就绪的旧分片保持不变。
+     */
+    @Override
+    public void replaceDocument(VectorSpace space, long docId, long kbId, List<ChunkVector> chunks) {
+        if (chunks == null || chunks.isEmpty()) {
+            throw new ServiceException("文档分片不能为空");
+        }
+        ensureSpace(space);
+        long stagedDocId = stagedDocId(docId);
+        long stagedKbId = stagedKbId(kbId);
+        List<ChunkVector> staged = new ArrayList<>(chunks.size());
+        for (ChunkVector chunk : chunks) {
+            staged.add(new ChunkVector(
+                chunk.chunkId(),
+                stagedKbId,
+                stagedDocId,
+                chunk.chunkIndex(),
+                chunk.content(),
+                chunk.tokenCount(),
+                chunk.meta(),
+                chunk.embedding()
+            ));
+        }
+        try {
+            insertRows(space, staged);
+            switchStaged(space, docId, kbId, stagedDocId, stagedKbId);
+        } catch (RuntimeException e) {
+            try {
+                discardStaged(space, docId, kbId);
+            } catch (Exception cleanupError) {
+                log.warn("清理暂存分片失败 docId={} reason={}", docId, cleanupError.getMessage());
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * 清理某文档的暂存分片（仅清理临时标识的行，不影响正式分片）
+     */
+    private void discardStaged(VectorSpace space, long docId, long kbId) {
+        ensureSpace(space);
+        jdbcTemplate.update("DELETE FROM " + space.collection() + " WHERE doc_id = ? AND kb_id = ?",
+            stagedDocId(docId), stagedKbId(kbId));
+    }
+
+    private void insertRows(VectorSpace space, List<ChunkVector> chunks) {
         String sql = "INSERT INTO " + space.collection()
             + " (chunk_id, kb_id, doc_id, chunk_index, content, token_count, meta, embedding)"
             + " VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS vector))";
@@ -139,6 +194,29 @@ public class PgVectorStore implements VectorStore {
             });
         }
         jdbcTemplate.batchUpdate(sql, args);
+    }
+
+    /**
+     * 原子切换：删除旧分片并把暂存分片改为正式标识
+     */
+    private void switchStaged(VectorSpace space, long docId, long kbId, long stagedDocId, long stagedKbId) {
+        String sql = "WITH removed AS (DELETE FROM " + space.collection()
+            + " WHERE doc_id = ? AND kb_id = ?)"
+            + " UPDATE " + space.collection()
+            + " SET doc_id = ?, kb_id = ? WHERE doc_id = ? AND kb_id = ?";
+        jdbcTemplate.update(sql, docId, kbId, docId, kbId, stagedDocId, stagedKbId);
+    }
+
+    /**
+     * 暂存标识：对正数ID按位取反得到负数，与真实ID不会冲突；
+     * 暂存行的 kb_id 取负，检索条件按正数知识库过滤时不会召回未完成的新分片。
+     */
+    static long stagedDocId(long docId) {
+        return ~docId;
+    }
+
+    static long stagedKbId(long kbId) {
+        return ~kbId;
     }
 
     /**

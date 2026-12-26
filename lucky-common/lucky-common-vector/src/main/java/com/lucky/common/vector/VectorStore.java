@@ -30,6 +30,22 @@ public interface VectorStore {
     void insertBatch(VectorSpace space, List<ChunkVector> chunks);
 
     /**
+     * 替换某文档的全部分片：先写新分片，成功后再切换并清理旧分片，失败时保留旧分片
+     * <p>
+     * 默认实现退化为「先删后写」，中途失败会丢失旧分片；支持暂存能力的存储引擎
+     * （如 pgvector 通过临时标识暂存后单语句切换）应覆写本方法保证原子替换。
+     *
+     * @param space  向量空间
+     * @param docId  文档ID
+     * @param kbId   知识库ID
+     * @param chunks 新分片，不能为空
+     */
+    default void replaceDocument(VectorSpace space, long docId, long kbId, List<ChunkVector> chunks) {
+        deleteByDoc(space, docId);
+        insertBatch(space, chunks);
+    }
+
+    /**
      * 按文档删除分片
      */
     int deleteByDoc(VectorSpace space, long docId);
