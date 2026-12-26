@@ -27,7 +27,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +38,12 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -103,7 +109,8 @@ class AiToolInvocationServiceImplTest {
             .hasMessageContaining("权限");
 
         assertThat(invocation.getStatus()).isEqualTo(AiApprovalStatus.PENDING.getCode());
-        verify(invocationMapper, never()).updateById(any(AiToolInvocation.class));
+        verify(invocationMapper, never()).approveIfPending(any(), any(), any(), any());
+        verify(invocationMapper, never()).finishExecution(any(), any(), any(), any());
         verifyNoInteractions(toolMapper, toolExecutorFactory);
     }
 
@@ -120,26 +127,104 @@ class AiToolInvocationServiceImplTest {
             .hasMessageContaining("权限");
 
         assertThat(invocation.getStatus()).isEqualTo(AiApprovalStatus.PENDING.getCode());
-        verify(invocationMapper, never()).updateById(any(AiToolInvocation.class));
+        verify(invocationMapper, never()).rejectIfPending(any(), any(), any(), any());
     }
 
     @Test
     @DisplayName("审批通过：审批人所在角色被授权时放行并执行工具")
     void approveAllowedWithAgentGrant() {
         loginAs(USER_ID, ROLE_ID);
-        AiToolInvocation invocation = givenPendingInvocation();
+        givenPendingInvocation();
         when(grantMapper.selectEnabledByResourceIds(ResourceGrantType.AGENT, List.of(AGENT_ID)))
             .thenReturn(List.of(grant(AGENT_ID, GrantSubjectType.ROLE, ROLE_ID)));
         AiTool tool = new AiTool();
         tool.setToolCode("refund_order");
         when(toolMapper.selectByToolCode("refund_order")).thenReturn(tool);
         when(toolExecutorFactory.create(tool)).thenReturn(executor);
+        when(invocationMapper.approveIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("同意"))).thenReturn(1);
         when(executor.execute(any(), isNull())).thenReturn("{\"ok\":true}");
 
         assertThat(service().approve(INVOCATION_ID, "同意")).isTrue();
 
-        assertThat(invocation.getStatus()).isEqualTo(AiApprovalStatus.EXECUTED.getCode());
-        assertThat(invocation.getApproveRemark()).isEqualTo("同意");
+        verify(invocationMapper).approveIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("同意"));
+        verify(invocationMapper).finishExecution(INVOCATION_ID, AiApprovalStatus.EXECUTED.getCode(), "{\"ok\":true}", null);
+    }
+
+    @Test
+    @DisplayName("审批通过：并发通过时条件更新失败，不执行工具也不回写结果")
+    void approveLosesCasDoesNotExecute() {
+        loginAs(USER_ID, ROLE_ID);
+        givenPendingInvocation();
+        when(grantMapper.selectEnabledByResourceIds(ResourceGrantType.AGENT, List.of(AGENT_ID)))
+            .thenReturn(List.of(grant(AGENT_ID, GrantSubjectType.ROLE, ROLE_ID)));
+        AiTool tool = new AiTool();
+        tool.setToolCode("refund_order");
+        when(toolMapper.selectByToolCode("refund_order")).thenReturn(tool);
+        when(toolExecutorFactory.create(tool)).thenReturn(executor);
+        // 另一个审批人已经先把 pending 改成了 approved，本次条件更新影响行数为 0
+        when(invocationMapper.approveIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), anyString())).thenReturn(0);
+
+        assertThatThrownBy(() -> service().approve(INVOCATION_ID, "同意"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("已被处理");
+
+        verify(executor, never()).execute(any(), any());
+        verify(invocationMapper, never()).finishExecution(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("审批通过：工具执行失败时回写 failed，审批人信息不回滚且执行不包在事务内")
+    void approveExecutionFailurePersistsFailedWithoutTransaction() throws Exception {
+        loginAs(USER_ID, ROLE_ID);
+        givenPendingInvocation();
+        when(grantMapper.selectEnabledByResourceIds(ResourceGrantType.AGENT, List.of(AGENT_ID)))
+            .thenReturn(List.of(grant(AGENT_ID, GrantSubjectType.ROLE, ROLE_ID)));
+        AiTool tool = new AiTool();
+        tool.setToolCode("refund_order");
+        when(toolMapper.selectByToolCode("refund_order")).thenReturn(tool);
+        when(toolExecutorFactory.create(tool)).thenReturn(executor);
+        when(invocationMapper.approveIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("同意"))).thenReturn(1);
+        when(executor.execute(any(), isNull())).thenThrow(new IllegalStateException("下游接口超时"));
+
+        assertThatThrownBy(() -> service().approve(INVOCATION_ID, "同意"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("下游接口超时");
+
+        verify(executor, times(1)).execute(any(), isNull());
+        // 执行失败只回写结果：审批通过的条件更新已落库，不会被回滚
+        verify(invocationMapper).approveIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("同意"));
+        verify(invocationMapper).finishExecution(INVOCATION_ID, AiApprovalStatus.FAILED.getCode(), null, "下游接口超时");
+        Method approve = AiToolInvocationServiceImpl.class.getMethod("approve", Long.class, String.class);
+        assertThat(approve.isAnnotationPresent(Transactional.class)).isFalse();
+    }
+
+    @Test
+    @DisplayName("审批拒绝：条件更新抢占失败时拒绝，不覆盖已处理的审批单")
+    void rejectLosesCas() {
+        loginAs(USER_ID, ROLE_ID);
+        givenPendingInvocation();
+        when(grantMapper.selectEnabledByResourceIds(ResourceGrantType.AGENT, List.of(AGENT_ID)))
+            .thenReturn(List.of(grant(AGENT_ID, GrantSubjectType.ROLE, ROLE_ID)));
+        when(invocationMapper.rejectIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("不同意"))).thenReturn(0);
+
+        assertThatThrownBy(() -> service().reject(INVOCATION_ID, "不同意"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("已被处理");
+    }
+
+    @Test
+    @DisplayName("审批拒绝：条件更新命中时返回成功并记录审批意见")
+    void rejectUsesConditionalUpdate() {
+        loginAs(USER_ID, ROLE_ID);
+        givenPendingInvocation();
+        when(grantMapper.selectEnabledByResourceIds(ResourceGrantType.AGENT, List.of(AGENT_ID)))
+            .thenReturn(List.of(grant(AGENT_ID, GrantSubjectType.ROLE, ROLE_ID)));
+        when(invocationMapper.rejectIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("不同意"))).thenReturn(1);
+
+        assertThat(service().reject(INVOCATION_ID, "不同意")).isTrue();
+
+        verify(invocationMapper).rejectIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("不同意"));
+        verify(invocationMapper, never()).updateById(any(AiToolInvocation.class));
     }
 
     @Test

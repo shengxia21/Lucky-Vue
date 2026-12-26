@@ -1,5 +1,6 @@
 package com.lucky.ai.mapper;
 
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiToolInvocation;
 import com.lucky.ai.domain.bo.AiToolInvocationBo;
@@ -110,6 +111,69 @@ public interface AiToolInvocationMapper extends BaseMapperPlus<AiToolInvocation,
         return this.selectCount(QueryBuilder.lambda(AiToolInvocation.class)
             .eq(AiToolInvocation::getStatus, AiApprovalStatus.PENDING.getCode())
             .build());
+    }
+
+    /**
+     * 审批通过：仅当审批单仍为待审批时改为已通过
+     * <p>
+     * 用条件更新做状态 CAS，避免两个审批人并发通过时同一高风险工具被执行两次。
+     * 影响行数为 0 说明审批单已被处理，调用方不得再执行工具。
+     *
+     * @param invocationId 调用ID
+     * @param approverId   审批人ID
+     * @param approveTime  审批时间
+     * @param remark       审批意见
+     * @return 影响行数，1 表示本次抢占成功
+     */
+    default int approveIfPending(Long invocationId, Long approverId, LocalDateTime approveTime, String remark) {
+        return this.update(null, Wrappers.<AiToolInvocation>lambdaUpdate()
+            .set(AiToolInvocation::getStatus, AiApprovalStatus.APPROVED.getCode())
+            .set(AiToolInvocation::getApproverId, approverId)
+            .set(AiToolInvocation::getApproveTime, approveTime)
+            .set(AiToolInvocation::getApproveRemark, remark)
+            .eq(AiToolInvocation::getInvocationId, invocationId)
+            .eq(AiToolInvocation::getStatus, AiApprovalStatus.PENDING.getCode()));
+    }
+
+    /**
+     * 审批拒绝：仅当审批单仍为待审批时改为已拒绝
+     * <p>
+     * 与审批通过同一套 CAS 口径，避免「已通过」的单子被并发提交的拒绝覆盖。
+     *
+     * @param invocationId 调用ID
+     * @param approverId   审批人ID
+     * @param approveTime  审批时间
+     * @param remark       审批意见
+     * @return 影响行数，1 表示本次抢占成功
+     */
+    default int rejectIfPending(Long invocationId, Long approverId, LocalDateTime approveTime, String remark) {
+        return this.update(null, Wrappers.<AiToolInvocation>lambdaUpdate()
+            .set(AiToolInvocation::getStatus, AiApprovalStatus.REJECTED.getCode())
+            .set(AiToolInvocation::getApproverId, approverId)
+            .set(AiToolInvocation::getApproveTime, approveTime)
+            .set(AiToolInvocation::getApproveRemark, remark)
+            .eq(AiToolInvocation::getInvocationId, invocationId)
+            .eq(AiToolInvocation::getStatus, AiApprovalStatus.PENDING.getCode()));
+    }
+
+    /**
+     * 回写审批后执行结果
+     * <p>
+     * 只更新处于「已通过」中间态的记录，避免覆盖并发写入的终态。
+     *
+     * @param invocationId 调用ID
+     * @param status       执行结果状态（executed / failed）
+     * @param result       执行结果，可为空
+     * @param errorMsg     失败原因，可为空
+     * @return 影响行数，1 表示回写成功
+     */
+    default int finishExecution(Long invocationId, String status, String result, String errorMsg) {
+        return this.update(null, Wrappers.<AiToolInvocation>lambdaUpdate()
+            .set(AiToolInvocation::getStatus, status)
+            .set(AiToolInvocation::getResult, result)
+            .set(AiToolInvocation::getErrorMsg, errorMsg)
+            .eq(AiToolInvocation::getInvocationId, invocationId)
+            .eq(AiToolInvocation::getStatus, AiApprovalStatus.APPROVED.getCode()));
     }
 
     /**

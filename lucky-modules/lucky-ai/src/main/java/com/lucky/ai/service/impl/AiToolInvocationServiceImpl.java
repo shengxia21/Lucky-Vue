@@ -26,7 +26,6 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -74,49 +73,49 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Boolean approve(Long invocationId, String remark) {
         AiToolInvocation invocation = requireOperable(invocationId);
 
         AiTool tool = toolMapper.selectByToolCode(invocation.getToolCode());
         if (tool == null) {
-            markResult(invocation, AiApprovalStatus.FAILED, null, "工具已不存在：" + invocation.getToolCode());
             throw new ServiceException("工具已不存在：" + invocation.getToolCode());
         }
         // 先校验再改状态：校验失败时审批单应保持待处理，而不是留下「已通过未执行」的脏状态
         assertToolPermission(tool);
-        markApproved(invocation, remark);
-
         ToolExecutor executor = toolExecutorFactory.create(tool);
         if (executor == null) {
-            markResult(invocation, AiApprovalStatus.FAILED, null, "工具接入方式无法识别：" + tool.getToolType());
             throw new ServiceException("工具接入方式无法识别：" + tool.getToolType());
         }
+        // 条件更新抢占审批单：并发通过时只有一个请求能把 pending 改为 approved，其余请求直接拒绝
+        if (!markApproved(invocationId, remark)) {
+            throw new ServiceException("该审批单已被处理，无法重复审批");
+        }
 
+        // 外部工具执行不包在数据库事务里：执行失败只回写结果，不回滚审批人、审批时间与已通过状态
         try {
             ToolExecutionRequest request = ToolExecutionRequest.builder()
                 .name(tool.getToolCode())
                 .arguments(StringUtils.isBlank(invocation.getArguments()) ? "{}" : invocation.getArguments())
                 .build();
             String result = executor.execute(request, null);
-            markResult(invocation, AiApprovalStatus.EXECUTED, result, null);
+            markResult(invocationId, AiApprovalStatus.EXECUTED, result, null);
             log.info("审批通过并执行完成 invocationId={} tool={}", invocationId, tool.getToolCode());
             return true;
         } catch (Exception e) {
             log.error("审批通过后执行失败 invocationId={}", invocationId, e);
-            markResult(invocation, AiApprovalStatus.FAILED, null, e.getMessage());
+            markResult(invocationId, AiApprovalStatus.FAILED, null, e.getMessage());
             throw new ServiceException("工具执行失败：" + e.getMessage());
         }
     }
 
     @Override
     public Boolean reject(Long invocationId, String remark) {
-        AiToolInvocation invocation = requireOperable(invocationId);
-        invocation.setStatus(AiApprovalStatus.REJECTED.getCode());
-        invocation.setApproverId(currentUserId());
-        invocation.setApproveTime(LocalDateTime.now());
-        invocation.setApproveRemark(remark);
-        return invocationMapper.updateById(invocation) > 0;
+        requireOperable(invocationId);
+        // 与审批通过同一套 CAS：只有仍为待审批的单子才能被拒绝
+        if (invocationMapper.rejectIfPending(invocationId, currentUserId(), LocalDateTime.now(), remark) == 0) {
+            throw new ServiceException("该审批单已被处理，无法重复审批");
+        }
+        return true;
     }
 
     /**
@@ -205,22 +204,22 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
         });
     }
 
-    private void markApproved(AiToolInvocation invocation, String remark) {
-        invocation.setStatus(AiApprovalStatus.APPROVED.getCode());
-        invocation.setApproverId(currentUserId());
-        invocation.setApproveTime(LocalDateTime.now());
-        invocation.setApproveRemark(remark);
-        invocationMapper.updateById(invocation);
+    /**
+     * 把审批单从待审批改为已通过
+     *
+     * @return true 表示本次抢占成功，false 表示审批单已被并发处理
+     */
+    private boolean markApproved(Long invocationId, String remark) {
+        return invocationMapper.approveIfPending(invocationId, currentUserId(), LocalDateTime.now(), remark) > 0;
     }
 
-    private void markResult(AiToolInvocation invocation, AiApprovalStatus status, String result, String errorMsg) {
-        invocation.setStatus(status.getCode());
-        if (result != null) {
-            invocation.setResult(result.length() <= ToolResultLimits.RECORD_MAX_LENGTH
-                ? result : result.substring(0, ToolResultLimits.RECORD_MAX_LENGTH) + "...");
-        }
-        invocation.setErrorMsg(errorMsg);
-        invocationMapper.updateById(invocation);
+    /**
+     * 回写审批后执行结果
+     */
+    private void markResult(Long invocationId, AiApprovalStatus status, String result, String errorMsg) {
+        String trimmed = result != null && result.length() > ToolResultLimits.RECORD_MAX_LENGTH
+            ? result.substring(0, ToolResultLimits.RECORD_MAX_LENGTH) + "..." : result;
+        invocationMapper.finishExecution(invocationId, status.getCode(), trimmed, errorMsg);
     }
 
     /**
