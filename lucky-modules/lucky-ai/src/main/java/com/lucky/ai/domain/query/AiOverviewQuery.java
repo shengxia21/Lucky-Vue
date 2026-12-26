@@ -34,4 +34,9 @@ public class AiOverviewQuery implements Serializable {
      */
     private String granularity;
 
+    /**
+     * 流量口径：prod（默认，生产流量，排除评测）/ eval（仅评测）/ all（全部）
+     */
+    private String source;
+
 }

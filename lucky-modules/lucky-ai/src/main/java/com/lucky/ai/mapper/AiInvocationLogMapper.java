@@ -3,6 +3,7 @@ package com.lucky.ai.mapper;
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
@@ -102,7 +103,8 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "user_id")
     })
-    default List<Map<String, Object>> selectTrendByRange(LocalDateTime begin, LocalDateTime end, boolean hourly) {
+    default List<Map<String, Object>> selectTrendByRange(LocalDateTime begin, LocalDateTime end, boolean hourly,
+                                                        String source) {
         String bucket = hourly
             ? "DATE_FORMAT(create_time, '%Y-%m-%d %H:00')"
             : "DATE_FORMAT(create_time, '%Y-%m-%d')";
@@ -112,30 +114,31 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
                 "COALESCE(SUM(CASE WHEN status = '0' THEN 1 ELSE 0 END), 0) AS success_calls",
                 "COALESCE(SUM(total_tokens), 0) AS total_tokens",
                 "COALESCE(SUM(cost), 0) AS total_cost")
-            .between("create_time", begin, end)
-            .groupBy("bucket")
-            .orderByAsc("bucket");
+            .between("create_time", begin, end);
+        applyWrapperSource(wrapper, source);
+        wrapper.groupBy("bucket").orderByAsc("bucket");
         return this.selectMaps(wrapper);
     }
 
     /**
      * 按场景统计调用分布
      *
-     * @param begin 起始时间（含）
-     * @param end   结束时间（含）
+     * @param begin  起始时间（含）
+     * @param end    结束时间（含）
+     * @param source 流量口径（prod / eval / all）
      * @return 场景、调用数、Token 与成本
      */
     @DataPermission({
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "user_id")
     })
-    default List<Map<String, Object>> selectSceneDistribution(LocalDateTime begin, LocalDateTime end) {
-        return this.selectMaps(QueryBuilder.lambda(AiInvocationLog.class)
+    default List<Map<String, Object>> selectSceneDistribution(LocalDateTime begin, LocalDateTime end, String source) {
+        return this.selectMaps(applyLambdaSource(QueryBuilder.lambda(AiInvocationLog.class)
             .select(AiInvocationLog::getScene)
             .selectCountAll("total_calls")
             .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
             .selectSum(AiInvocationLog::getCost, "total_cost")
-            .between(AiInvocationLog::getCreateTime, begin, end)
+            .between(AiInvocationLog::getCreateTime, begin, end), source)
             .groupBy(AiInvocationLog::getScene)
             .build());
     }
@@ -145,21 +148,22 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      * <p>
      * 同时带出 {@code model_key}，模型改名后历史日志仍能按当时的标识展示。
      *
-     * @param begin 起始时间（含）
-     * @param end   结束时间（含）
+     * @param begin  起始时间（含）
+     * @param end    结束时间（含）
+     * @param source 流量口径（prod / eval / all）
      * @return 模型、调用数、Token 与成本
      */
     @DataPermission({
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "user_id")
     })
-    default List<Map<String, Object>> selectModelDistribution(LocalDateTime begin, LocalDateTime end) {
-        return this.selectMaps(QueryBuilder.lambda(AiInvocationLog.class)
+    default List<Map<String, Object>> selectModelDistribution(LocalDateTime begin, LocalDateTime end, String source) {
+        return this.selectMaps(applyLambdaSource(QueryBuilder.lambda(AiInvocationLog.class)
             .select(AiInvocationLog::getModelId, AiInvocationLog::getModelKey)
             .selectCountAll("total_calls")
             .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
             .selectSum(AiInvocationLog::getCost, "total_cost")
-            .between(AiInvocationLog::getCreateTime, begin, end)
+            .between(AiInvocationLog::getCreateTime, begin, end), source)
             .groupBy(AiInvocationLog::getModelId, AiInvocationLog::getModelKey)
             .build());
     }
@@ -169,24 +173,26 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      * <p>
      * 只返回用户ID与聚合值，昵称由业务层批量回填，避免在 SQL 里关联系统表破坏数据权限口径。
      *
-     * @param begin 起始时间（含）
-     * @param end   结束时间（含）
-     * @param limit 返回条数
+     * @param begin  起始时间（含）
+     * @param end    结束时间（含）
+     * @param limit  返回条数
+     * @param source 流量口径（prod / eval / all）
      * @return 用户、调用数、Token 与成本
      */
     @DataPermission({
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "user_id")
     })
-    default List<Map<String, Object>> selectUserRanking(LocalDateTime begin, LocalDateTime end, int limit) {
+    default List<Map<String, Object>> selectUserRanking(LocalDateTime begin, LocalDateTime end, int limit,
+                                                       String source) {
         int safeLimit = Math.max(1, Math.min(limit, 50));
-        return this.selectMaps(QueryBuilder.lambda(AiInvocationLog.class)
+        return this.selectMaps(applyLambdaSource(QueryBuilder.lambda(AiInvocationLog.class)
             .select(AiInvocationLog::getUserId)
             .selectCountAll("total_calls")
             .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
             .selectSum(AiInvocationLog::getCost, "total_cost")
             .isNotNull(AiInvocationLog::getUserId)
-            .between(AiInvocationLog::getCreateTime, begin, end)
+            .between(AiInvocationLog::getCreateTime, begin, end), source)
             .groupBy(AiInvocationLog::getUserId)
             .apply(wrapper -> wrapper.last("ORDER BY total_calls DESC LIMIT " + safeLimit))
             .build());
@@ -198,23 +204,26 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      * {@code error_msg} 是自由文本，直接分组会非常碎，这里先截断到 120 字再聚合，
      * 空原因统一归到「未记录原因」，前端只展示 Top N。
      *
-     * @param begin 起始时间（含）
-     * @param end   结束时间（含）
-     * @param limit 返回条数
+     * @param begin  起始时间（含）
+     * @param end    结束时间（含）
+     * @param limit  返回条数
+     * @param source 流量口径（prod / eval / all）
      * @return 失败原因与次数
      */
     @DataPermission({
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "user_id")
     })
-    default List<Map<String, Object>> selectFailureReasons(LocalDateTime begin, LocalDateTime end, int limit) {
+    default List<Map<String, Object>> selectFailureReasons(LocalDateTime begin, LocalDateTime end, int limit,
+                                                           String source) {
         int safeLimit = Math.max(1, Math.min(limit, 20));
         QueryWrapper<AiInvocationLog> wrapper = new QueryWrapper<>();
         wrapper.select("COALESCE(NULLIF(LEFT(error_msg, 120), ''), '未记录原因') AS reason",
                 "COUNT(*) AS total")
             .eq("status", AiInvocationStatus.FAILURE.getCode())
-            .between("create_time", begin, end)
-            .groupBy("reason")
+            .between("create_time", begin, end);
+        applyWrapperSource(wrapper, source);
+        wrapper.groupBy("reason")
             .orderByDesc("total")
             .last("LIMIT " + safeLimit);
         return this.selectMaps(wrapper);
@@ -272,7 +281,7 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      * 统一的筛选条件，列表与统计共用，避免两边条件写歪导致「列表和汇总对不上」
      */
     private LambdaQueryBuilder<AiInvocationLog> buildConditions(AiInvocationLogBo bo) {
-        return QueryBuilder.lambda(AiInvocationLog.class)
+        LambdaQueryBuilder<AiInvocationLog> builder = QueryBuilder.lambda(AiInvocationLog.class)
             .eqIfPresent(AiInvocationLog::getUserId, bo.getUserId())
             .eqIfPresent(AiInvocationLog::getDeptId, bo.getDeptId())
             .eqIfText(AiInvocationLog::getScene, bo.getScene())
@@ -280,6 +289,29 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
             .eqIfText(AiInvocationLog::getStatus, bo.getStatus())
             .eqIfText(AiInvocationLog::getTraceId, bo.getTraceId())
             .betweenParams(AiInvocationLog::getCreateTime, bo.getParams(), "beginTime", "endTime");
+        return applyLambdaSource(builder, bo.getSource());
+    }
+
+    /**
+     * 按流量口径过滤：评测调用场景带 eval: 前缀，生产口径排除这些记录
+     */
+    private LambdaQueryBuilder<AiInvocationLog> applyLambdaSource(LambdaQueryBuilder<AiInvocationLog> builder,
+                                                                  String source) {
+        if ("eval".equals(source)) {
+            return builder.apply("scene LIKE {0}", AiScenes.EVAL_PREFIX + "%");
+        }
+        if ("prod".equals(source)) {
+            return builder.apply("(scene IS NULL OR scene NOT LIKE {0})", AiScenes.EVAL_PREFIX + "%");
+        }
+        return builder;
+    }
+
+    private void applyWrapperSource(QueryWrapper<AiInvocationLog> wrapper, String source) {
+        if ("eval".equals(source)) {
+            wrapper.apply("scene LIKE {0}", AiScenes.EVAL_PREFIX + "%");
+        } else if ("prod".equals(source)) {
+            wrapper.apply("(scene IS NULL OR scene NOT LIKE {0})", AiScenes.EVAL_PREFIX + "%");
+        }
     }
 
     private static long longOf(Object value) {

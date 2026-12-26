@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -33,8 +34,8 @@ public class AiOverviewController extends BaseController {
      */
     @SaCheckPermission("ai:overview:list")
     @GetMapping("/summary")
-    public R<AiOverviewSummaryVo> summary() {
-        return R.ok(overviewService.summary());
+    public R<AiOverviewSummaryVo> summary(@RequestParam(required = false) String source) {
+        return R.ok(overviewService.summary(source));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.spi.AiCallGuard;
@@ -22,6 +23,10 @@ public class QuotaGuard implements AiCallGuard {
 
     @Override
     public void beforeCall(AiCallContext context) {
+        // 评测流量与生产流量隔离：评测不占用生产配额，也不受生产配额拦截
+        if (context != null && AiScenes.isEval(context.scene())) {
+            return;
+        }
         // 上下文缺失时没有用户与部门可比，但全局配额仍然生效：
         // 后台索引、系统任务等无身份调用同样要受额度约束
         if (context == null) {
@@ -36,7 +41,10 @@ public class QuotaGuard implements AiCallGuard {
     @Override
     public void afterCall(AiCallContext context, boolean success) {
         // 成功的调用已由用量采集按实际用量结算并清除预扣；这里兜底释放失败、取消或异常路径的预扣
-        if (context != null && context.traceId() != null && !context.traceId().isBlank()) {
+        if (context == null || AiScenes.isEval(context.scene())) {
+            return;
+        }
+        if (context.traceId() != null && !context.traceId().isBlank()) {
             quotaService.release(context.traceId());
         }
     }

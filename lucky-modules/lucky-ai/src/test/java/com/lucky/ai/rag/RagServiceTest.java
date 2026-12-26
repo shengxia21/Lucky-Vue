@@ -1,15 +1,19 @@
 package com.lucky.ai.rag;
 
 import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
+import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.runtime.ChatExecution;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
@@ -29,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockConstruction;
@@ -123,6 +128,24 @@ class RagServiceTest {
             assertThat(executionRef.get()).isNotNull();
             assertThat(executionRef.get().isCancelled()).isTrue();
         }
+    }
+
+    @Test
+    @DisplayName("评测问答：带 eval: 前缀的场景按原业务场景解析路由，调用上下文保留评测标记")
+    void evalAskResolvesRouteByOriginalScene() {
+        when(hybridRetriever.retrieve(eq("退款怎么申请"), eq(5), nullable(Long.class))).thenReturn(List.of(new RetrievedChunk(
+            1L, 2L, "产品手册", 3L, "操作说明.md", 0, "退款需在七日内申请", 0.9, 0.8, 0.5)));
+        when(modelResolver.resolveChain("rag")).thenReturn(List.of(config()));
+        when(aiGateway.chat(anyList(), anyList(), any())).thenReturn(new ChatResult("答案", 10, 5, 100L, "STOP"));
+        AiCallContext evalContext = AiCallContext.of("trace-eval", "eval:rag", 9L, 3L);
+
+        RagAnswer answer = ragService.ask(ragRequest(), evalContext);
+
+        verify(modelResolver).resolveChain("rag");
+        ArgumentCaptor<AiCallContext> contextCaptor = ArgumentCaptor.forClass(AiCallContext.class);
+        verify(aiGateway).chat(anyList(), anyList(), contextCaptor.capture());
+        assertThat(contextCaptor.getValue().scene()).isEqualTo("eval:rag");
+        assertThat(answer.answer()).isEqualTo("答案");
     }
 
     private void givenRetrieved() {

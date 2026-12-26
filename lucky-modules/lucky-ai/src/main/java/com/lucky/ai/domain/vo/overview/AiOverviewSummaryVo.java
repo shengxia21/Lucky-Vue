@@ -23,6 +23,11 @@ public class AiOverviewSummaryVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
+     * 实际生效的流量口径（prod / eval / all）
+     */
+    private String source;
+
+    /**
      * 近 7 天调用总数
      */
     private long calls;

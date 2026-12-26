@@ -23,6 +23,11 @@ public class AiOverviewDashboardVo implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
+     * 实际生效的流量口径（prod / eval / all）
+     */
+    private String source;
+
+    /**
      * 当前时间范围的汇总指标
      */
     private Metric metrics = new Metric();

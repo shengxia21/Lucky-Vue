@@ -52,6 +52,11 @@ public class AiInvocationLogBo implements Serializable {
     private String traceId;
 
     /**
+     * 流量口径：prod 生产（排除评测）/ eval 评测 / all 全部；为空时不按口径过滤
+     */
+    private String source;
+
+    /**
      * 请求参数，承载 beginTime / endTime 这类不落库的查询条件
      */
     private Map<String, Object> params = new HashMap<>();

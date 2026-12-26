@@ -1,5 +1,6 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.spi.AiUsageSink;
@@ -25,6 +26,10 @@ public class QuotaMeter implements AiUsageSink {
     @Override
     public void accept(AiUsage usage) {
         if (!usage.success()) {
+            return;
+        }
+        // 评测流量只计评测批次自身的统计，不累加到生产配额
+        if (AiScenes.isEval(usage.scene())) {
             return;
         }
         try {

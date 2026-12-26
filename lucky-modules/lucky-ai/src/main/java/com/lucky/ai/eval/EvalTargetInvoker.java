@@ -180,7 +180,7 @@ public class EvalTargetInvoker {
      */
     private AiCallContext callContext(String scene) {
         AiUserContext user = AiUserContext.capture();
-        return AiCallContext.of(IdUtil.fastSimpleUUID(), scene, user.userId(), user.deptId());
+        return AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.evalScene(scene), user.userId(), user.deptId());
     }
 
     /**

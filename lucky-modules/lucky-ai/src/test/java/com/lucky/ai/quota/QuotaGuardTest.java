@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -45,6 +46,19 @@ class QuotaGuardTest {
 
         verify(quotaService).assertAvailable(null, null);
         verify(quotaService, never()).release(null);
+    }
+
+    @Test
+    @DisplayName("评测流量：不校验也不占用生产配额，失败回执不触发释放")
+    void skipsQuotaForEvalTraffic() {
+        QuotaGuard guard = new QuotaGuard(quotaService);
+        AiCallContext context = AiCallContext.of("trace-eval", "eval:rag", 9L, 3L);
+
+        guard.beforeCall(context);
+        guard.afterCall(context, false);
+
+        verify(quotaService, never()).assertAvailable(any(), any(), any());
+        verify(quotaService, never()).release(any());
     }
 
 }

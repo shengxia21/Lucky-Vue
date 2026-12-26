@@ -222,7 +222,9 @@ public class RagService {
     }
 
     private List<ModelConfig> resolveChain(String scene) {
-        String target = scene == null || scene.isBlank() ? AiScenes.RAG : scene;
+        // 评测流量场景带 eval: 前缀，路由解析必须回到原始业务场景，不能直接拿带前缀的场景查路由
+        String routeScene = AiScenes.routeScene(scene);
+        String target = routeScene == null || routeScene.isBlank() ? AiScenes.RAG : routeScene;
         try {
             return modelResolver.resolveChain(target);
         } catch (Exception e) {
