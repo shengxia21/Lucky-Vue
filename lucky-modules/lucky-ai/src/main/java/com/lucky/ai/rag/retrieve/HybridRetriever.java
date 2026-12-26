@@ -14,9 +14,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -57,7 +59,35 @@ public class HybridRetriever {
             }
             throw new ServiceException("没有可用的知识库，请先创建并上传文档");
         }
+        return retrieveFrom(query, topK, kbs);
+    }
 
+    /**
+     * 按指定知识库集合检索
+     * <p>
+     * 用于智能体绑定多个知识库的场景：所有指定知识库都参与检索，仍按当前用户可见范围与资源授权过滤；
+     * 绑定范围为空或全部不可访问时返回空结果，不中断智能体对话。
+     *
+     * @param query 查询文本
+     * @param topK  返回条数
+     * @param kbIds 指定知识库ID集合
+     */
+    public List<RetrievedChunk> retrieve(String query, int topK, Collection<Long> kbIds) {
+        List<Long> ids = kbIds == null ? List.of() : kbIds.stream()
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        List<AiKnowledgeBase> kbs = kbAccessService.visibleKnowledgeBases(ids);
+        if (kbs.isEmpty()) {
+            return List.of();
+        }
+        return retrieveFrom(query, topK, kbs);
+    }
+
+    private List<RetrievedChunk> retrieveFrom(String query, int topK, List<AiKnowledgeBase> kbs) {
         // 一个向量模型对应一个向量空间，表内维度由模型声明，因此必须按模型分组检索
         Map<Long, List<AiKnowledgeBase>> modelGroups = kbs.stream()
             .filter(kb -> kb.getEmbeddingModelId() != null)
@@ -71,8 +101,8 @@ public class HybridRetriever {
         for (Map.Entry<Long, List<AiKnowledgeBase>> entry : modelGroups.entrySet()) {
             List<AiKnowledgeBase> group = entry.getValue();
             VectorSpace space = spaceOf(entry.getKey(), group.get(0).getDimension());
-            List<Long> kbIds = group.stream().map(AiKnowledgeBase::getKbId).toList();
-            scopes.add(new RetrievalScope(entry.getKey(), space, kbIds));
+            List<Long> groupKbIds = group.stream().map(AiKnowledgeBase::getKbId).toList();
+            scopes.add(new RetrievalScope(entry.getKey(), space, groupKbIds));
         }
 
         return enrich(ragRetriever.retrieve(query, topK, scopes));

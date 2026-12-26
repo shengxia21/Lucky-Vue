@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -125,7 +126,7 @@ class RagServiceTest {
     }
 
     private void givenRetrieved() {
-        when(hybridRetriever.retrieve(anyString(), anyInt(), any())).thenReturn(List.of(new RetrievedChunk(
+        when(hybridRetriever.retrieve(anyString(), anyInt(), nullable(Long.class))).thenReturn(List.of(new RetrievedChunk(
             1L, 2L, "产品手册", 3L, "操作说明.md", 0, "退款需在七日内申请", 0.9, 0.8, 0.5)));
         when(modelResolver.resolveChain(any())).thenReturn(List.of(config()));
     }

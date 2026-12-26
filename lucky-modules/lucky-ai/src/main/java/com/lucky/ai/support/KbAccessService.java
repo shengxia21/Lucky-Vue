@@ -45,6 +45,23 @@ public class KbAccessService {
     }
 
     /**
+     * 批量查询当前用户可访问的知识库
+     * <p>
+     * 用于智能体绑定多个知识库等场景，口径与单库查询一致：
+     * 只返回启用状态的知识库，且可见范围与资源授权缺一不可。
+     *
+     * @param kbIds 指定知识库ID集合，为空时返回空列表
+     * @return 可访问的知识库实体
+     */
+    public List<AiKnowledgeBase> visibleKnowledgeBases(Collection<Long> kbIds) {
+        if (kbIds == null || kbIds.isEmpty()) {
+            return List.of();
+        }
+        List<AiKnowledgeBase> visible = knowledgeBaseMapper.selectEnabledVisibleKbByIds(kbIds, KbVisibilityScope.current());
+        return filterGranted(visible);
+    }
+
+    /**
      * 在可见范围的基础上按资源授权收窄
      *
      * @param list 已通过可见范围过滤的知识库

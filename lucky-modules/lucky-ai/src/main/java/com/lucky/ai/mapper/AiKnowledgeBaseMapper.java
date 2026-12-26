@@ -140,6 +140,27 @@ public interface AiKnowledgeBaseMapper extends BaseMapperPlus<AiKnowledgeBase, A
     }
 
     /**
+     * 按ID批量查询启用且可见的知识库，供智能体绑定多知识库检索使用
+     * <p>
+     * 与单库检索口径一致：只返回启用状态的知识库，停用知识库不参与检索。
+     *
+     * @param kbIds 知识库ID集合
+     * @param scope 当前用户可见范围
+     * @return 启用且可见的知识库实体列表
+     */
+    default List<AiKnowledgeBase> selectEnabledVisibleKbByIds(Collection<Long> kbIds, KbVisibilityScope scope) {
+        if (CollUtil.isEmpty(kbIds)) {
+            return List.of();
+        }
+        LambdaQueryBuilder<AiKnowledgeBase> builder = QueryBuilder.lambda(AiKnowledgeBase.class)
+            .eq(AiKnowledgeBase::getStatus, SystemConstants.NORMAL)
+            .in(AiKnowledgeBase::getKbId, kbIds)
+            .orderByDesc(AiKnowledgeBase::getCreateTime);
+        applyVisibility(builder, scope);
+        return this.selectList(builder.build());
+    }
+
+    /**
      * 统计使用指定向量模型的知识库数量
      *
      * @param embeddingModelId 向量模型ID

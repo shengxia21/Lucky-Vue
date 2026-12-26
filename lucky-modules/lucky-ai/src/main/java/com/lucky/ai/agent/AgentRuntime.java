@@ -113,12 +113,12 @@ public class AgentRuntime {
             builder.toolProvider(new StaticToolProvider(tools));
         }
 
-        Long kbId = firstId(agent.getKbIds());
-        if (kbId != null) {
-            builder.contentRetriever(new AgentContentRetriever(hybridRetriever, kbId));
+        List<Long> kbIds = parseIds(agent.getKbIds());
+        if (!kbIds.isEmpty()) {
+            builder.contentRetriever(new AgentContentRetriever(hybridRetriever, kbIds));
         }
 
-        log.info("装配智能体 agent={} 工具数={} 知识库={}", agent.getAgentCode(), tools.size(), kbId);
+        log.info("装配智能体 agent={} 工具数={} 知识库={}", agent.getAgentCode(), tools.size(), kbIds);
         return builder.build();
     }
 
@@ -186,19 +186,16 @@ public class AgentRuntime {
         return result;
     }
 
-    private Long firstId(String ids) {
-        List<Long> list = parseIds(ids);
-        return list.isEmpty() ? null : list.get(0);
-    }
-
     /**
      * 知识库检索器：把混合检索结果转换为 LangChain4j 的 Content
+     * <p>
+     * 智能体可以绑定多个知识库，全部参与检索，可见范围与资源授权由 HybridRetriever 过滤。
      */
-    private record AgentContentRetriever(HybridRetriever retriever, Long kbId) implements ContentRetriever {
+    record AgentContentRetriever(HybridRetriever retriever, List<Long> kbIds) implements ContentRetriever {
 
         @Override
         public List<Content> retrieve(Query query) {
-            List<RetrievedChunk> chunks = retriever.retrieve(query.text(), RETRIEVE_TOP_K, kbId);
+            List<RetrievedChunk> chunks = retriever.retrieve(query.text(), RETRIEVE_TOP_K, kbIds);
             return chunks.stream().map(chunk -> Content.from(chunk.content())).toList();
         }
 
