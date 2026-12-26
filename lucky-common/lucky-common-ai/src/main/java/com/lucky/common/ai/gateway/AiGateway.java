@@ -233,12 +233,11 @@ public class AiGateway {
             return;
         }
         ModelConfig config = chain.get(index);
-        StreamingChatModel model = factory.streaming(config);
-        ChatRequest request = ChatRequest.builder().messages(messages).build();
-        AtomicBoolean emitted = new AtomicBoolean(false);
         long start = System.currentTimeMillis();
-
-        model.chat(request, new StreamingChatResponseHandler() {
+        AtomicBoolean emitted = new AtomicBoolean(false);
+        // 回调结束（完成/失败）与同步异常只能走一次收尾，避免重复降级或重复回调
+        AtomicBoolean handled = new AtomicBoolean(false);
+        StreamingChatResponseHandler handler = new StreamingChatResponseHandler() {
 
             @Override
             public void onPartialResponse(String token) {
@@ -251,6 +250,9 @@ public class AiGateway {
 
             @Override
             public void onCompleteResponse(ChatResponse response) {
+                if (!handled.compareAndSet(false, true)) {
+                    return;
+                }
                 if (execution.isCancelled()) {
                     lease.finish(false);
                     return;
@@ -265,25 +267,52 @@ public class AiGateway {
 
             @Override
             public void onError(Throwable error) {
-                emit(config, context, null, start, false, error.getMessage());
-                if (execution.isCancelled()) {
-                    log.info("流式调用已取消，忽略异常且不再降级 model={} reason={}", config.modelKey(), error.getMessage());
-                    lease.finish(false);
+                if (!handled.compareAndSet(false, true)) {
                     return;
                 }
-                if (emitted.get()) {
-                    try {
-                        onError.accept(error);
-                    } finally {
-                        lease.finish(false);
-                    }
-                    return;
-                }
-                log.warn("流式调用失败，尚未输出内容，尝试降级 model={} reason={}", config.modelKey(), error.getMessage());
-                lastError.set(error);
-                streamAt(chain, index + 1, messages, context, onToken, onComplete, onError, lastError, execution, lease);
+                handleStreamFailure(index, config, emitted.get(), error, start, chain, messages, context,
+                    onToken, onComplete, onError, lastError, execution, lease);
             }
-        });
+        };
+        try {
+            StreamingChatModel model = factory.streaming(config);
+            ChatRequest request = ChatRequest.builder().messages(messages).build();
+            model.chat(request, handler);
+        } catch (Exception e) {
+            // 模型构建或同步调用抛出的异常与异步 onError 走同一条失败/降级路径
+            if (handled.compareAndSet(false, true)) {
+                handleStreamFailure(index, config, emitted.get(), e, start, chain, messages, context,
+                    onToken, onComplete, onError, lastError, execution, lease);
+            } else {
+                log.warn("流式调用同步异常发生在回调结束之后，已忽略 model={} reason={}", config.modelKey(), e.getMessage());
+            }
+        }
+    }
+
+    /**
+     * 统一处理流式调用失败：已输出内容直接回调失败；尚未输出则记录失败用量并尝试下一模型降级
+     */
+    private void handleStreamFailure(int index, ModelConfig config, boolean emitted, Throwable error, long start,
+                                     List<ModelConfig> chain, List<ChatMessage> messages, AiCallContext context,
+                                     Consumer<String> onToken, Runnable onComplete, Consumer<Throwable> onError,
+                                     AtomicReference<Throwable> lastError, ChatExecution execution, GuardLease lease) {
+        emit(config, context, null, start, false, error.getMessage());
+        if (execution.isCancelled()) {
+            log.info("流式调用已取消，忽略异常且不再降级 model={} reason={}", config.modelKey(), error.getMessage());
+            lease.finish(false);
+            return;
+        }
+        if (emitted) {
+            try {
+                onError.accept(error);
+            } finally {
+                lease.finish(false);
+            }
+            return;
+        }
+        log.warn("流式调用失败，尚未输出内容，尝试降级 model={} reason={}", config.modelKey(), error.getMessage());
+        lastError.set(error);
+        streamAt(chain, index + 1, messages, context, onToken, onComplete, onError, lastError, execution, lease);
     }
 
     /**
