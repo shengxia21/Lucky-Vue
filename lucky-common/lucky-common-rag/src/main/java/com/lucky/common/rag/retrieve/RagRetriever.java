@@ -6,8 +6,9 @@ import com.lucky.common.vector.VectorStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -16,8 +17,10 @@ import java.util.Set;
 /**
  * 混合检索器
  * <p>
- * 两条召回路径：向量召回负责语义相近，关键词召回负责专有名词与数字精确命中，
- * 再用 RRF（倒数排名融合）合并。权限过滤在检索前完成，避免先取后筛导致召回缺失。
+ * 两条召回路径：向量召回负责语义相近，关键词召回负责专有名词与数字精确命中
+ * （查询先经 {@link KeywordExtractor} 抽取关键词，再把关键词列表交给存储层），
+ * 再用 RRF（倒数排名融合）合并。每个 scope 各自按内部排名融合后再合并，
+ * 避免跨 scope 拼接稀释排名。权限过滤在检索前完成，避免先取后筛导致召回缺失。
  * <p>
  * 本类只依赖 {@link VectorStore} 与 {@link EmbeddingProvider} 两个抽象，
  * 知识库可见范围、名称回填等业务语义由调用方处理。
@@ -49,7 +52,7 @@ public class RagRetriever {
      * @param scopes 检索范围，按向量模型分组，不能为空
      */
     public List<RagChunk> retrieve(String query, int topK, List<RetrievalScope> scopes) {
-        if (scopes == null || scopes.isEmpty()) {
+        if (scopes == null || scopes.isEmpty() || topK <= 0) {
             return List.of();
         }
         EmbeddingProvider provider = embeddingProvider.getIfAvailable();
@@ -57,21 +60,43 @@ public class RagRetriever {
             throw new ServiceException("未提供向量化实现，无法执行检索");
         }
 
+        List<String> keywords = KeywordExtractor.extract(query);
         int recallSize = Math.max(topK * 4, 20);
-        List<ChunkHit> vectorHits = new ArrayList<>();
-        List<ChunkHit> keywordHits = new ArrayList<>();
-
+        // 多个 scope 对应不同的向量空间，排名必须先在各自空间内计算再合并，
+        // 直接把各 scope 的召回结果拼成一个列表再用同一下标计分会让后续 scope 的排名被稀释
+        Map<Long, RagChunk> merged = new LinkedHashMap<>();
         for (RetrievalScope scope : scopes) {
             float[] queryVector = provider.embed(scope.embeddingModelId(), query);
-            vectorHits.addAll(vectorStore.vectorSearch(scope.space(), scope.kbIds(), queryVector, recallSize));
-            keywordHits.addAll(vectorStore.keywordSearch(scope.space(), scope.kbIds(), query, recallSize));
+            List<ChunkHit> vectorHits = vectorStore.vectorSearch(
+                scope.space(), scope.kbIds(), queryVector, recallSize);
+            List<ChunkHit> keywordHits = keywords.isEmpty()
+                ? List.of()
+                : vectorStore.keywordSearch(scope.space(), scope.kbIds(), keywords, recallSize);
+            for (RagChunk chunk : fuse(vectorHits, keywordHits, topK)) {
+                merged.merge(chunk.chunkId(), chunk, RagRetriever::mergeScopes);
+            }
         }
-
-        return fuse(vectorHits, keywordHits, topK);
+        return merged.values().stream()
+            .sorted(Comparator.comparingDouble(RagChunk::score).reversed()
+                .thenComparingLong(RagChunk::chunkId))
+            .limit(topK)
+            .toList();
     }
 
     /**
-     * RRF 融合：两个召回列表分别按下标计分，累加后排序
+     * 合并同一分片在多个 scope 中的融合结果：得分累加，向量与关键词命中标记取高
+     */
+    private static RagChunk mergeScopes(RagChunk left, RagChunk right) {
+        return new RagChunk(
+            left.chunkId(), left.kbId(), left.docId(), left.chunkIndex(), left.content(),
+            left.score() + right.score(),
+            Math.max(left.vectorScore(), right.vectorScore()),
+            Math.max(left.keywordScore(), right.keywordScore())
+        );
+    }
+
+    /**
+     * 单个 scope 内的 RRF 融合：两个召回列表分别按各自下标计分，累加后取前 topK
      */
     private List<RagChunk> fuse(List<ChunkHit> vectorHits, List<ChunkHit> keywordHits, int topK) {
         Map<Long, ChunkHit> hitMap = new HashMap<>();

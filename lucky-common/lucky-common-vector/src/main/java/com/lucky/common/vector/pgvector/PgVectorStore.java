@@ -41,6 +41,11 @@ public class PgVectorStore implements VectorStore {
      */
     private static final int HNSW_MAX_DIMENSION = 2000;
 
+    /**
+     * 关键词召回最多使用的关键词数量，避免拼出过大的 OR 条件
+     */
+    private static final int MAX_KEYWORD_TERMS = 10;
+
     private final VectorProperties properties;
     private final JdbcTemplate jdbcTemplate;
 
@@ -200,22 +205,45 @@ public class PgVectorStore implements VectorStore {
     /**
      * 关键词召回
      * <p>
-     * 使用 ILIKE 做短语匹配。中文未做分词，命中率有限，主要用于补足专有名词与数字的精确匹配。
+     * 入参是调用方抽取好的关键词：对每个关键词做 ILIKE 匹配并按命中次数计分，
+     * 任一关键词命中即可召回。不再拿整句做子串匹配，避免自然语言长问句几乎匹配不到内容。
      */
     @Override
-    public List<ChunkHit> keywordSearch(VectorSpace space, List<Long> kbIds, String keyword, int topK) {
-        if (kbIds == null || kbIds.isEmpty() || keyword == null || keyword.isBlank()) {
+    public List<ChunkHit> keywordSearch(VectorSpace space, List<Long> kbIds, List<String> keywords, int topK) {
+        if (kbIds == null || kbIds.isEmpty() || keywords == null || keywords.isEmpty() || topK <= 0) {
+            return Collections.emptyList();
+        }
+        List<String> terms = keywords.stream()
+            .filter(keyword -> keyword != null && !keyword.isBlank())
+            .map(String::trim)
+            .distinct()
+            .limit(MAX_KEYWORD_TERMS)
+            .toList();
+        if (terms.isEmpty()) {
             return Collections.emptyList();
         }
         ensureSpace(space);
         String inClause = placeholders(kbIds.size());
-        String sql = "SELECT chunk_id, kb_id, doc_id, chunk_index, content, 0.5 AS score"
+        String scoreExpr = terms.stream()
+            .map(term -> "(CASE WHEN content ILIKE ? THEN 1 ELSE 0 END)")
+            .collect(Collectors.joining(" + "));
+        String keywordCondition = terms.stream()
+            .map(term -> "content ILIKE ?")
+            .collect(Collectors.joining(" OR ", "(", ")"));
+        String sql = "SELECT chunk_id, kb_id, doc_id, chunk_index, content, (" + scoreExpr
+            + ")::double precision AS score"
             + " FROM " + space.collection()
-            + " WHERE kb_id IN (" + inClause + ") AND content ILIKE ? LIMIT ?";
+            + " WHERE kb_id IN (" + inClause + ") AND " + keywordCondition
+            + " ORDER BY score DESC, chunk_id ASC LIMIT ?";
 
-        List<Object> args = new ArrayList<>(kbIds.size() + 2);
+        List<Object> args = new ArrayList<>(terms.size() * 2 + kbIds.size() + 1);
+        for (String term : terms) {
+            args.add("%" + escapeLike(term) + "%");
+        }
         args.addAll(kbIds);
-        args.add("%" + escapeLike(keyword.trim()) + "%");
+        for (String term : terms) {
+            args.add("%" + escapeLike(term) + "%");
+        }
         args.add(topK);
 
         return jdbcTemplate.query(sql, (rs, rowNum) -> new ChunkHit(

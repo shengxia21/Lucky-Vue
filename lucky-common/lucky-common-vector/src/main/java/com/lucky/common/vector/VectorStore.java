@@ -55,7 +55,15 @@ public interface VectorStore {
 
     /**
      * 关键词召回，可选能力，不支持时返回空列表
+     * <p>
+     * 入参是调用方抽取好的关键词列表，实现按命中任一关键词召回，
+     * 命中关键词越多排名越靠前；不要假设传入的是整句查询。
+     *
+     * @param space    向量空间
+     * @param kbIds    可见知识库ID，不能为空，权限过滤在调用前已完成
+     * @param keywords 关键词列表，不能为空
+     * @param topK     召回数量
      */
-    List<ChunkHit> keywordSearch(VectorSpace space, List<Long> kbIds, String keyword, int topK);
+    List<ChunkHit> keywordSearch(VectorSpace space, List<Long> kbIds, List<String> keywords, int topK);
 
 }

@@ -1,5 +1,6 @@
 package com.lucky.common.vector.pgvector;
 
+import com.lucky.common.vector.ChunkHit;
 import com.lucky.common.vector.VectorSpace;
 import com.lucky.common.vector.config.VectorJdbcAccessor;
 import com.lucky.common.vector.config.VectorProperties;
@@ -8,17 +9,20 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -64,6 +68,40 @@ class PgVectorStoreTest {
         vectorStore.ensureSpace(new VectorSpace("ai_chunk_m1024", 1024));
 
         assertThat(executedSql()).anyMatch(sql -> sql.contains("USING hnsw") && sql.contains("vector_cosine_ops"));
+    }
+
+    @Test
+    @DisplayName("关键词召回：按关键词列表做 OR 匹配并按命中次数排序，不再拿整句做子串匹配")
+    void keywordSearchMatchesAnyExtractedKeyword() {
+        VectorSpace space = new VectorSpace("ai_chunk_m1024", 1024);
+
+        vectorStore.keywordSearch(space, List.of(10L, 11L), List.of("a1001", "退款", "流程"), 20);
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<Object[]> argsCaptor = ArgumentCaptor.forClass(Object[].class);
+        verify(jdbcTemplate).query(sqlCaptor.capture(),
+            ArgumentMatchers.<RowMapper<ChunkHit>>any(), argsCaptor.capture());
+        String sql = sqlCaptor.getValue();
+        assertThat(sql).contains("(CASE WHEN content ILIKE ? THEN 1 ELSE 0 END)"
+                + " + (CASE WHEN content ILIKE ? THEN 1 ELSE 0 END)"
+                + " + (CASE WHEN content ILIKE ? THEN 1 ELSE 0 END)")
+            .contains("WHERE kb_id IN (?,?) AND (content ILIKE ? OR content ILIKE ? OR content ILIKE ?)")
+            .contains("ORDER BY score DESC");
+        assertThat(argsCaptor.getValue()).containsExactly(
+            "%a1001%", "%退款%", "%流程%",
+            10L, 11L,
+            "%a1001%", "%退款%", "%流程%",
+            20);
+    }
+
+    @Test
+    @DisplayName("关键词为空时不访问数据库，直接返回空列表")
+    void keywordSearchReturnsEmptyWithoutKeywords() {
+        VectorSpace space = new VectorSpace("ai_chunk_m1024", 1024);
+
+        assertThat(vectorStore.keywordSearch(space, List.of(10L), List.of(), 20)).isEmpty();
+
+        verifyNoInteractions(jdbcTemplate);
     }
 
     private List<String> executedSql() {
