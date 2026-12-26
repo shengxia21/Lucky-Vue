@@ -7,6 +7,7 @@ import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.common.ai.spi.AiCallGuard;
 import com.lucky.common.ai.spi.AiUsageSink;
 import dev.langchain4j.data.embedding.Embedding;
@@ -123,6 +124,31 @@ public class AiGateway {
      */
     public void stream(List<ModelConfig> chain, List<ChatMessage> messages, AiCallContext context,
                        Consumer<String> onToken, Runnable onComplete, Consumer<Throwable> onError) {
+        stream(chain, messages, context, onToken, onComplete, onError, new ChatExecution());
+    }
+
+    /**
+     * 流式对话，按给定顺序降级，并接入取消句柄
+     * <p>
+     * 句柄被取消后不再发起模型请求、不再进入下一轮降级，也不再回调增量内容、完成与失败事件。
+     * 客户端断开或超时后继续换模型重试只会浪费 Token，与 SSE 契约（4.7）对齐。
+     *
+     * @param chain      模型降级链
+     * @param messages   消息列表
+     * @param context    调用上下文
+     * @param onToken    增量内容回调
+     * @param onComplete 完成回调
+     * @param onError    失败回调
+     * @param execution  取消句柄，为空时使用独立句柄
+     */
+    public void stream(List<ModelConfig> chain, List<ChatMessage> messages, AiCallContext context,
+                       Consumer<String> onToken, Runnable onComplete, Consumer<Throwable> onError,
+                       ChatExecution execution) {
+        ChatExecution handle = execution == null ? new ChatExecution() : execution;
+        if (handle.isCancelled()) {
+            log.info("流式调用已取消，不再发起模型请求 traceId={}", context == null ? null : context.traceId());
+            return;
+        }
         if (chain == null || chain.isEmpty()) {
             onError.accept(new AiException("没有可用的模型配置"));
             return;
@@ -133,7 +159,7 @@ public class AiGateway {
             onError.accept(e);
             return;
         }
-        streamAt(chain, 0, messages, context, onToken, onComplete, onError, new AtomicReference<>());
+        streamAt(chain, 0, messages, context, onToken, onComplete, onError, new AtomicReference<>(), handle);
     }
 
     /**
@@ -159,7 +185,11 @@ public class AiGateway {
 
     private void streamAt(List<ModelConfig> chain, int index, List<ChatMessage> messages, AiCallContext context,
                           Consumer<String> onToken, Runnable onComplete, Consumer<Throwable> onError,
-                          AtomicReference<Throwable> lastError) {
+                          AtomicReference<Throwable> lastError, ChatExecution execution) {
+        if (execution.isCancelled()) {
+            log.info("流式调用已取消，停止尝试模型 index={}", index);
+            return;
+        }
         if (index >= chain.size()) {
             onError.accept(lastError.get() != null ? lastError.get() : new AiException("没有可用的模型配置"));
             return;
@@ -174,12 +204,18 @@ public class AiGateway {
 
             @Override
             public void onPartialResponse(String token) {
+                if (execution.isCancelled()) {
+                    return;
+                }
                 emitted.set(true);
                 onToken.accept(token);
             }
 
             @Override
             public void onCompleteResponse(ChatResponse response) {
+                if (execution.isCancelled()) {
+                    return;
+                }
                 emit(config, context, response.tokenUsage(), start, true, null);
                 onComplete.run();
             }
@@ -187,13 +223,17 @@ public class AiGateway {
             @Override
             public void onError(Throwable error) {
                 emit(config, context, null, start, false, error.getMessage());
+                if (execution.isCancelled()) {
+                    log.info("流式调用已取消，忽略异常且不再降级 model={} reason={}", config.modelKey(), error.getMessage());
+                    return;
+                }
                 if (emitted.get()) {
                     onError.accept(error);
                     return;
                 }
                 log.warn("流式调用失败，尚未输出内容，尝试降级 model={} reason={}", config.modelKey(), error.getMessage());
                 lastError.set(error);
-                streamAt(chain, index + 1, messages, context, onToken, onComplete, onError, lastError);
+                streamAt(chain, index + 1, messages, context, onToken, onComplete, onError, lastError, execution);
             }
         });
     }

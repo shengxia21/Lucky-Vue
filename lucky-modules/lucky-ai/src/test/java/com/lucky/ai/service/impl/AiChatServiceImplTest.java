@@ -1,6 +1,8 @@
 package com.lucky.ai.service.impl;
 
 import com.lucky.ai.domain.AiModel;
+import com.lucky.ai.domain.dto.AiChatMessage;
+import com.lucky.ai.domain.dto.AiChatRequest;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.support.AiModelResolver;
@@ -8,19 +10,29 @@ import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.ai.runtime.ChatExecution;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedConstruction;
+import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -87,6 +99,93 @@ class AiChatServiceImplTest {
         assertThat(vo.getCompletionTokens()).isEqualTo(3);
         assertThat(vo.getVectorDimension()).isNull();
         verify(aiGateway, never()).embedding(any(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("通用对话：SSE 超时触发取消句柄，执行不再继续")
+    void streamTimeoutCancelsExecution() {
+        when(modelResolver.resolveChain(any())).thenReturn(List.of(config()));
+        AtomicReference<Runnable> timeoutCallback = new AtomicReference<>();
+        AtomicReference<ChatExecution> executionRef = new AtomicReference<>();
+        try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class, (emitter, context) ->
+            doAnswer(inv -> {
+                timeoutCallback.set(inv.getArgument(0));
+                return null;
+            }).when(emitter).onTimeout(any(Runnable.class)))) {
+            doStream(inv -> {
+                ChatExecution execution = inv.getArgument(6);
+                executionRef.set(execution);
+                timeoutCallback.get().run();
+            });
+
+            SseEmitter emitter = chatService.stream(chatRequest());
+            assertThat(mocked.constructed()).containsExactly(emitter);
+            verify(emitter).complete();
+        }
+        assertThat(executionRef.get()).isNotNull();
+        assertThat(executionRef.get().isCancelled()).isTrue();
+    }
+
+    @Test
+    @DisplayName("通用对话：SSE 推送失败（客户端断开）立即取消执行")
+    void streamSendFailureCancelsExecution() {
+        when(modelResolver.resolveChain(any())).thenReturn(List.of(config()));
+        AtomicReference<ChatExecution> executionRef = new AtomicReference<>();
+        try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class, (emitter, context) -> {
+            try {
+                doThrow(new IOException("broken pipe")).when(emitter).send(any(SseEmitter.SseEventBuilder.class));
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        })) {
+            doStream(inv -> {
+                executionRef.set(inv.getArgument(6));
+                Consumer<String> onToken = inv.getArgument(3);
+                onToken.accept("增量内容");
+            });
+
+            chatService.stream(chatRequest());
+            assertThat(executionRef.get()).isNotNull();
+            assertThat(executionRef.get().isCancelled()).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("通用对话：连接异常（客户端中止）立即取消执行")
+    void streamClientErrorCancelsExecution() {
+        when(modelResolver.resolveChain(any())).thenReturn(List.of(config()));
+        AtomicReference<Consumer<Throwable>> errorCallback = new AtomicReference<>();
+        AtomicReference<ChatExecution> executionRef = new AtomicReference<>();
+        try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class, (emitter, context) ->
+            doAnswer(inv -> {
+                errorCallback.set(inv.getArgument(0));
+                return null;
+            }).when(emitter).onError(any()))) {
+            doStream(inv -> {
+                executionRef.set(inv.getArgument(6));
+                errorCallback.get().accept(new IOException("client aborted"));
+            });
+
+            chatService.stream(chatRequest());
+            assertThat(executionRef.get()).isNotNull();
+            assertThat(executionRef.get().isCancelled()).isTrue();
+        }
+    }
+
+    private void doStream(Consumer<InvocationOnMock> scenario) {
+        doAnswer(invocation -> {
+            scenario.accept(invocation);
+            return null;
+        }).when(aiGateway).stream(anyList(), anyList(), any(), any(), any(), any(), any());
+    }
+
+    private static AiChatRequest chatRequest() {
+        AiChatMessage message = new AiChatMessage();
+        message.setRole("user");
+        message.setContent("你好");
+        AiChatRequest request = new AiChatRequest();
+        request.setMessages(List.of(message));
+        return request;
     }
 
 }

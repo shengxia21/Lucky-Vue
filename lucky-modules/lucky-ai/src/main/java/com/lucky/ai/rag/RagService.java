@@ -13,6 +13,7 @@ import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import dev.langchain4j.data.message.ChatMessage;
@@ -103,8 +104,17 @@ public class RagService {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
         AiCallContext callContext = callContext(traceId, request.getScene());
-        emitter.onTimeout(emitter::complete);
-        emitter.onError(e -> log.warn("RAG SSE 异常 traceId={}", traceId, e));
+        ChatExecution execution = new ChatExecution();
+        // 超时、连接异常、推送失败都要取消执行：否则用户已经关闭页面，服务端还在继续请求模型与降级
+        emitter.onTimeout(() -> {
+            log.warn("RAG SSE 超时，终止执行 traceId={}", traceId);
+            execution.cancel();
+            emitter.complete();
+        });
+        emitter.onError(e -> {
+            log.info("RAG 连接异常，终止执行 traceId={} reason={}", traceId, e.getMessage());
+            execution.cancel();
+        });
 
         List<RetrievedChunk> chunks;
         List<ModelConfig> chain;
@@ -115,37 +125,51 @@ public class RagService {
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
             chain = resolveChain(request.getScene());
         } catch (Exception e) {
-            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()));
+            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()), execution);
             emitter.complete();
             return emitter;
         } finally {
             AiCallContextHolder.clear();
         }
 
-        send(emitter, SseEvents.REFERENCES, chunks);
+        send(emitter, SseEvents.REFERENCES, chunks, execution);
 
         if (chunks.isEmpty()) {
-            send(emitter, SseEvents.MESSAGE, Map.of("content", "根据现有资料无法回答该问题。"));
-            send(emitter, SseEvents.DONE, Map.of("traceId", traceId));
+            send(emitter, SseEvents.MESSAGE, Map.of("content", "根据现有资料无法回答该问题。"), execution);
+            send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
             emitter.complete();
             return emitter;
         }
 
-        aiGateway.stream(
-            chain,
-            buildMessages(request.getQuestion(), chunks),
-            callContext,
-            token -> send(emitter, SseEvents.MESSAGE, Map.of("content", token)),
-            () -> {
-                send(emitter, SseEvents.DONE, Map.of("traceId", traceId));
-                emitter.complete();
-            },
-            error -> {
-                log.warn("RAG 生成失败 traceId={}", traceId, error);
-                send(emitter, SseEvents.ERROR, Map.of("message", error.getMessage()));
-                emitter.complete();
-            }
-        );
+        execution.bind(Thread.currentThread());
+        try {
+            aiGateway.stream(
+                chain,
+                buildMessages(request.getQuestion(), chunks),
+                callContext,
+                token -> send(emitter, SseEvents.MESSAGE, Map.of("content", token), execution),
+                () -> {
+                    if (execution.isCancelled()) {
+                        return;
+                    }
+                    send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
+                    emitter.complete();
+                },
+                error -> {
+                    if (execution.isCancelled()) {
+                        log.info("RAG 已取消，忽略执行异常 traceId={} reason={}", traceId, error.getMessage());
+                        return;
+                    }
+                    log.warn("RAG 生成失败 traceId={}", traceId, error);
+                    send(emitter, SseEvents.ERROR, Map.of("message", error.getMessage()), execution);
+                    emitter.complete();
+                },
+                execution);
+        } finally {
+            execution.finish();
+            // 中断标志会留在复用的容器线程上，必须清掉，避免影响后续请求
+            Thread.interrupted();
+        }
         return emitter;
     }
 
@@ -235,11 +259,22 @@ public class RagService {
         return builder.toString();
     }
 
-    private void send(SseEmitter emitter, String name, Object data) {
+    /**
+     * 推送 SSE 事件
+     * <p>
+     * 写失败基本只有一种原因：客户端已经断开。因此把推送失败当作断开信号，立即请求取消执行，
+     * 避免异常被吞掉后服务端继续消耗 Token。
+     *
+     * @param execution 执行句柄，尚未开始执行的场景可传 null
+     */
+    private void send(SseEmitter emitter, String name, Object data, ChatExecution execution) {
         try {
             emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             log.debug("SSE 推送失败：{}", name);
+            if (execution != null) {
+                execution.cancel();
+            }
         }
     }
 
