@@ -69,23 +69,29 @@ public class AiGateway {
         if (chain == null || chain.isEmpty()) {
             throw new AiException("没有可用的模型配置");
         }
-        checkGuard(context);
-        ChatRequest request = ChatRequest.builder().messages(messages).build();
-        RuntimeException lastError = null;
-        for (ModelConfig config : chain) {
-            long start = System.currentTimeMillis();
-            try {
-                ChatResponse response = factory.chat(config).chat(request);
-                long latencyMs = System.currentTimeMillis() - start;
-                emit(config, context, response.tokenUsage(), start, true, null);
-                return toResult(response, latencyMs);
-            } catch (Exception e) {
-                emit(config, context, null, start, false, e.getMessage());
-                log.warn("模型调用失败，尝试降级 model={} reason={}", config.modelKey(), e.getMessage());
-                lastError = new AiException("模型 " + config.modelKey() + " 调用失败: " + e.getMessage(), e);
+        GuardLease lease = checkGuard(context);
+        boolean success = false;
+        try {
+            ChatRequest request = ChatRequest.builder().messages(messages).build();
+            RuntimeException lastError = null;
+            for (ModelConfig config : chain) {
+                long start = System.currentTimeMillis();
+                try {
+                    ChatResponse response = factory.chat(config).chat(request);
+                    long latencyMs = System.currentTimeMillis() - start;
+                    emit(config, context, response.tokenUsage(), start, true, null);
+                    success = true;
+                    return toResult(response, latencyMs);
+                } catch (Exception e) {
+                    emit(config, context, null, start, false, e.getMessage());
+                    log.warn("模型调用失败，尝试降级 model={} reason={}", config.modelKey(), e.getMessage());
+                    lastError = new AiException("模型 " + config.modelKey() + " 调用失败: " + e.getMessage(), e);
+                }
             }
+            throw lastError != null ? lastError : new AiException("没有可用的模型配置");
+        } finally {
+            lease.finish(success);
         }
-        throw lastError != null ? lastError : new AiException("没有可用的模型配置");
     }
 
     /**
@@ -153,13 +159,21 @@ public class AiGateway {
             onError.accept(new AiException("没有可用的模型配置"));
             return;
         }
+        GuardLease lease;
         try {
-            checkGuard(context);
+            lease = checkGuard(context);
         } catch (Exception e) {
             onError.accept(e);
             return;
         }
-        streamAt(chain, 0, messages, context, onToken, onComplete, onError, new AtomicReference<>(), handle);
+        try {
+            streamAt(chain, 0, messages, context, onToken, onComplete, onError,
+                new AtomicReference<>(), handle, lease);
+        } catch (RuntimeException e) {
+            // 同步异常也必须释放守卫资源，后续交由调用方处理
+            lease.finish(false);
+            throw e;
+        }
     }
 
     /**
@@ -174,24 +188,48 @@ public class AiGateway {
      *
      * @param context 调用上下文，可为空
      */
-    public void checkGuard(AiCallContext context) {
+    public GuardLease checkGuard(AiCallContext context) {
         if (guards.isEmpty()) {
-            return;
+            return new GuardLease(context, List.of());
         }
-        for (AiCallGuard guard : guards) {
-            guard.beforeCall(context);
+        List<AiCallGuard> acquired = new ArrayList<>(guards.size());
+        try {
+            for (AiCallGuard guard : guards) {
+                guard.beforeCall(context);
+                acquired.add(guard);
+            }
+        } catch (RuntimeException e) {
+            // 前面的守卫已获取资源（如配额预扣），后面的守卫拒绝时要把它们回滚
+            for (AiCallGuard guard : acquired) {
+                safeAfterCall(guard, context, false);
+            }
+            throw e;
+        }
+        return new GuardLease(context, acquired);
+    }
+
+    private void safeAfterCall(AiCallGuard guard, AiCallContext context, boolean success) {
+        try {
+            guard.afterCall(context, success);
+        } catch (Exception e) {
+            log.error("调用守卫收尾失败，不影响主流程", e);
         }
     }
 
     private void streamAt(List<ModelConfig> chain, int index, List<ChatMessage> messages, AiCallContext context,
                           Consumer<String> onToken, Runnable onComplete, Consumer<Throwable> onError,
-                          AtomicReference<Throwable> lastError, ChatExecution execution) {
+                          AtomicReference<Throwable> lastError, ChatExecution execution, GuardLease lease) {
         if (execution.isCancelled()) {
             log.info("流式调用已取消，停止尝试模型 index={}", index);
+            lease.finish(false);
             return;
         }
         if (index >= chain.size()) {
-            onError.accept(lastError.get() != null ? lastError.get() : new AiException("没有可用的模型配置"));
+            try {
+                onError.accept(lastError.get() != null ? lastError.get() : new AiException("没有可用的模型配置"));
+            } finally {
+                lease.finish(false);
+            }
             return;
         }
         ModelConfig config = chain.get(index);
@@ -214,10 +252,15 @@ public class AiGateway {
             @Override
             public void onCompleteResponse(ChatResponse response) {
                 if (execution.isCancelled()) {
+                    lease.finish(false);
                     return;
                 }
-                emit(config, context, response.tokenUsage(), start, true, null);
-                onComplete.run();
+                try {
+                    emit(config, context, response.tokenUsage(), start, true, null);
+                    onComplete.run();
+                } finally {
+                    lease.finish(true);
+                }
             }
 
             @Override
@@ -225,15 +268,20 @@ public class AiGateway {
                 emit(config, context, null, start, false, error.getMessage());
                 if (execution.isCancelled()) {
                     log.info("流式调用已取消，忽略异常且不再降级 model={} reason={}", config.modelKey(), error.getMessage());
+                    lease.finish(false);
                     return;
                 }
                 if (emitted.get()) {
-                    onError.accept(error);
+                    try {
+                        onError.accept(error);
+                    } finally {
+                        lease.finish(false);
+                    }
                     return;
                 }
                 log.warn("流式调用失败，尚未输出内容，尝试降级 model={} reason={}", config.modelKey(), error.getMessage());
                 lastError.set(error);
-                streamAt(chain, index + 1, messages, context, onToken, onComplete, onError, lastError, execution);
+                streamAt(chain, index + 1, messages, context, onToken, onComplete, onError, lastError, execution, lease);
             }
         });
     }
@@ -262,7 +310,8 @@ public class AiGateway {
             return new EmbeddingResult(List.of(), 0, 0L);
         }
         // 向量化同样消耗 Token，索引与检索前都要过校验，否则这条链路是配额的漏口
-        checkGuard(context);
+        GuardLease lease = checkGuard(context);
+        boolean success = false;
         int size = batchSize > 0 ? batchSize : texts.size();
         EmbeddingModel model = factory.embedding(config);
         long start = System.currentTimeMillis();
@@ -279,14 +328,17 @@ public class AiGateway {
                 TokenUsage usage = response.tokenUsage();
                 promptTokens += usage == null ? 0 : intOf(usage.inputTokenCount());
             }
+            long latencyMs = System.currentTimeMillis() - start;
+            emit(config, context, promptTokens, 0, start, true, null);
+            success = true;
+            return new EmbeddingResult(vectors, promptTokens, latencyMs);
         } catch (Exception e) {
             emit(config, context, promptTokens, 0, start, false, e.getMessage());
             log.warn("向量化失败 model={} reason={}", config.modelKey(), e.getMessage());
             throw new AiException("向量模型 " + config.modelKey() + " 调用失败: " + e.getMessage(), e);
+        } finally {
+            lease.finish(success);
         }
-        long latencyMs = System.currentTimeMillis() - start;
-        emit(config, context, promptTokens, 0, start, true, null);
-        return new EmbeddingResult(vectors, promptTokens, latencyMs);
     }
 
     /**
@@ -351,6 +403,40 @@ public class AiGateway {
 
     private int intOf(Integer value) {
         return value == null ? 0 : value;
+    }
+
+    /**
+     * 调用守卫租约
+     * <p>
+     * {@link #checkGuard} 成功获取守卫后返回，调用结束时必须 {@link #finish(boolean)} 一次，
+     * 用于通知守卫收尾（如配额预扣结算/释放）。重复调用幂等，避免异常路径重复扣减。
+     */
+    public static final class GuardLease {
+
+        private final AiCallContext context;
+
+        private final List<AiCallGuard> guards;
+
+        private final AtomicBoolean finished = new AtomicBoolean(false);
+
+        private GuardLease(AiCallContext context, List<AiCallGuard> guards) {
+            this.context = context;
+            this.guards = guards;
+        }
+
+        public void finish(boolean success) {
+            if (!finished.compareAndSet(false, true)) {
+                return;
+            }
+            for (AiCallGuard guard : guards) {
+                try {
+                    guard.afterCall(context, success);
+                } catch (Exception e) {
+                    log.error("调用守卫收尾失败，不影响主流程", e);
+                }
+            }
+        }
+
     }
 
 }

@@ -8,11 +8,15 @@ import com.lucky.ai.enums.QuotaPeriod;
 import com.lucky.ai.enums.QuotaSubjectType;
 import com.lucky.ai.mapper.AiQuotaMapper;
 import com.lucky.ai.quota.ModelPriceCache;
+import com.lucky.ai.quota.QuotaProperties;
 import com.lucky.ai.quota.QuotaUsage;
+import com.lucky.ai.quota.QuotaUsageStore;
+import com.lucky.ai.quota.RedisQuotaUsageStore;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
+import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.system.api.DeptService;
 import com.lucky.system.api.UserService;
@@ -21,12 +25,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 /**
@@ -35,8 +42,10 @@ import java.util.stream.Collectors;
  * 设计要点：
  * 1. 校验按「用户 → 部门 → 全局」三层全部检查，任一超限即拒绝，避免下属透支部门额度；
  * 2. 周期采用懒重置，读取时发现过期就地清零，不依赖定时任务；
- * 3. 累加用 SQL 原子自增，并发下不会丢更新；
- * 4. 计价交给 {@link ModelPriceCache}，单价缓存的失效责任在模型配置变更方，不在本类。
+ * 3. 调用前在实时存储中原子预扣估算用量，成功后按实际用量结算差额，
+ *    并发突发不会同时穿过额度上限；配额匹配结果做短 TTL 缓存，配额变更与周期切换时失效；
+ * 4. 累加用 SQL 原子自增，并发下不会丢更新；
+ * 5. 计价交给 {@link ModelPriceCache}，单价缓存的失效责任在模型配置变更方，不在本类。
  *
  * @author lucky
  */
@@ -45,10 +54,19 @@ import java.util.stream.Collectors;
 @Service
 public class AiQuotaServiceImpl implements IAiQuotaService {
 
+    private static final int CACHE_LIMIT = 500;
+
     private final AiQuotaMapper quotaMapper;
     private final ModelPriceCache modelPriceCache;
     private final DeptService deptService;
     private final UserService userService;
+    private final QuotaUsageStore quotaUsageStore;
+    private final QuotaProperties quotaProperties;
+
+    /**
+     * 配额匹配结果缓存：key 为「用户ID:部门ID」，短 TTL，配额变更与周期切换时清除
+     */
+    private final Map<String, CachedQuotas> quotaCache = new ConcurrentHashMap<>();
 
     /**
      * 分页查询配额列表
@@ -99,7 +117,11 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         entity.setResetTime(QuotaPeriod.ofNullable(bo.getPeriod()).nextResetTime(LocalDateTime.now()));
         entity.setUsedTokens(0L);
         entity.setUsedCost(BigDecimal.ZERO);
-        return quotaMapper.insert(entity) > 0;
+        boolean ok = quotaMapper.insert(entity) > 0;
+        if (ok) {
+            evictQuotaCache(entity.getQuotaId());
+        }
+        return ok;
     }
 
     @Override
@@ -120,12 +142,20 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
                 entity.setResetTime(period.nextResetTime(LocalDateTime.now()));
             }
         }
-        return quotaMapper.updateById(entity) > 0;
+        boolean ok = quotaMapper.updateById(entity) > 0;
+        if (ok) {
+            evictQuotaCache(entity.getQuotaId());
+        }
+        return ok;
     }
 
     @Override
     public Boolean deleteByIds(Long[] quotaIds) {
-        return quotaMapper.deleteByIds(Arrays.asList(quotaIds)) > 0;
+        boolean ok = quotaMapper.deleteByIds(Arrays.asList(quotaIds)) > 0;
+        if (ok) {
+            evictQuotaCache(quotaIds);
+        }
+        return ok;
     }
 
     @Override
@@ -135,15 +165,129 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
             throw new ServiceException("配额不存在：" + quotaId);
         }
         QuotaPeriod period = QuotaPeriod.ofNullable(quota.getPeriod());
-        return quotaMapper.reset(quotaId,
+        boolean ok = quotaMapper.reset(quotaId,
             (period == null ? QuotaPeriod.MONTHLY : period).nextResetTime(LocalDateTime.now())) > 0;
+        if (ok) {
+            evictQuotaCache(quotaId);
+        }
+        return ok;
     }
 
     @Override
     public void assertAvailable(Long userId, Long deptId) {
-        List<AiQuota> quotas = matchQuotas(userId, deptId);
+        assertAvailable(userId, deptId, null);
+    }
+
+    @Override
+    public void assertAvailable(Long userId, Long deptId, String traceId) {
+        List<AiQuota> quotas = matchedQuotas(userId, deptId);
+        if (StringUtils.isBlank(traceId)) {
+            // 没有链路标识时无法关联预扣与释放，退化为只读校验
+            checkAvailability(quotas);
+            return;
+        }
+        long reserveTokens = Math.max(0, quotaProperties.getReserveTokens());
+        long reserveCostMicros = RedisQuotaUsageStore.toMicros(quotaProperties.getReserveCost());
         for (AiQuota quota : quotas) {
-            refreshIfExpired(quota);
+            QuotaUsageStore.ReserveResult result = quotaUsageStore.reserve(
+                traceId, quota, reserveTokens, reserveCostMicros, ttlSeconds(quota));
+            if (result.permitted()) {
+                continue;
+            }
+            // 本次调用已预扣成功的配额要回滚，避免占用额度
+            quotaUsageStore.release(traceId);
+            if (result.tokenQuotaExhausted()) {
+                throw new ServiceException("Token 配额已用完（" + describe(quota) + "），请联系管理员调整额度");
+            }
+            throw new ServiceException("费用配额已用完（" + describe(quota) + "），请联系管理员调整额度");
+        }
+    }
+
+    @Override
+    public void release(String traceId) {
+        if (StringUtils.isBlank(traceId)) {
+            return;
+        }
+        try {
+            quotaUsageStore.release(traceId);
+        } catch (Exception e) {
+            log.error("配额预扣释放失败 traceId={}", traceId, e);
+        }
+    }
+
+    @Override
+    public void accumulate(QuotaUsage usage) {
+        long totalTokens = usage.totalTokens();
+        if (totalTokens <= 0) {
+            return;
+        }
+        BigDecimal cost = modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens());
+        long costMicros = RedisQuotaUsageStore.toMicros(cost);
+        List<AiQuota> quotas = matchedQuotas(usage.userId(), usage.deptId());
+        for (AiQuota quota : quotas) {
+            try {
+                quotaMapper.accumulate(quota.getQuotaId(), totalTokens, cost);
+                if (StringUtils.isNotBlank(usage.traceId())) {
+                    // 成功调用：把调用前的预扣按「实际 - 预扣」结算，实时用量与数据库保持一致
+                    quotaUsageStore.settle(usage.traceId(), quota, totalTokens, costMicros, ttlSeconds(quota));
+                }
+            } catch (Exception e) {
+                log.error("配额累加失败 quotaId={}", quota.getQuotaId(), e);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 私有方法
+
+    /**
+     * 匹配命中的配额，顺序为「用户 → 部门 → 全局」，结果短 TTL 缓存
+     * <p>
+     * 全局层始终参与：用户与部门取不到时（后台任务、未绑定身份的调用）至少命中全局配额，
+     * 保证所有 AI 调用都被同一份额度约束。缓存命中期间若到达任一配额的周期重置时间，
+     * 立即失效并重新加载，由加载逻辑完成懒重置。
+     */
+    private List<AiQuota> matchedQuotas(Long userId, Long deptId) {
+        LocalDateTime now = currentTime();
+        String key = (userId == null ? "-" : userId) + ":" + (deptId == null ? "-" : deptId);
+        CachedQuotas cached = quotaCache.get(key);
+        if (cached != null && now.isBefore(cached.expireAt())
+            && (cached.periodEnd() == null || now.isBefore(cached.periodEnd()))) {
+            return cached.quotas();
+        }
+        List<AiQuota> quotas = loadQuotas(userId, deptId, now);
+        LocalDateTime periodEnd = quotas.stream()
+            .map(AiQuota::getResetTime)
+            .filter(Objects::nonNull)
+            .min(LocalDateTime::compareTo)
+            .orElse(null);
+        long cacheTtl = Math.max(1, quotaProperties.getCacheTtlSeconds());
+        if (quotaCache.size() >= CACHE_LIMIT) {
+            quotaCache.clear();
+        }
+        quotaCache.put(key, new CachedQuotas(quotas, now.plusSeconds(cacheTtl), periodEnd));
+        return quotas;
+    }
+
+    private List<AiQuota> loadQuotas(Long userId, Long deptId, LocalDateTime now) {
+        List<AiQuota> result = new ArrayList<>(3);
+        if (userId != null) {
+            result.addAll(quotaMapper.selectEnabledBySubject(QuotaSubjectType.USER.getCode(), userId));
+        }
+        if (deptId != null) {
+            result.addAll(quotaMapper.selectEnabledBySubject(QuotaSubjectType.DEPT.getCode(), deptId));
+        }
+        result.addAll(quotaMapper.selectEnabledBySubject(QuotaSubjectType.GLOBAL.getCode(), 0L));
+        for (AiQuota quota : result) {
+            refreshIfExpired(quota, now);
+        }
+        return result;
+    }
+
+    /**
+     * 只读校验，不预扣（无链路标识或旧调用方使用）
+     */
+    private void checkAvailability(List<AiQuota> quotas) {
+        for (AiQuota quota : quotas) {
             if (quota.getTokenLimit() != null && quota.getTokenLimit() > 0
                 && quota.getUsedTokens() != null && quota.getUsedTokens() >= quota.getTokenLimit()) {
                 throw new ServiceException("Token 配额已用完（" + describe(quota) + "），请联系管理员调整额度");
@@ -155,48 +299,38 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         }
     }
 
-    @Override
-    public void accumulate(QuotaUsage usage) {
-        long totalTokens = usage.totalTokens();
-        if (totalTokens <= 0) {
+    /**
+     * 清除配额匹配缓存，并清掉被变更配额的实时计数
+     */
+    private void evictQuotaCache(Long... quotaIds) {
+        quotaCache.clear();
+        if (quotaIds == null || quotaUsageStore == null) {
             return;
         }
-        BigDecimal cost = modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens());
-        List<AiQuota> quotas = matchQuotas(usage.userId(), usage.deptId());
-        for (AiQuota quota : quotas) {
-            try {
-                quotaMapper.accumulate(quota.getQuotaId(), totalTokens, cost);
-            } catch (Exception e) {
-                log.error("配额累加失败 quotaId={}", quota.getQuotaId(), e);
+        for (Long quotaId : quotaIds) {
+            if (quotaId != null) {
+                quotaUsageStore.evict(quotaId);
             }
         }
     }
 
-    // ------------------------------------------------------------------ 私有方法
-
     /**
-     * 匹配命中的配额，顺序为「用户 → 部门 → 全局」
-     * <p>
-     * 全局层始终参与：用户与部门取不到时（后台任务、未绑定身份的调用）至少命中全局配额，
-     * 保证所有 AI 调用都被同一份额度约束。
+     * 实时计数有效期：到该配额的下次重置时间为止，最少 1 秒
      */
-    private List<AiQuota> matchQuotas(Long userId, Long deptId) {
-        List<AiQuota> result = new ArrayList<>(3);
-        if (userId != null) {
-            result.addAll(quotaMapper.selectEnabledBySubject(QuotaSubjectType.USER.getCode(), userId));
+    private long ttlSeconds(AiQuota quota) {
+        LocalDateTime now = currentTime();
+        LocalDateTime resetTime = quota.getResetTime();
+        if (resetTime == null || !resetTime.isAfter(now)) {
+            QuotaPeriod period = QuotaPeriod.ofNullable(quota.getPeriod());
+            resetTime = (period == null ? QuotaPeriod.MONTHLY : period).nextResetTime(now);
         }
-        if (deptId != null) {
-            result.addAll(quotaMapper.selectEnabledBySubject(QuotaSubjectType.DEPT.getCode(), deptId));
-        }
-        result.addAll(quotaMapper.selectEnabledBySubject(QuotaSubjectType.GLOBAL.getCode(), 0L));
-        return result;
+        return Math.max(1, Duration.between(now, resetTime).getSeconds());
     }
 
     /**
      * 过期即清零，把重置点推到下个周期
      */
-    private void refreshIfExpired(AiQuota quota) {
-        LocalDateTime now = LocalDateTime.now();
+    private void refreshIfExpired(AiQuota quota, LocalDateTime now) {
         if (quota.getResetTime() != null && quota.getResetTime().isAfter(now)) {
             return;
         }
@@ -206,6 +340,20 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         quota.setUsedTokens(0L);
         quota.setUsedCost(BigDecimal.ZERO);
         quota.setResetTime(next);
+    }
+
+    /**
+     * 当前时间，独立成方法便于测试模拟时间推进（缓存过期与周期切换）
+     */
+    protected LocalDateTime currentTime() {
+        return LocalDateTime.now();
+    }
+
+    /**
+     * 缓存项：配额快照、缓存过期时间与其中最早的周期重置时间
+     */
+    private record CachedQuotas(List<AiQuota> quotas, LocalDateTime expireAt, LocalDateTime periodEnd) {
+
     }
 
     private String describe(AiQuota quota) {

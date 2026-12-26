@@ -28,7 +28,17 @@ public class QuotaGuard implements AiCallGuard {
             quotaService.assertAvailable(null, null);
             return;
         }
-        quotaService.assertAvailable(context.userId(), context.deptId());
+        // 带 traceId 的调用会在校验时原子预扣一笔估算用量，结束时释放或按实际用量结算，
+        // 避免多个并发请求同时读到「还有额度」而一起穿透上限
+        quotaService.assertAvailable(context.userId(), context.deptId(), context.traceId());
+    }
+
+    @Override
+    public void afterCall(AiCallContext context, boolean success) {
+        // 成功的调用已由用量采集按实际用量结算并清除预扣；这里兜底释放失败、取消或异常路径的预扣
+        if (context != null && context.traceId() != null && !context.traceId().isBlank()) {
+            quotaService.release(context.traceId());
+        }
     }
 
 }

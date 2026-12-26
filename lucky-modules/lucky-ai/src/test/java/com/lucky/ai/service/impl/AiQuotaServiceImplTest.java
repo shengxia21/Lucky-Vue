@@ -7,16 +7,18 @@ import com.lucky.ai.enums.QuotaPeriod;
 import com.lucky.ai.enums.QuotaSubjectType;
 import com.lucky.ai.mapper.AiQuotaMapper;
 import com.lucky.ai.quota.ModelPriceCache;
+import com.lucky.ai.quota.QuotaProperties;
 import com.lucky.ai.quota.QuotaUsage;
+import com.lucky.ai.quota.QuotaUsageStore;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.system.api.DeptService;
 import com.lucky.system.api.UserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -60,9 +62,16 @@ class AiQuotaServiceImplTest {
     private DeptService deptService;
     @Mock
     private UserService userService;
+    @Mock
+    private QuotaUsageStore quotaUsageStore;
 
-    @InjectMocks
     private AiQuotaServiceImpl quotaService;
+
+    @BeforeEach
+    void setUp() {
+        quotaService = new AiQuotaServiceImpl(quotaMapper, modelPriceCache, deptService, userService,
+            quotaUsageStore, new QuotaProperties());
+    }
 
     @Test
     @DisplayName("用户配额用尽：调用前拦截，提示可读")

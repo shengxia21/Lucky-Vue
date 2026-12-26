@@ -103,17 +103,19 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
     public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
         ContextSnapshot snapshot = ContextSnapshot.capture(propagators);
         AiCallContext callContext = resolveCallContext(snapshot);
+        AiGateway.GuardLease lease;
         try {
             // 每轮模型调用前都过一遍校验：智能体的多轮工具调用会反复消耗 Token，
             // 只在会话开始时校验一次，长任务依旧能把额度跑穿
-            gateway.checkGuard(callContext);
+            lease = gateway.checkGuard(callContext);
         } catch (Exception e) {
             log.warn("智能体调用前校验未通过 model={} reason={}", config.modelKey(), e.getMessage());
             handler.onError(e);
             return;
         }
         long start = System.currentTimeMillis();
-        delegate.doChat(request, new StreamingChatResponseHandler() {
+        try {
+            delegate.doChat(request, new StreamingChatResponseHandler() {
 
             @Override
             public void onPartialResponse(String token) {
@@ -158,15 +160,22 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
             @Override
             public void onCompleteResponse(ChatResponse response) {
                 record(callContext, response, start, true, null);
+                lease.finish(true);
                 snapshot.run(propagators, () -> handler.onCompleteResponse(response));
             }
 
             @Override
             public void onError(Throwable error) {
                 record(callContext, null, start, false, error.getMessage());
+                lease.finish(false);
                 snapshot.run(propagators, () -> handler.onError(error));
             }
         });
+        } catch (RuntimeException e) {
+            // 模型同步抛错时同样释放守卫资源（如配额预扣）
+            lease.finish(false);
+            throw e;
+        }
     }
 
     /**

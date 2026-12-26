@@ -31,6 +31,14 @@ lucky:
       stdio-allowed-commands: []
       # MCP stdio 允许使用的工作目录根路径；未配置时不允许 stdio 服务指定 workingDirectory
       stdio-allowed-working-directories: []
+    # 配额预扣与缓存配置，调用前预扣估算用量、调用后按实际用量结算
+    quota:
+      # 每次模型调用前预扣的 Token 估算值
+      reserve-tokens: 1024
+      # 每次模型调用前预扣的费用估算值（元）
+      reserve-cost: 0.05
+      # 配额匹配结果本地缓存时长（秒），配额变更或周期切换时立即失效
+      cache-ttl-seconds: 5
 
 captcha:
   # 是否启用验证码校验

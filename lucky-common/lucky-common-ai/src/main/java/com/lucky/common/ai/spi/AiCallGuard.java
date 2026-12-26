@@ -26,4 +26,17 @@ public interface AiCallGuard {
      */
     void beforeCall(AiCallContext context);
 
+    /**
+     * 调用结束回执
+     * <p>
+     * 与 {@link #beforeCall(AiCallContext)} 成对调用：无论调用成功、失败、被取消，
+     * 网关或模型包装层都会在本次调用结束时回调一次，供配额预扣释放、并发计数等收尾。
+     * 默认实现为空，不关心收尾的守卫无需覆写。
+     *
+     * @param context 调用上下文
+     * @param success 本次调用是否成功产出结果
+     */
+    default void afterCall(AiCallContext context, boolean success) {
+    }
+
 }

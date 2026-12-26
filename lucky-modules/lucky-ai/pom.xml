@@ -34,6 +34,12 @@
             <artifactId>lucky-common-mybatis</artifactId>
         </dependency>
 
+        <!-- Redis：缓存、分布式锁与配额实时计数 -->
+        <dependency>
+            <groupId>com.lucky</groupId>
+            <artifactId>lucky-common-redis</artifactId>
+        </dependency>
+
         <!-- AI 能力内核 -->
         <dependency>
             <groupId>com.lucky</groupId>

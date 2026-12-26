@@ -12,6 +12,7 @@ import com.lucky.common.ai.model.AiUsage;
  * @param modelId          模型ID，用于取千 Token 单价
  * @param promptTokens     输入 Token
  * @param completionTokens 输出 Token
+ * @param traceId          链路标识，用于结算调用前的配额预扣
  * @author lucky
  */
 public record QuotaUsage(
@@ -19,8 +20,13 @@ public record QuotaUsage(
     Long deptId,
     Long modelId,
     int promptTokens,
-    int completionTokens
+    int completionTokens,
+    String traceId
 ) {
+
+    public QuotaUsage(Long userId, Long deptId, Long modelId, int promptTokens, int completionTokens) {
+        this(userId, deptId, modelId, promptTokens, completionTokens, null);
+    }
 
     /**
      * 由网关用量记录转换为配额计量信息
@@ -30,7 +36,7 @@ public record QuotaUsage(
      */
     public static QuotaUsage of(AiUsage usage) {
         return new QuotaUsage(usage.userId(), usage.deptId(), usage.modelId(),
-            usage.promptTokens(), usage.completionTokens());
+            usage.promptTokens(), usage.completionTokens(), usage.traceId());
     }
 
     /**
