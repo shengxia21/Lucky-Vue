@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiModel;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.bo.AiModelBo;
 import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.enums.AiModelType;
@@ -10,10 +11,8 @@ import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
-import com.lucky.ai.quota.ModelPriceCache;
 import com.lucky.ai.service.IAiModelService;
 import com.lucky.ai.support.ResourceGrantChecker;
-import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -42,9 +41,8 @@ public class AiModelServiceImpl implements IAiModelService {
     private final AiProviderMapper providerMapper;
     private final AiModelRouteMapper routeMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
-    private final ChatModelFactory chatModelFactory;
     private final ResourceGrantChecker resourceGrantChecker;
-    private final ModelPriceCache modelPriceCache;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiModelVo> queryPage(AiModelBo bo, PageQuery pageQuery) {
@@ -115,13 +113,10 @@ public class AiModelServiceImpl implements IAiModelService {
     /**
      * 模型配置变更后的统一失效入口
      * <p>
-     * 两个缓存必须一起清：实例缓存决定「用哪个模型」，单价缓存决定「算多少钱」。
-     * 只清前者会让调价后的成本一直按旧价累计，且不会报错——这类偏差最难发现。
+     * 模型实例、单价与智能体装配缓存通过广播一起失效，多实例部署下各节点同时生效。
      */
     private void evictModels() {
-        chatModelFactory.evictAll();
-        modelPriceCache.evictAll();
-        log.info("AI 模型配置发生变更，已清空实例缓存与计价缓存");
+        cacheInvalidator.invalidateModels();
     }
 
     private void fillProviderName(List<AiModelVo> list) {

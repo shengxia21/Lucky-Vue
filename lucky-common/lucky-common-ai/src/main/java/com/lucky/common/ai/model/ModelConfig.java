@@ -1,6 +1,7 @@
 package com.lucky.common.ai.model;
 
 import java.time.Duration;
+import java.util.Objects;
 
 /**
  * 模型运行时配置
@@ -35,10 +36,14 @@ public record ModelConfig(
     /**
      * 实例缓存键
      * <p>
-     * 密钥参与哈希，保证换密钥后能构建新实例，同时避免明文落内存键。
+     * 覆盖构建模型实例时会用到的全部运行参数：连接信息、密钥、采样温度、最大输出 Token、
+     * 超时与请求日志开关。任一参数变更都必须产生新键，否则直接改库后仍会命中旧实例，
+     * 配置改了却不生效。密钥只参与哈希，避免明文落内存键。
      */
     public String cacheKey() {
-        return providerCode + "|" + baseUrl + "|" + modelKey + "|" + Integer.toHexString(apiKey.hashCode());
+        return providerCode + "|" + baseUrl + "|" + modelKey + "|" + Integer.toHexString(Objects.hashCode(apiKey))
+            + "|" + temperature + "|" + maxTokens + "|"
+            + (timeout == null ? "" : timeout.toMillis()) + "|" + logRequests;
     }
 
 }

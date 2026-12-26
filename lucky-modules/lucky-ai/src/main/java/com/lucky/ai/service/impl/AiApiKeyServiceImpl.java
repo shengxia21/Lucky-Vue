@@ -4,10 +4,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiApiKey;
 import com.lucky.ai.domain.bo.AiApiKeyBo;
 import com.lucky.ai.domain.vo.AiApiKeyVo;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiApiKeyService;
-import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -33,7 +33,7 @@ public class AiApiKeyServiceImpl implements IAiApiKeyService {
 
     private final AiApiKeyMapper apiKeyMapper;
     private final AiProviderMapper providerMapper;
-    private final ChatModelFactory chatModelFactory;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiApiKeyVo> queryPage(AiApiKeyBo bo, PageQuery pageQuery) {
@@ -56,7 +56,11 @@ public class AiApiKeyServiceImpl implements IAiApiKeyService {
             throw new ServiceException("密钥不能为空");
         }
         AiApiKey entity = MapstructUtils.convert(bo, AiApiKey.class);
-        return apiKeyMapper.insert(entity) > 0;
+        boolean ok = apiKeyMapper.insert(entity) > 0;
+        if (ok) {
+            cacheInvalidator.invalidateModels();
+        }
+        return ok;
     }
 
     @Override
@@ -66,20 +70,19 @@ public class AiApiKeyServiceImpl implements IAiApiKeyService {
             entity.setApiKey(null);
         }
         boolean ok = apiKeyMapper.updateById(entity) > 0;
-        evictModels();
+        if (ok) {
+            cacheInvalidator.invalidateModels();
+        }
         return ok;
     }
 
     @Override
     public Boolean deleteByIds(Long[] keyIds) {
         boolean ok = apiKeyMapper.deleteByIds(Arrays.asList(keyIds)) > 0;
-        evictModels();
+        if (ok) {
+            cacheInvalidator.invalidateModels();
+        }
         return ok;
-    }
-
-    private void evictModels() {
-        chatModelFactory.evictAll();
-        log.info("AI 密钥发生变更，已清空实例缓存");
     }
 
     private void fillProviderName(List<AiApiKeyVo> list) {

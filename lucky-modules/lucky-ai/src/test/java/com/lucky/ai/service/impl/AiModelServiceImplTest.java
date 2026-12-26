@@ -2,15 +2,14 @@ package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.bo.AiModelBo;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
-import com.lucky.ai.quota.ModelPriceCache;
 import com.lucky.ai.support.ResourceGrantChecker;
-import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,11 +46,9 @@ class AiModelServiceImplTest {
     @Mock
     private AiKnowledgeBaseMapper knowledgeBaseMapper;
     @Mock
-    private ChatModelFactory chatModelFactory;
-    @Mock
     private ResourceGrantChecker resourceGrantChecker;
     @Mock
-    private ModelPriceCache modelPriceCache;
+    private AiCacheInvalidator cacheInvalidator;
 
     @InjectMocks
     private AiModelServiceImpl modelService;

@@ -4,11 +4,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiProvider;
 import com.lucky.ai.domain.bo.AiProviderBo;
 import com.lucky.ai.domain.vo.AiProviderVo;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiProviderService;
-import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -34,7 +34,7 @@ public class AiProviderServiceImpl implements IAiProviderService {
     private final AiProviderMapper providerMapper;
     private final AiModelMapper modelMapper;
     private final AiApiKeyMapper apiKeyMapper;
-    private final ChatModelFactory chatModelFactory;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiProviderVo> queryPage(AiProviderBo bo, PageQuery pageQuery) {
@@ -64,7 +64,9 @@ public class AiProviderServiceImpl implements IAiProviderService {
         checkProviderCodeUnique(bo.getProviderCode(), bo.getProviderId());
         AiProvider entity = MapstructUtils.convert(bo, AiProvider.class);
         boolean ok = providerMapper.updateById(entity) > 0;
-        evictModels();
+        if (ok) {
+            cacheInvalidator.invalidateModels();
+        }
         return ok;
     }
 
@@ -77,12 +79,11 @@ public class AiProviderServiceImpl implements IAiProviderService {
         }
         // 厂商删除后其下密钥不再有意义，随厂商一并清理
         apiKeyMapper.deleteByProviderIds(ids);
-        return providerMapper.deleteByIds(ids) > 0;
-    }
-
-    private void evictModels() {
-        chatModelFactory.evictAll();
-        log.info("AI 厂商配置发生变更，已清空实例缓存");
+        boolean ok = providerMapper.deleteByIds(ids) > 0;
+        if (ok) {
+            cacheInvalidator.invalidateModels();
+        }
+        return ok;
     }
 
     private void checkProviderCodeUnique(String code, Long excludeId) {

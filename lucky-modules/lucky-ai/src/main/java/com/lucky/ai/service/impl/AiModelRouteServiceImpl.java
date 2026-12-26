@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiModelRoute;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.bo.AiModelRouteBo;
 import com.lucky.ai.domain.vo.AiModelRouteVo;
 import com.lucky.ai.mapper.AiModelMapper;
@@ -33,6 +34,7 @@ public class AiModelRouteServiceImpl implements IAiModelRouteService {
 
     private final AiModelRouteMapper routeMapper;
     private final AiModelMapper modelMapper;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiModelRouteVo> queryPage(AiModelRouteBo bo, PageQuery pageQuery) {
@@ -52,19 +54,31 @@ public class AiModelRouteServiceImpl implements IAiModelRouteService {
     public Boolean insert(AiModelRouteBo bo) {
         checkSceneUnique(bo.getScene(), null);
         AiModelRoute entity = MapstructUtils.convert(bo, AiModelRoute.class);
-        return routeMapper.insert(entity) > 0;
+        boolean ok = routeMapper.insert(entity) > 0;
+        if (ok) {
+            cacheInvalidator.invalidateRoutes();
+        }
+        return ok;
     }
 
     @Override
     public Boolean update(AiModelRouteBo bo) {
         checkSceneUnique(bo.getScene(), bo.getRouteId());
         AiModelRoute entity = MapstructUtils.convert(bo, AiModelRoute.class);
-        return routeMapper.updateById(entity) > 0;
+        boolean ok = routeMapper.updateById(entity) > 0;
+        if (ok) {
+            cacheInvalidator.invalidateRoutes();
+        }
+        return ok;
     }
 
     @Override
     public Boolean deleteByIds(Long[] routeIds) {
-        return routeMapper.deleteByIds(Arrays.asList(routeIds)) > 0;
+        boolean ok = routeMapper.deleteByIds(Arrays.asList(routeIds)) > 0;
+        if (ok) {
+            cacheInvalidator.invalidateRoutes();
+        }
+        return ok;
     }
 
     private void checkSceneUnique(String scene, Long excludeId) {

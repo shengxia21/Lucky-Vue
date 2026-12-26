@@ -1,6 +1,6 @@
 package com.lucky.ai.service.impl;
 
-import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.AiResourceGrant;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
 import com.lucky.ai.domain.vo.AiResourceGrantExcludedVo;
@@ -59,7 +59,7 @@ class AiResourceGrantServiceImplTest {
     @Mock
     private ResourceGrantChecker resourceGrantChecker;
     @Mock
-    private AgentRuntime agentRuntime;
+    private AiCacheInvalidator cacheInvalidator;
 
     @InjectMocks
     private AiResourceGrantServiceImpl grantService;
@@ -74,7 +74,7 @@ class AiResourceGrantServiceImplTest {
             .isInstanceOf(ServiceException.class)
             .hasMessageContaining("超级管理员");
 
-        verifyNoInteractions(grantMapper, resourceGrantChecker, agentRuntime);
+        verifyNoInteractions(grantMapper, resourceGrantChecker, cacheInvalidator);
     }
 
     @Test
@@ -84,14 +84,14 @@ class AiResourceGrantServiceImplTest {
 
         assertThat(grantService.saveGrants(saveBo(List.of(3L, 3L, 4L), List.of(9L)))).isTrue();
 
-        InOrder order = inOrder(grantMapper, resourceGrantChecker, agentRuntime);
+        InOrder order = inOrder(grantMapper, resourceGrantChecker, cacheInvalidator);
         order.verify(grantMapper).deleteByResourceAndSubject(ResourceGrantType.MODEL, RESOURCE_ID, GrantSubjectType.ROLE);
         order.verify(grantMapper).deleteByResourceAndSubject(ResourceGrantType.MODEL, RESOURCE_ID, GrantSubjectType.USER);
         ArgumentCaptor<AiResourceGrant> captor = ArgumentCaptor.forClass(AiResourceGrant.class);
         order.verify(grantMapper, times(3)).insert(captor.capture());
         // 模型授权变了必须让智能体装配缓存失效，否则要到重启或改智能体配置才生效
         order.verify(resourceGrantChecker).evictCache();
-        order.verify(agentRuntime).invalidateAll();
+        order.verify(cacheInvalidator).invalidateAgentRuntime();
 
         assertThat(captor.getAllValues())
             .extracting(AiResourceGrant::getSubjectType, AiResourceGrant::getSubjectId)

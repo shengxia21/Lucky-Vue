@@ -1,7 +1,7 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.ai.domain.bo.AiToolBo;
 import com.lucky.ai.domain.vo.AiToolVo;
@@ -29,7 +29,7 @@ import java.util.List;
 public class AiToolServiceImpl implements IAiToolService {
 
     private final AiToolMapper toolMapper;
-    private final AgentRuntime agentRuntime;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiToolVo> queryPage(AiToolBo bo, PageQuery pageQuery) {
@@ -59,14 +59,18 @@ public class AiToolServiceImpl implements IAiToolService {
         checkToolCodeUnique(bo.getToolCode(), bo.getToolId());
         AiTool entity = MapstructUtils.convert(bo, AiTool.class);
         boolean ok = toolMapper.updateById(entity) > 0;
-        agentRuntime.invalidateAll();
+        if (ok) {
+            cacheInvalidator.invalidateTools();
+        }
         return ok;
     }
 
     @Override
     public Boolean deleteByIds(Long[] toolIds) {
         boolean ok = toolMapper.deleteByIds(Arrays.asList(toolIds)) > 0;
-        agentRuntime.invalidateAll();
+        if (ok) {
+            cacheInvalidator.invalidateTools();
+        }
         return ok;
     }
 

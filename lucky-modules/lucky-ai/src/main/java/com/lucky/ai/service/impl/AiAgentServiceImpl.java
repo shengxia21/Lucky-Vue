@@ -1,7 +1,7 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.bo.AiAgentBo;
 import com.lucky.ai.domain.vo.AiAgentVo;
@@ -32,7 +32,7 @@ import java.util.Set;
 public class AiAgentServiceImpl implements IAiAgentService {
 
     private final AiAgentMapper agentMapper;
-    private final AgentRuntime agentRuntime;
+    private final AiCacheInvalidator cacheInvalidator;
     private final ResourceGrantChecker resourceGrantChecker;
 
     @Override
@@ -80,15 +80,19 @@ public class AiAgentServiceImpl implements IAiAgentService {
         checkAgentCodeUnique(bo.getAgentCode(), bo.getAgentId());
         AiAgent entity = MapstructUtils.convert(bo, AiAgent.class);
         boolean ok = agentMapper.updateById(entity) > 0;
-        agentRuntime.invalidate(bo.getAgentId());
+        if (ok) {
+            cacheInvalidator.invalidateAgent(bo.getAgentId());
+        }
         return ok;
     }
 
     @Override
     public Boolean deleteByIds(Long[] agentIds) {
         boolean ok = agentMapper.deleteByIds(Arrays.asList(agentIds)) > 0;
-        for (Long agentId : agentIds) {
-            agentRuntime.invalidate(agentId);
+        if (ok) {
+            for (Long agentId : agentIds) {
+                cacheInvalidator.invalidateAgent(agentId);
+            }
         }
         return ok;
     }

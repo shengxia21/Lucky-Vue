@@ -1,7 +1,7 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.AiResourceGrant;
 import com.lucky.ai.domain.bo.AiAgentBo;
 import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
@@ -58,7 +58,7 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
     private final AiModelMapper modelMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final ResourceGrantChecker resourceGrantChecker;
-    private final AgentRuntime agentRuntime;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiResourceGrantVo> queryPage(AiResourceGrantBo bo, PageQuery pageQuery) {
@@ -155,7 +155,7 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
         // 智能体装配时会把模型解析结果一起缓存，模型授权变了必须让装配缓存失效，
         // 否则要等到重启或改智能体配置才生效
         if (type == ResourceGrantType.MODEL) {
-            agentRuntime.invalidateAll();
+            cacheInvalidator.invalidateAgentRuntime();
         }
         log.info("保存资源授权 type={} resourceId={} 角色={} 用户={}",
             type.getCode(), resourceId, bo.getRoleIds(), bo.getUserIds());
@@ -167,6 +167,8 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
         boolean removed = grantMapper.deleteByIds(Arrays.asList(grantIds)) > 0;
         if (removed) {
             resourceGrantChecker.evictCache();
+            // 删除的授权可能包含模型授权，智能体装配缓存统一失效
+            cacheInvalidator.invalidateAgentRuntime();
         }
         return removed;
     }

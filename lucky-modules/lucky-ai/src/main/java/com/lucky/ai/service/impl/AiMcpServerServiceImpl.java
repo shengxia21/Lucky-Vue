@@ -1,7 +1,7 @@
 package com.lucky.ai.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.agent.mcp.McpClientManager;
 import com.lucky.ai.domain.AiMcpServer;
 import com.lucky.ai.domain.bo.AiMcpServerBo;
@@ -32,7 +32,7 @@ public class AiMcpServerServiceImpl implements IAiMcpServerService {
 
     private final AiMcpServerMapper mcpServerMapper;
     private final McpClientManager mcpClientManager;
-    private final AgentRuntime agentRuntime;
+    private final AiCacheInvalidator cacheInvalidator;
 
     @Override
     public PageResult<AiMcpServerVo> queryPage(AiMcpServerBo bo, PageQuery pageQuery) {
@@ -57,18 +57,18 @@ public class AiMcpServerServiceImpl implements IAiMcpServerService {
         checkServerCodeUnique(bo.getServerCode(), bo.getServerId());
         AiMcpServer entity = MapstructUtils.convert(bo, AiMcpServer.class);
         boolean ok = mcpServerMapper.updateById(entity) > 0;
-        mcpClientManager.invalidate(bo.getServerId());
-        agentRuntime.invalidateAll();
+        if (ok) {
+            cacheInvalidator.invalidateMcp(bo.getServerId());
+        }
         return ok;
     }
 
     @Override
     public Boolean deleteByIds(Long[] serverIds) {
         boolean ok = mcpServerMapper.deleteByIds(Arrays.asList(serverIds)) > 0;
-        for (Long serverId : serverIds) {
-            mcpClientManager.invalidate(serverId);
+        if (ok) {
+            cacheInvalidator.invalidateMcp(serverIds);
         }
-        agentRuntime.invalidateAll();
         return ok;
     }
 
