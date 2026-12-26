@@ -19,7 +19,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,6 +92,79 @@ class AiDocumentServiceImplTest {
 
         verify(documentIndexService).indexAsync(eq(DOC_ID), any());
         verify(documentMapper, org.mockito.Mockito.never()).updateById(any(AiDocument.class));
+    }
+
+    @Test
+    @DisplayName("上传不支持的文件类型：同步拒绝，不落库也不保存文件")
+    void uploadRejectsUnsupportedExtension() {
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        MultipartFile file = new MockMultipartFile("file", "tool.exe", "application/octet-stream", new byte[]{1, 2});
+
+        assertThatThrownBy(() -> documentService.upload(KB_ID, file))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("不支持的文件类型")
+            .hasMessageContaining(".exe");
+
+        verify(documentMapper, org.mockito.Mockito.never()).insert(any(AiDocument.class));
+        verify(documentStorage, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.anyLong(), any(), any());
+        verify(documentIndexService, org.mockito.Mockito.never()).indexAsync(any(), any());
+    }
+
+    @Test
+    @DisplayName("上传旧版 .doc：上传阶段即拒绝，不等异步解析报错")
+    void uploadRejectsLegacyDocFormat() {
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        MultipartFile file = new MockMultipartFile("file", "旧制度.doc", "application/msword", new byte[]{1});
+
+        assertThatThrownBy(() -> documentService.upload(KB_ID, file))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("不支持的文件类型");
+
+        verify(documentMapper, org.mockito.Mockito.never()).insert(any(AiDocument.class));
+    }
+
+    @Test
+    @DisplayName("上传扩展名与 MIME 类型不匹配：同步拒绝")
+    void uploadRejectsMismatchedMimeType() {
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        MultipartFile file = new MockMultipartFile("file", "说明.txt", "image/png", new byte[]{1});
+
+        assertThatThrownBy(() -> documentService.upload(KB_ID, file))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("MIME 类型");
+
+        verify(documentMapper, org.mockito.Mockito.never()).insert(any(AiDocument.class));
+        verify(documentStorage, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("上传支持的文件：携带字符集参数的 MIME 也能通过，保存文件并提交索引")
+    void uploadAcceptsSupportedFile() {
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        when(documentMapper.insert(any(AiDocument.class))).thenAnswer(invocation -> {
+            AiDocument document = invocation.getArgument(0);
+            document.setDocId(DOC_ID);
+            return 1;
+        });
+        byte[] content = "退款需在七日内申请".getBytes(StandardCharsets.UTF_8);
+        when(documentStorage.save(eq(DOC_ID), eq("售后政策.md"), eq(content))).thenReturn("ai-docs/7.md");
+        when(documentMapper.updateById(any(AiDocument.class))).thenReturn(1);
+        MultipartFile file = new MockMultipartFile("file", "售后政策.md", "text/markdown; charset=UTF-8", content);
+
+        assertThat(documentService.upload(KB_ID, file)).isTrue();
+
+        ArgumentCaptor<AiDocument> inserted = ArgumentCaptor.forClass(AiDocument.class);
+        verify(documentMapper).insert(inserted.capture());
+        assertThat(inserted.getValue().getFileType()).isEqualTo("md");
+        assertThat(inserted.getValue().getParseStatus()).isEqualTo(DocParseStatus.PENDING.getCode());
+        verify(documentStorage).save(DOC_ID, "售后政策.md", content);
+        verify(documentIndexService).indexAsync(eq(DOC_ID), any());
+    }
+
+    private AiKnowledgeBase visibleBase() {
+        AiKnowledgeBase base = new AiKnowledgeBase();
+        base.setKbId(KB_ID);
+        return base;
     }
 
     private AiDocument document() {

@@ -1,5 +1,6 @@
 package com.lucky.ai.domain.dto;
 
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serial;
@@ -17,6 +18,11 @@ public class AiChatMessage implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
+     * 单条消息字符数上限
+     */
+    public static final int MAX_CONTENT_LENGTH = 8000;
+
+    /**
      * 角色：system / user / assistant
      */
     private String role;
@@ -24,6 +30,7 @@ public class AiChatMessage implements Serializable {
     /**
      * 内容
      */
+    @Size(max = MAX_CONTENT_LENGTH, message = "单条消息不能超过{max}个字符")
     private String content;
 
 }

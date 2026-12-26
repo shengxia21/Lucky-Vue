@@ -15,6 +15,7 @@ import com.lucky.common.rag.storage.DocumentStorage;
 import com.lucky.ai.service.IAiDocumentService;
 import com.lucky.ai.support.AiUserContext;
 import com.lucky.ai.support.KbVisibilityScope;
+import com.lucky.common.rag.parse.DocumentParser;
 import com.lucky.common.vector.VectorSpace;
 import com.lucky.common.vector.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
@@ -29,8 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
@@ -42,6 +46,25 @@ import java.util.concurrent.RejectedExecutionException;
 @RequiredArgsConstructor
 @Service
 public class AiDocumentServiceImpl implements IAiDocumentService {
+
+    /**
+     * 通用二进制流类型：部分客户端无法识别扩展名时统一按字节流上传，最终以扩展名白名单为准
+     */
+    private static final Set<String> GENERIC_CONTENT_TYPES = Set.of("", "application/octet-stream");
+
+    /**
+     * 扩展名与允许的 MIME 类型白名单，与解析器支持的类型保持一致
+     */
+    private static final Map<String, Set<String>> ALLOWED_CONTENT_TYPES = Map.of(
+        "pdf", allowedContentTypes(Set.of("application/pdf", "application/x-pdf")),
+        "docx", allowedContentTypes(Set.of(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip")),
+        "txt", allowedContentTypes(Set.of("text/plain", "text/x-log")),
+        "md", allowedContentTypes(Set.of("text/plain", "text/markdown", "text/x-markdown")),
+        "markdown", allowedContentTypes(Set.of("text/plain", "text/markdown", "text/x-markdown")),
+        "csv", allowedContentTypes(Set.of("text/csv", "text/plain", "application/vnd.ms-excel")),
+        "log", allowedContentTypes(Set.of("text/plain", "text/x-log"))
+    );
 
     private final AiDocumentMapper documentMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
@@ -77,11 +100,13 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         if (fileName == null || fileName.isBlank()) {
             throw new ServiceException("文件名不能为空");
         }
+        String ext = extension(fileName);
+        validateFileType(ext, file.getContentType());
 
         AiDocument document = new AiDocument();
         document.setKbId(knowledgeBase.getKbId());
         document.setDocName(fileName);
-        document.setFileType(extension(fileName));
+        document.setFileType(ext);
         document.setFileSize(file.getSize());
         document.setParseStatus(DocParseStatus.PENDING.getCode());
         document.setChunkCount(0);
@@ -197,6 +222,36 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             log.warn("知识库缺少向量模型或维度配置，跳过向量清理：kbId={}", base.getKbId());
             return null;
         }
+    }
+
+    /**
+     * 上传阶段同步校验扩展名与 MIME 类型白名单，不支持的类型立即拒绝，不等异步解析再报错
+     */
+    private void validateFileType(String extension, String contentType) {
+        if (!DocumentParser.supportedExtensions().contains(extension)) {
+            String displayed = extension.isEmpty() ? "无扩展名" : "." + extension;
+            throw new ServiceException("不支持的文件类型：" + displayed
+                + "，仅支持 " + String.join("、", DocumentParser.supportedExtensions().stream().sorted().toList()));
+        }
+        Set<String> allowed = ALLOWED_CONTENT_TYPES.getOrDefault(extension, Set.of());
+        if (!allowed.contains(normalizeContentType(contentType))) {
+            throw new ServiceException("文件 MIME 类型不在支持范围内：" + contentType + "（." + extension + "）");
+        }
+    }
+
+    private String normalizeContentType(String contentType) {
+        if (contentType == null) {
+            return "";
+        }
+        String normalized = contentType.trim().toLowerCase(Locale.ROOT);
+        int semicolon = normalized.indexOf(';');
+        return semicolon >= 0 ? normalized.substring(0, semicolon).trim() : normalized;
+    }
+
+    private static Set<String> allowedContentTypes(Set<String> specific) {
+        Set<String> all = new HashSet<>(specific);
+        all.addAll(GENERIC_CONTENT_TYPES);
+        return Set.copyOf(all);
     }
 
     private String extension(String fileName) {

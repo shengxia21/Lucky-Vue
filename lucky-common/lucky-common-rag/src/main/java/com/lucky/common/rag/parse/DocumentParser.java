@@ -13,6 +13,7 @@ import org.apache.poi.xwpf.usermodel.XWPFTableRow;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * 文档解析器
@@ -24,6 +25,20 @@ import java.util.Locale;
  */
 @Slf4j
 public class DocumentParser {
+
+    /**
+     * 支持解析的文件扩展名，上传校验与解析器共用同一口径
+     */
+    private static final Set<String> SUPPORTED_EXTENSIONS = Set.of("pdf", "docx", "txt", "md", "markdown", "csv", "log");
+
+    /**
+     * 当前支持的扩展名集合（小写）
+     *
+     * @return 不可变集合
+     */
+    public static Set<String> supportedExtensions() {
+        return SUPPORTED_EXTENSIONS;
+    }
 
     /**
      * 解析文档为纯文本

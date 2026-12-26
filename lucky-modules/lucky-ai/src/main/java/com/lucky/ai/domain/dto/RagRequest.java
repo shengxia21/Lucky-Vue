@@ -2,6 +2,7 @@ package com.lucky.ai.domain.dto;
 
 import com.lucky.ai.api.AiScenes;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.io.Serial;
@@ -19,9 +20,15 @@ public class RagRequest implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
+     * 单轮问题字符数上限
+     */
+    public static final int MAX_QUESTION_LENGTH = 4000;
+
+    /**
      * 问题
      */
     @NotBlank(message = "问题不能为空")
+    @Size(max = MAX_QUESTION_LENGTH, message = "问题不能超过{max}个字符")
     private String question;
 
     /**
