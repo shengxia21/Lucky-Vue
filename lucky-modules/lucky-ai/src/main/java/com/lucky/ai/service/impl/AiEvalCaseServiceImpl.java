@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiEvalCase;
 import com.lucky.ai.domain.bo.AiEvalCaseBo;
@@ -20,6 +22,7 @@ import java.util.Arrays;
  * @author lucky
  */
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiEvalCaseServiceImpl implements IAiEvalCaseService {
 

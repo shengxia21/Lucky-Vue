@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.bo.AiEvalDatasetBo;
@@ -34,6 +36,7 @@ import java.util.stream.Collectors;
  * @author lucky
  */
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
 

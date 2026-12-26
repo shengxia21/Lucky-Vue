@@ -1,5 +1,7 @@
 package com.lucky.ai.agent;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
 import com.lucky.ai.agent.mcp.McpClientManager;
@@ -45,6 +47,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class AgentRuntime {

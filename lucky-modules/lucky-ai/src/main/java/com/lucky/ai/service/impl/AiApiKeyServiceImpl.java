@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiApiKey;
 import com.lucky.ai.domain.bo.AiApiKeyBo;
@@ -28,6 +30,7 @@ import java.util.Map;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiApiKeyServiceImpl implements IAiApiKeyService {
 

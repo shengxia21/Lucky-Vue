@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
@@ -33,6 +35,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUsageSink {
 

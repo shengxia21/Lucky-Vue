@@ -1,5 +1,7 @@
 package com.lucky.ai.support;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.mapper.AiModelMapper;
@@ -23,6 +25,7 @@ import java.util.List;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class AiVectorSpaceProvider implements VectorSpaceProvider {

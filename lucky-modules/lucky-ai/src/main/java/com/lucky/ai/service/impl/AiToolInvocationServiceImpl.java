@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.ai.agent.execute.ToolExecutorFactory;
@@ -51,6 +53,7 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
 

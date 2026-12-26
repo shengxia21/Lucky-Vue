@@ -1,5 +1,7 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.ai.model.AiUsage;
@@ -17,6 +19,7 @@ import org.springframework.stereotype.Component;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class QuotaMeter implements AiUsageSink {

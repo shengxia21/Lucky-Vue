@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiEvalCaseBo;
 import com.lucky.ai.domain.vo.AiEvalCaseVo;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/eval/case")
 public class AiEvalCaseController extends BaseController {

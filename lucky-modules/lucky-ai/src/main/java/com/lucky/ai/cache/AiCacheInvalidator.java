@@ -1,5 +1,7 @@
 package com.lucky.ai.cache;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.agent.mcp.McpClientManager;
 import com.lucky.ai.quota.ModelPriceCache;
@@ -26,6 +28,7 @@ import org.springframework.stereotype.Component;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class AiCacheInvalidator implements DisposableBean {

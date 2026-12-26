@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.agent.mcp.McpClientManager;
@@ -27,6 +29,7 @@ import java.util.List;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiMcpServerServiceImpl implements IAiMcpServerService {
 

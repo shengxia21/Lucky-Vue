@@ -1,5 +1,7 @@
 package com.lucky.ai.rag;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
@@ -27,6 +29,7 @@ import java.util.List;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class EmbeddingService implements EmbeddingProvider {

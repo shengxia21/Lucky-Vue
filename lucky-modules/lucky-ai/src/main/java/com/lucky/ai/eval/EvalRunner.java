@@ -1,5 +1,7 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.lucky.ai.constant.EvalLimits;
 import com.lucky.ai.domain.AiEvalCase;
@@ -37,6 +39,7 @@ import java.util.stream.Collectors;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class EvalRunner {

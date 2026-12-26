@@ -1,5 +1,7 @@
 package com.lucky.ai.rag.retrieve;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
@@ -32,6 +34,7 @@ import java.util.stream.Collectors;
  *
  * @author lucky
  */
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class HybridRetriever {

@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.config.AiEvalExecutorConfig;
 import com.lucky.ai.domain.AiEvalDataset;
@@ -47,6 +49,7 @@ import java.util.List;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 public class AiEvalRunServiceImpl implements IAiEvalRunService {
 

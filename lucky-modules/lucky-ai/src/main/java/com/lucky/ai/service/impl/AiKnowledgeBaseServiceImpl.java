@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
@@ -39,6 +41,7 @@ import java.util.Set;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
 

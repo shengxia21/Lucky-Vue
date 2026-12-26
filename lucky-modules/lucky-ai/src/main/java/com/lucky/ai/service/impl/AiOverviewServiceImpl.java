@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.AiKnowledgeBase;
@@ -52,6 +54,7 @@ import java.util.stream.Collectors;
  * @author lucky
  */
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiOverviewServiceImpl implements IAiOverviewService {
 

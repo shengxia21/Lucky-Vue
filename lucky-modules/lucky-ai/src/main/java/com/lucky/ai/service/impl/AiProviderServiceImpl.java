@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiProvider;
 import com.lucky.ai.domain.bo.AiProviderBo;
@@ -28,6 +30,7 @@ import java.util.List;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiProviderServiceImpl implements IAiProviderService {
 

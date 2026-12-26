@@ -1,5 +1,7 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiQuota;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,7 @@ import java.util.List;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class RedisQuotaUsageStore implements QuotaUsageStore {

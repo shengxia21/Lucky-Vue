@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiResourceGrantBo;
 import com.lucky.ai.domain.bo.AiResourceGrantItemBo;
@@ -33,6 +35,7 @@ import java.util.List;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/grant")
 public class AiResourceGrantController extends BaseController {

@@ -1,5 +1,7 @@
 package com.lucky.ai.rag.index;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.lucky.ai.config.AiIndexExecutorConfig;
 import com.lucky.ai.domain.AiDocument;
@@ -39,6 +41,7 @@ import java.util.concurrent.TimeUnit;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class DocumentIndexService {

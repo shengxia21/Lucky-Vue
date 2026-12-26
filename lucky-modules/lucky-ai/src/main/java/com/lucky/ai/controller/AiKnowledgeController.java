@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiDocumentBo;
 import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
@@ -34,6 +36,7 @@ import java.util.List;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/kb")
 public class AiKnowledgeController extends BaseController {

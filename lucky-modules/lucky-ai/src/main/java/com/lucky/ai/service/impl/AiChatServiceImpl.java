@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
@@ -43,6 +45,7 @@ import java.util.Map;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiChatServiceImpl implements IAiChatService {
 

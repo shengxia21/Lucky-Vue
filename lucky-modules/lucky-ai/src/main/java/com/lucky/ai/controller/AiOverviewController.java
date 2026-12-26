@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.query.AiOverviewQuery;
 import com.lucky.ai.domain.vo.overview.AiOverviewDashboardVo;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/overview")
 public class AiOverviewController extends BaseController {

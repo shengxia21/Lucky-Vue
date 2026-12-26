@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiModelRouteBo;
 import com.lucky.ai.domain.vo.AiModelRouteVo;
@@ -27,6 +29,7 @@ import java.util.List;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/route")
 public class AiModelRouteController extends BaseController {

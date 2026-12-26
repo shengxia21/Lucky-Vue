@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.common.ai.runtime.ChatExecution;
@@ -47,6 +49,7 @@ import java.util.concurrent.RejectedExecutionException;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 public class AgentChatServiceImpl implements IAgentChatService {
 

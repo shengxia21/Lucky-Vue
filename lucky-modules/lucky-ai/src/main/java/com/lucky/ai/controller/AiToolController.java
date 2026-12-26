@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiToolBo;
 import com.lucky.ai.domain.vo.AiToolVo;
@@ -28,6 +30,7 @@ import java.util.List;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/tool")
 public class AiToolController extends BaseController {

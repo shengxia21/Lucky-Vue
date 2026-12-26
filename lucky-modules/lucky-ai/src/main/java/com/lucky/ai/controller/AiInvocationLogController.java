@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/log")
 public class AiInvocationLogController {

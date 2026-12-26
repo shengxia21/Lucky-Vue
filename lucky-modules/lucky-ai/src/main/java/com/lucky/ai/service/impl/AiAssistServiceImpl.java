@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiAssistService;
 import com.lucky.ai.api.AiScenes;
@@ -32,6 +34,7 @@ import java.util.List;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class AiAssistServiceImpl implements AiAssistService {

@@ -1,5 +1,7 @@
 package com.lucky.ai.rag;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
@@ -37,6 +39,7 @@ import java.util.Map;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class RagService {

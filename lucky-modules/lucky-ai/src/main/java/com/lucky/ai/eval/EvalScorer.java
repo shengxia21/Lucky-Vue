@@ -1,5 +1,7 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.constant.EvalLimits;
 import com.lucky.ai.domain.AiEvalCase;
 import com.lucky.common.core.utils.StringUtils;
@@ -27,6 +29,7 @@ import java.util.Locale;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 public class EvalScorer {
 

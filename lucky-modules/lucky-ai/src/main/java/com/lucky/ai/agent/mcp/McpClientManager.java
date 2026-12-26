@@ -1,5 +1,7 @@
 package com.lucky.ai.agent.mcp;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.agent.execute.GuardedToolExecutor;
 import com.lucky.ai.domain.AiMcpServer;
 import com.lucky.ai.enums.ToolRiskLevel;
@@ -35,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class McpClientManager {

@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiMcpServerBo;
 import com.lucky.ai.domain.vo.AiMcpServerVo;
@@ -29,6 +31,7 @@ import java.util.Map;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/mcp")
 public class AiMcpServerController extends BaseController {

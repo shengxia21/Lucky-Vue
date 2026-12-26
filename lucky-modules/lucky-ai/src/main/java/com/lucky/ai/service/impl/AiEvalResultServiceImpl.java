@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.vo.AiEvalResultVo;
 import com.lucky.ai.mapper.AiEvalResultMapper;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
  * @author lucky
  */
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiEvalResultServiceImpl implements IAiEvalResultService {
 

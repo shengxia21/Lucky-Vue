@@ -1,5 +1,7 @@
 package com.lucky.ai.support;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.agent.support.ToolExecutionContext;
 import com.lucky.common.ai.spi.AiCallContextPropagator;
 import org.springframework.stereotype.Component;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
  *
  * @author lucky
  */
+@ConditionalOnAiEnabled
 @Component
 public class AiThreadContextPropagator implements AiCallContextPropagator {
 

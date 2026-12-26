@@ -1,5 +1,7 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 public class EvalTaskRegistry {
 

@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
@@ -44,6 +46,7 @@ import java.util.concurrent.RejectedExecutionException;
  */
 @Slf4j
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @Service
 public class AiDocumentServiceImpl implements IAiDocumentService {
 

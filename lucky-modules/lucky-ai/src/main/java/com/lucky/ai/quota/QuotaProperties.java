@@ -1,5 +1,7 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -16,6 +18,7 @@ import java.math.BigDecimal;
  * @author lucky
  */
 @Data
+@ConditionalOnAiEnabled
 @Component
 @ConfigurationProperties(prefix = "lucky.ai.quota")
 public class QuotaProperties {

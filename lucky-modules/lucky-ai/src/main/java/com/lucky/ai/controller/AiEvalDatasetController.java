@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiEvalDatasetBo;
 import com.lucky.ai.domain.vo.AiEvalDatasetVo;
@@ -28,6 +30,7 @@ import java.util.List;
  */
 @Validated
 @RequiredArgsConstructor
+@ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/eval/dataset")
 public class AiEvalDatasetController extends BaseController {

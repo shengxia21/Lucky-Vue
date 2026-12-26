@@ -1,5 +1,7 @@
 package com.lucky.ai.agent.execute;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.agent.assemble.ToolDefinitions;
 import com.lucky.ai.agent.mcp.McpClientManager;
 import com.lucky.ai.domain.AiTool;
@@ -24,6 +26,7 @@ import org.springframework.stereotype.Service;
  *
  * @author lucky
  */
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class ToolExecutorFactory {

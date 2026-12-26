@@ -24,6 +24,7 @@ import java.util.concurrent.ThreadPoolExecutor;
  *
  * @author lucky
  */
+@ConditionalOnAiEnabled
 @Configuration
 public class AiChatExecutorConfig {
 

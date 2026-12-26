@@ -1,5 +1,7 @@
 package com.lucky.ai.support;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
@@ -26,6 +28,7 @@ import java.util.Set;
  *
  * @author lucky
  */
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class KbAccessService {

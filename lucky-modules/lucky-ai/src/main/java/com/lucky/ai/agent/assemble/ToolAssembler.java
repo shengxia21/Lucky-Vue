@@ -1,5 +1,7 @@
 package com.lucky.ai.agent.assemble;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.ai.agent.execute.GuardedToolExecutor;
 import com.lucky.ai.agent.execute.ToolExecutorFactory;
@@ -36,6 +38,7 @@ import java.util.Map;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class ToolAssembler {

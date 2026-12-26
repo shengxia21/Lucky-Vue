@@ -1,5 +1,7 @@
 package com.lucky.ai.support;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;
 import com.lucky.ai.domain.AiProvider;
@@ -32,6 +34,7 @@ import java.util.Set;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Service
 @RequiredArgsConstructor
 public class AiModelResolver {

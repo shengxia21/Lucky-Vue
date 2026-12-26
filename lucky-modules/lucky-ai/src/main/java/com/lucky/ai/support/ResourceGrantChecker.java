@@ -1,5 +1,7 @@
 package com.lucky.ai.support;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiResourceGrant;
 import com.lucky.ai.enums.GrantSubjectType;
 import com.lucky.ai.enums.ResourceGrantType;
@@ -38,6 +40,7 @@ import java.util.stream.Collectors;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class ResourceGrantChecker {

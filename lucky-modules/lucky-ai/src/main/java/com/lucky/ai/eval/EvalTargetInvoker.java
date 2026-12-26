@@ -1,5 +1,7 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.agent.support.ToolExecutionContext;
@@ -43,6 +45,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class EvalTargetInvoker {

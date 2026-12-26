@@ -1,5 +1,7 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.config.ConditionalOnAiEnabled;
+
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.mapper.AiModelMapper;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author lucky
  */
 @Slf4j
+@ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
 public class ModelPriceCache {
