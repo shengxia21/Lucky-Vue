@@ -3,6 +3,7 @@ package com.lucky.ai.rag;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
+import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.support.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
@@ -78,9 +79,18 @@ public class EmbeddingService implements EmbeddingProvider {
     private AiCallContext currentContext() {
         AiCallContext current = AiCallContextHolder.get();
         if (current != null) {
-            return AiCallContext.of(current.traceId(), SCENE, current.userId(), current.deptId());
+            return AiCallContext.of(current.traceId(), embeddingScene(current.scene()),
+                current.userId(), current.deptId());
         }
         return AiCallContext.of(IdUtil.fastSimpleUUID(), SCENE);
+    }
+
+    /**
+     * 向量化场景：上游是评测流量（scene 带 eval: 前缀）时保留评测标记，
+     * 否则评测检索的向量化调用会被当成生产流量计入配额与生产概览统计。
+     */
+    private String embeddingScene(String upstreamScene) {
+        return AiScenes.isEval(upstreamScene) ? AiScenes.evalScene(SCENE) : SCENE;
     }
 
 }
