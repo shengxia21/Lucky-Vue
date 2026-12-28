@@ -4,6 +4,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.mcp.McpClientManager;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,7 @@ public class AiCacheInvalidator implements DisposableBean {
     private final ModelPriceCache modelPriceCache;
     private final AgentRuntime agentRuntime;
     private final McpClientManager mcpClientManager;
+    private final AiModelResolver modelResolver;
 
     private RTopic topic;
 
@@ -184,6 +186,7 @@ public class AiCacheInvalidator implements DisposableBean {
     private void clearModelCaches() {
         chatModelFactory.evictAll();
         modelPriceCache.evictAll();
+        modelResolver.evictAll();
         agentRuntime.invalidateAll();
     }
 

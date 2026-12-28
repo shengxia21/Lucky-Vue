@@ -34,6 +34,27 @@ public record ModelConfig(
 ) {
 
     /**
+     * 按数据库配置组装典型模型配置：未指定超时与请求日志时使用全局默认
+     * <p>
+     * 用工厂方法代替末尾传 {@code null, false} 的位置参数构造，避免参数顺序看错或后续新增字段时错位。
+     *
+     * @param modelId      模型主键
+     * @param providerId   厂商标识
+     * @param providerCode 厂商编码
+     * @param baseUrl      接口地址
+     * @param apiKey       访问密钥
+     * @param modelKey     厂商模型标识
+     * @param temperature  采样温度，可为空
+     * @param maxTokens    最大输出 Token，可为空
+     * @return 模型配置
+     */
+    public static ModelConfig of(Long modelId, Long providerId, String providerCode, String baseUrl,
+                                 String apiKey, String modelKey, Double temperature, Integer maxTokens) {
+        return new ModelConfig(modelId, providerId, providerCode, baseUrl, apiKey, modelKey,
+            temperature, maxTokens, null, false);
+    }
+
+    /**
      * 实例缓存键
      * <p>
      * 覆盖构建模型实例时会用到的全部运行参数：连接信息、密钥、采样温度、最大输出 Token、

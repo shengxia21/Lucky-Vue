@@ -2,6 +2,7 @@ package com.lucky.ai.cache;
 
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.mcp.McpClientManager;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -49,6 +50,8 @@ class AiCacheInvalidatorTest {
     private AgentRuntime agentRuntime;
     @Mock
     private McpClientManager mcpClientManager;
+    @Mock
+    private AiModelResolver modelResolver;
 
     private AiCacheInvalidator invalidator;
 
@@ -58,7 +61,7 @@ class AiCacheInvalidatorTest {
             .thenReturn(topic);
         lenient().when(topic.addListener(eq(String.class), any())).thenReturn(1);
         invalidator = new AiCacheInvalidator(redissonClient, chatModelFactory, modelPriceCache,
-            agentRuntime, mcpClientManager);
+            agentRuntime, mcpClientManager, modelResolver);
         invalidator.init();
     }
 
@@ -79,6 +82,7 @@ class AiCacheInvalidatorTest {
 
         verify(chatModelFactory).evictAll();
         verify(modelPriceCache).evictAll();
+        verify(modelResolver).evictAll();
         verify(agentRuntime).invalidateAll();
         verify(topic).publish("MODELS");
     }
@@ -138,6 +142,7 @@ class AiCacheInvalidatorTest {
         invalidator.apply("MODELS");
         verify(chatModelFactory).evictAll();
         verify(modelPriceCache).evictAll();
+        verify(modelResolver).evictAll();
         verify(agentRuntime).invalidateAll();
 
         invalidator.apply("ROUTES");

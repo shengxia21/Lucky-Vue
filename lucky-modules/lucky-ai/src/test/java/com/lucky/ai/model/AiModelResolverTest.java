@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,6 +34,8 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -171,6 +174,66 @@ class AiModelResolverTest {
         assertThatThrownBy(() -> resolver.resolveChain("chat"))
             .isInstanceOf(ServiceException.class)
             .hasMessageContaining("没有可用模型");
+    }
+
+    @Test
+    @DisplayName("主模型与备用模型重复配置同一个模型时去重，降级链不重复尝试")
+    void deduplicatesModelIdsInChain() {
+        AiModelRoute route = new AiModelRoute();
+        route.setPrimaryModelId(1L);
+        route.setFallbackModelIds("1,2,1");
+        route.setStatus("0");
+        when(routeMapper.selectByScene(anyString())).thenReturn(route);
+        mockModel(1L, "deepseek-flash");
+        mockModel(2L, "qwen3.8-flash");
+        when(providerMapper.selectById(any())).thenReturn(enabledProvider());
+        when(apiKeyMapper.selectEnabledByProviderId(anyLong())).thenReturn(validKey());
+
+        List<ModelConfig> chain = resolver.resolveChain("chat");
+
+        assertThat(chain).extracting(ModelConfig::modelId).containsExactly(1L, 2L);
+    }
+
+    @Test
+    @DisplayName("模型配置短缓存：重复解析只查一次库，清空缓存后重新加载")
+    void cachesModelConfigUntilEvicted() {
+        when(modelMapper.selectById(1L)).thenReturn(model(1L, "deepseek-flash"));
+        when(providerMapper.selectById(any())).thenReturn(enabledProvider());
+        when(apiKeyMapper.selectEnabledByProviderId(anyLong())).thenReturn(validKey());
+
+        ModelConfig first = resolver.buildConfig(1L);
+        ModelConfig second = resolver.buildConfig(1L);
+
+        assertThat(second).isSameAs(first);
+        verify(modelMapper, times(1)).selectById(1L);
+        verify(apiKeyMapper, times(1)).selectEnabledByProviderId(10L);
+
+        resolver.evictAll();
+        resolver.buildConfig(1L);
+
+        verify(modelMapper, times(2)).selectById(1L);
+    }
+
+    @Test
+    @DisplayName("模型配置缓存过期后重新查库")
+    void reloadsModelConfigAfterTtlExpires() {
+        AtomicLong clock = new AtomicLong(1_000L);
+        AiModelResolver expiring = new AiModelResolver(providerMapper, modelMapper, apiKeyMapper, routeMapper,
+            resourceGrantChecker) {
+            @Override
+            protected long currentTimeMillis() {
+                return clock.get();
+            }
+        };
+        when(modelMapper.selectById(1L)).thenReturn(model(1L, "deepseek-flash"));
+        when(providerMapper.selectById(any())).thenReturn(enabledProvider());
+        when(apiKeyMapper.selectEnabledByProviderId(anyLong())).thenReturn(validKey());
+
+        expiring.buildConfig(1L);
+        clock.addAndGet(60_001L);
+        expiring.buildConfig(1L);
+
+        verify(modelMapper, times(2)).selectById(1L);
     }
 
     private void mockModel(Long modelId, String modelKey) {
