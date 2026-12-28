@@ -81,11 +81,16 @@ public class GuardedToolExecutor implements ToolExecutor {
                     + "」属于高风险操作，需人工审批，评测中不执行。";
             }
             Long invocationId = savePending(request);
+            if (invocationId == null) {
+                // 审批单写入失败时不能把占位单号回给模型与前端，明确告知操作未提交
+                return "[审批单创建失败] 工具「" + nullSafe(toolName)
+                    + "」属于高风险操作，但审批单创建失败，本次操作未提交，请告知用户稍后重试或联系管理员。";
+            }
             ToolExecutionContext.emit(ToolEventTypes.APPROVAL, toolCode, Map.of(
                 "invocationId", invocationId,
                 "toolName", nullSafe(toolName)
             ));
-            return "[需人工确认] 工具「" + toolName + "」属于高风险操作，已提交审批（单号 "
+            return "[需人工确认] 工具「" + nullSafe(toolName) + "」属于高风险操作，已提交审批（单号 "
                 + invocationId + "）。请不要假设执行结果，在回复中告知用户：操作已提交，等待管理员审批后执行。";
         }
 
@@ -129,10 +134,13 @@ public class GuardedToolExecutor implements ToolExecutor {
         invocation.setCreateTime(LocalDateTime.now());
         fillRequester(invocation);
         try {
-            invocationMapper.insert(invocation);
+            if (invocationMapper.insert(invocation) <= 0) {
+                log.error("审批单写入未生效，放弃本次高风险调用 tool={}", toolCode);
+                return null;
+            }
         } catch (Exception e) {
-            log.error("审批单写入失败，按拒绝处理 tool={}", toolCode, e);
-            return -1L;
+            log.error("审批单写入失败，放弃本次高风险调用 tool={}", toolCode, e);
+            return null;
         }
         return invocation.getInvocationId();
     }

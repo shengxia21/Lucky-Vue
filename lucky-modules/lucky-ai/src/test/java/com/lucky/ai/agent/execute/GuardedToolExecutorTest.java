@@ -1,6 +1,7 @@
 package com.lucky.ai.agent.execute;
 
 import com.lucky.ai.context.ToolExecutionContext;
+import com.lucky.common.ai.event.ToolEventTypes;
 import com.lucky.ai.domain.AiToolInvocation;
 import com.lucky.ai.enums.ToolRiskLevel;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
@@ -15,6 +16,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,6 +115,23 @@ class GuardedToolExecutorTest {
         verify(invocationMapper).insert(captor.capture());
         assertThat(captor.getValue().getCreateBy()).isNull();
         assertThat(captor.getValue().getCreateDept()).isNull();
+    }
+
+    @Test
+    @DisplayName("高风险工具审批单写入失败：不下发审批事件，也不把无效单号回给模型")
+    void approvalInsertFailureDoesNotExposeFakeInvocationId() {
+        when(invocationMapper.insert(any(AiToolInvocation.class))).thenThrow(new RuntimeException("db down"));
+        GuardedToolExecutor executor = new GuardedToolExecutor("refund_order", "退款", delegate,
+            ToolRiskLevel.HIGH, invocationMapper);
+        List<ToolExecutionContext.ToolEvent> events = new ArrayList<>();
+        ToolExecutionContext.set(new ToolExecutionContext.Context(
+            "trace-1", 1L, "order-assistant", events::add));
+
+        String result = executor.execute(request(), null);
+
+        assertThat(result).contains("审批单创建失败").contains("未提交").doesNotContain("-1");
+        assertThat(events).extracting(ToolExecutionContext.ToolEvent::type).containsExactly(ToolEventTypes.CALL);
+        verify(delegate, never()).execute(any(), any());
     }
 
     private GuardedToolExecutor executor() {
