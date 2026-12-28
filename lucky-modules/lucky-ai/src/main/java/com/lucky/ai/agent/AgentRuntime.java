@@ -4,6 +4,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
+import com.lucky.ai.cache.TtlLruCache;
 import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.common.ai.runtime.FailoverStreamingChatModel;
 import com.lucky.common.ai.runtime.MeteredStreamingChatModel;
@@ -40,7 +41,6 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 智能体运行时
@@ -60,6 +60,11 @@ public class AgentRuntime {
     private static final int DEFAULT_MAX_STEPS = 5;
     private static final int RETRIEVE_TOP_K = 5;
 
+    /**
+     * 装配缓存有效期（毫秒）：配置变更会广播失效，这里兜底广播丢失后旧装配不会长期驻留
+     */
+    private static final long ASSISTANT_CACHE_TTL_MILLIS = 10 * 60_000L;
+
     private final AiModelResolver modelResolver;
     private final ChatModelFactory chatModelFactory;
     private final AiGateway aiGateway;
@@ -68,7 +73,11 @@ public class AgentRuntime {
     private final HybridRetriever hybridRetriever;
     private final List<AiCallContextPropagator> contextPropagators;
 
-    private final Map<String, AgentAssistant> cache = new ConcurrentHashMap<>();
+    /**
+     * 装配缓存：上限 100，超过后按 LRU 淘汰最久未用的装配结果；带 TTL 兜底配置失效广播丢失
+     */
+    private final TtlLruCache<String, AgentAssistant> cache =
+        new TtlLruCache<>(CACHE_LIMIT, ASSISTANT_CACHE_TTL_MILLIS);
 
     /**
      * 获取（或装配）智能体
@@ -76,24 +85,14 @@ public class AgentRuntime {
      * @param agent 智能体配置
      */
     public AgentAssistant resolve(AiAgent agent) {
-        String key = cacheKey(agent);
-        AgentAssistant cached = cache.get(key);
-        if (cached != null) {
-            return cached;
-        }
-        if (cache.size() >= CACHE_LIMIT) {
-            cache.clear();
-        }
-        AgentAssistant built = build(agent);
-        cache.put(key, built);
-        return built;
+        return cache.getOrLoad(cacheKey(agent), () -> build(agent));
     }
 
     /**
      * 配置变更后清理该智能体的缓存
      */
     public void invalidate(Long agentId) {
-        cache.keySet().removeIf(key -> key.startsWith(agentId + ":"));
+        cache.invalidateIf(key -> key.startsWith(agentId + ":"));
     }
 
     public void invalidateAll() {

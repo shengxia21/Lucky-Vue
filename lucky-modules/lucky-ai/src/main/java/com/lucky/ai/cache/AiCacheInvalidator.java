@@ -38,17 +38,14 @@ public class AiCacheInvalidator implements DisposableBean {
      */
     public static final String TOPIC = "ai:cache:invalidate";
 
-    private static final String MSG_MODELS = "MODELS";
-
-    private static final String MSG_ROUTES = "ROUTES";
-
-    private static final String MSG_TOOLS = "TOOLS";
-
-    private static final String MSG_AGENT_RUNTIME = "AGENTS";
-
-    private static final String MSG_AGENT_PREFIX = "AGENT:";
-
-    private static final String MSG_MCP_PREFIX = "MCP:";
+    /**
+     * 缓存失效消息类型
+     * <p>
+     * 无参数消息直接用类型名，带参数消息在类型名后追加 {@code :参数}，如 {@code AGENT:7}、{@code MCP:5}。
+     */
+    private enum MessageType {
+        MODELS, ROUTES, TOOLS, AGENTS, AGENT, MCP
+    }
 
     private final RedissonClient redissonClient;
     private final ChatModelFactory chatModelFactory;
@@ -76,7 +73,7 @@ public class AiCacheInvalidator implements DisposableBean {
      */
     public void invalidateModels() {
         clearModelCaches();
-        publish(MSG_MODELS);
+        publish(MessageType.MODELS.name());
     }
 
     /**
@@ -84,7 +81,7 @@ public class AiCacheInvalidator implements DisposableBean {
      */
     public void invalidateRoutes() {
         agentRuntime.invalidateAll();
-        publish(MSG_ROUTES);
+        publish(MessageType.ROUTES.name());
     }
 
     /**
@@ -92,7 +89,7 @@ public class AiCacheInvalidator implements DisposableBean {
      */
     public void invalidateTools() {
         agentRuntime.invalidateAll();
-        publish(MSG_TOOLS);
+        publish(MessageType.TOOLS.name());
     }
 
     /**
@@ -100,7 +97,7 @@ public class AiCacheInvalidator implements DisposableBean {
      */
     public void invalidateAgentRuntime() {
         agentRuntime.invalidateAll();
-        publish(MSG_AGENT_RUNTIME);
+        publish(MessageType.AGENTS.name());
     }
 
     /**
@@ -113,7 +110,7 @@ public class AiCacheInvalidator implements DisposableBean {
             return;
         }
         agentRuntime.invalidate(agentId);
-        publish(MSG_AGENT_PREFIX + agentId);
+        publish(MessageType.AGENT.name() + ":" + agentId);
     }
 
     /**
@@ -131,7 +128,7 @@ public class AiCacheInvalidator implements DisposableBean {
                 continue;
             }
             mcpClientManager.invalidate(serverId);
-            publish(MSG_MCP_PREFIX + serverId);
+            publish(MessageType.MCP.name() + ":" + serverId);
             changed = true;
         }
         if (changed) {
@@ -146,30 +143,33 @@ public class AiCacheInvalidator implements DisposableBean {
         if (message == null || message.isBlank()) {
             return;
         }
-        if (MSG_MODELS.equals(message)) {
-            clearModelCaches();
+        int separator = message.indexOf(':');
+        String typeName = separator >= 0 ? message.substring(0, separator) : message;
+        String argument = separator >= 0 ? message.substring(separator + 1) : null;
+        MessageType type;
+        try {
+            type = MessageType.valueOf(typeName);
+        } catch (IllegalArgumentException e) {
+            log.debug("忽略未知的 AI 缓存失效消息: {}", message);
             return;
         }
-        if (MSG_ROUTES.equals(message) || MSG_TOOLS.equals(message) || MSG_AGENT_RUNTIME.equals(message)) {
-            agentRuntime.invalidateAll();
-            return;
-        }
-        if (message.startsWith(MSG_AGENT_PREFIX)) {
-            Long agentId = parseId(message.substring(MSG_AGENT_PREFIX.length()));
-            if (agentId != null) {
-                agentRuntime.invalidate(agentId);
+        switch (type) {
+            case MODELS -> clearModelCaches();
+            case ROUTES, TOOLS, AGENTS -> agentRuntime.invalidateAll();
+            case AGENT -> {
+                Long agentId = parseId(argument);
+                if (agentId != null) {
+                    agentRuntime.invalidate(agentId);
+                }
             }
-            return;
-        }
-        if (message.startsWith(MSG_MCP_PREFIX)) {
-            Long serverId = parseId(message.substring(MSG_MCP_PREFIX.length()));
-            if (serverId != null) {
-                mcpClientManager.invalidate(serverId);
-                agentRuntime.invalidateAll();
+            case MCP -> {
+                Long serverId = parseId(argument);
+                if (serverId != null) {
+                    mcpClientManager.invalidate(serverId);
+                    agentRuntime.invalidateAll();
+                }
             }
-            return;
         }
-        log.debug("忽略未知的 AI 缓存失效消息: {}", message);
     }
 
     @Override
@@ -198,7 +198,9 @@ public class AiCacheInvalidator implements DisposableBean {
         try {
             topic.publish(message);
         } catch (Exception e) {
-            log.warn("AI 缓存失效广播失败，其他节点可能延迟感知 message={} reason={}", message, e.getMessage());
+            // 本节点缓存已清理；其它节点依赖本地缓存 TTL 兜底，最迟一个 TTL 周期后生效
+            log.warn("AI 缓存失效广播失败，其他节点将依赖本地缓存过期后生效 message={} reason={}",
+                message, e.getMessage());
         }
     }
 

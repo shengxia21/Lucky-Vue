@@ -10,15 +10,15 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 模型计价
  * <p>
  * 单价按千 Token 配在 {@code ai_model} 上，调用频次高、价格变动少，因此按模型ID缓存。
  * 缓存带来的代价是「调价要能立刻生效」：模型配置变更时必须调用 {@link #evictAll()}，
- * 否则成本会一直按旧价累计，直到缓存被填满或应用重启——这种偏差不会报错，只会让账单悄悄错掉。
+ * 否则成本会一直按旧价累计，直到缓存条目过期或应用重启——这种偏差不会报错，只会让账单悄悄错掉。
+ * <p>
+ * 缓存采用带 TTL 的 LRU：配置变更的广播失效是主路径，TTL 兜底广播丢失后最迟一个周期内自愈。
  * <p>
  * 计价口径：输入、输出分别按各自的千 Token 单价计算后相加，结果保留 6 位小数（元）。
  * 未配置单价或模型不存在时按 0 处理，不让计费异常影响调用主流程。
@@ -38,11 +38,17 @@ public class ModelPriceCache {
 
     private static final int CACHE_LIMIT = 200;
 
+    /**
+     * 单价缓存有效期（毫秒）：模型配置变更会广播失效，这里兜底广播丢失的情况
+     */
+    private static final long PRICE_CACHE_TTL_MILLIS = 5 * 60_000L;
+
     private static final int COST_SCALE = 6;
 
     private final AiModelMapper modelMapper;
 
-    private final Map<Long, ModelPrice> cache = new ConcurrentHashMap<>();
+    private final TtlLruCache<Long, ModelPrice> cache =
+        new TtlLruCache<>(CACHE_LIMIT, PRICE_CACHE_TTL_MILLIS);
 
     /**
      * 计算一次调用的成本
@@ -81,7 +87,7 @@ public class ModelPriceCache {
      */
     public void evict(Long modelId) {
         if (modelId != null) {
-            cache.remove(modelId);
+            cache.invalidate(modelId);
         }
     }
 
@@ -92,23 +98,18 @@ public class ModelPriceCache {
         if (modelId == null) {
             return null;
         }
-        ModelPrice cached = cache.get(modelId);
-        if (cached != null) {
-            return cached;
-        }
+        return cache.getOrLoad(modelId, () -> loadPrice(modelId));
+    }
+
+    private ModelPrice loadPrice(Long modelId) {
         AiModel model = modelMapper.selectById(modelId);
         if (model == null) {
             return null;
         }
-        ModelPrice price = new ModelPrice(
+        return new ModelPrice(
             model.getInputPrice() == null ? BigDecimal.ZERO : model.getInputPrice(),
             model.getOutputPrice() == null ? BigDecimal.ZERO : model.getOutputPrice()
         );
-        if (cache.size() >= CACHE_LIMIT) {
-            cache.clear();
-        }
-        cache.put(modelId, price);
-        return price;
     }
 
     /**
