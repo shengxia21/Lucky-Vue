@@ -37,6 +37,19 @@ class QuotaGuardTest {
     }
 
     @Test
+    @DisplayName("成功回执不按链路释放预扣，避免误删同一链路后续调用的预扣")
+    void successDoesNotReleaseReservation() {
+        QuotaGuard guard = new QuotaGuard(quotaService);
+        AiCallContext context = AiCallContext.of("trace-1", "chat", 9L, 3L);
+
+        guard.beforeCall(context);
+        guard.afterCall(context, true);
+
+        verify(quotaService).assertAvailable(9L, 3L, "trace-1");
+        verify(quotaService, never()).release(any());
+    }
+
+    @Test
     @DisplayName("上下文缺失：至少校验全局配额，且不触发按链路的释放")
     void handlesMissingContext() {
         QuotaGuard guard = new QuotaGuard(quotaService);

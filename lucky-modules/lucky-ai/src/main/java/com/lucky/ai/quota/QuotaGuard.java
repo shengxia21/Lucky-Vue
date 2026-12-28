@@ -42,7 +42,12 @@ public class QuotaGuard implements AiCallGuard {
 
     @Override
     public void afterCall(AiCallContext context, boolean success) {
-        // 成功的调用已由用量采集按实际用量结算并清除预扣；这里兜底释放失败、取消或异常路径的预扣
+        if (success) {
+            // 成功调用已由用量采集按实际用量结算并清除预扣；
+            // 这里再按 traceId 释放，会把同一链路上后续调用（如智能体下一轮）的预扣一并删掉
+            return;
+        }
+        // 失败、取消或异常路径兜底释放预扣
         if (context == null || AiScenes.isEval(context.scene())) {
             return;
         }

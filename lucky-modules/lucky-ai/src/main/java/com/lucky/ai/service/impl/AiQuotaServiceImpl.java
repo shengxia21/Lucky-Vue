@@ -256,6 +256,8 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     public void accumulate(QuotaUsage usage) {
         long totalTokens = usage.totalTokens();
         if (totalTokens <= 0) {
+            // 成功调用但厂商未返回用量时仍要结算预扣，否则预扣会一直挂到过期才释放
+            settleZeroUsage(usage);
             return;
         }
         BigDecimal cost = modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens());
@@ -281,6 +283,23 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
     }
 
     // ------------------------------------------------------------------ 私有方法
+
+    /**
+     * 零用量成功调用的预扣结算：不累加数据库用量，只把调用前的预扣归零并清除
+     */
+    private void settleZeroUsage(QuotaUsage usage) {
+        if (StringUtils.isBlank(usage.traceId())) {
+            return;
+        }
+        for (AiQuota quota : matchedQuotas(usage.userId(), usage.deptId())) {
+            try {
+                quotaUsageStore.settle(usage.traceId(), quota, 0L, 0L, ttlSeconds(quota));
+            } catch (Exception e) {
+                log.warn("零用量调用的预扣结算失败，实时计数将在周期重置后恢复一致 traceId={} quotaId={}",
+                    usage.traceId(), quota.getQuotaId(), e);
+            }
+        }
+    }
 
     /**
      * 匹配命中的配额，顺序为「用户 → 部门 → 全局」，结果短 TTL 缓存

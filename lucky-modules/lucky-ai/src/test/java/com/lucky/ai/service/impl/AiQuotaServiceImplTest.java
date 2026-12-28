@@ -126,6 +126,17 @@ class AiQuotaServiceImplTest {
     }
 
     @Test
+    @DisplayName("成功调用但用量为 0：只结算清除预扣，不写数据库用量")
+    void settlesReservationWhenSuccessfulButZeroTokens() {
+        mockQuotas(userQuota(100L, 0L, futureReset()), null, null);
+
+        quotaService.accumulate(new QuotaUsage(USER_ID, DEPT_ID, 1L, 0, 0, "trace-zero"));
+
+        verify(quotaMapper, never()).accumulate(anyLong(), anyLong(), any());
+        verify(quotaUsageStore).settle(eq("trace-zero"), any(AiQuota.class), eq(0L), eq(0L), anyLong());
+    }
+
+    @Test
     @DisplayName("累加：用户、部门、全局三层同时记账，金额按单价计算")
     void accumulatesAcrossThreeLevels() {
         mockQuotas(userQuota(100L, 10L, futureReset()), deptQuota(200L, 10L, futureReset()),
