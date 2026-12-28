@@ -31,7 +31,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -69,6 +68,11 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         "log", allowedContentTypes(Set.of("text/plain", "text/x-log"))
     );
 
+    /**
+     * 单文件大小上限，与 {@code spring.servlet.multipart.max-file-size} 保持一致
+     */
+    private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
+
     private final AiDocumentMapper documentMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
     private final DocumentStorage documentStorage;
@@ -103,6 +107,10 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         if (fileName == null || fileName.isBlank()) {
             throw new ServiceException("文件名不能为空");
         }
+        if (file.getSize() > MAX_FILE_SIZE_BYTES) {
+            throw new ServiceException("文件大小不能超过 " + (MAX_FILE_SIZE_BYTES / 1024 / 1024)
+                + "MB，请压缩后重新上传");
+        }
         String ext = extension(fileName);
         validateFileType(ext, file.getContentType());
 
@@ -120,12 +128,29 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             String path = documentStorage.save(document.getDocId(), fileName, file.getBytes());
             document.setStoragePath(path);
             documentMapper.updateById(document);
-        } catch (IOException e) {
+        } catch (Exception e) {
+            // 文件落盘或回写路径失败时补偿删除刚插入的文档行，
+            // 避免残留永远「待解析」、又没有存储路径可重试的孤儿记录
+            deleteUploadedRow(document.getDocId());
+            if (e instanceof ServiceException serviceException) {
+                throw serviceException;
+            }
             throw new ServiceException("文件读取失败：" + e.getMessage());
         }
 
         submitIndex(document.getDocId());
         return true;
+    }
+
+    /**
+     * 上传失败后清理已插入的文档行；清理失败只记日志，保留原始异常向上抛出
+     */
+    private void deleteUploadedRow(Long docId) {
+        try {
+            documentMapper.deleteById(docId);
+        } catch (Exception e) {
+            log.error("上传失败后清理文档记录失败 docId={}", docId, e);
+        }
     }
 
     @Override

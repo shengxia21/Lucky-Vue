@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -135,6 +136,45 @@ class AiDocumentServiceImplTest {
 
         verify(documentMapper, org.mockito.Mockito.never()).insert(any(AiDocument.class));
         verify(documentStorage, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("上传超限文件：超过单文件上限时同步拒绝，不落库也不保存文件")
+    void uploadRejectsOversizedFile() {
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.isEmpty()).thenReturn(false);
+        when(file.getOriginalFilename()).thenReturn("big.txt");
+        when(file.getSize()).thenReturn(10L * 1024 * 1024 + 1);
+
+        assertThatThrownBy(() -> documentService.upload(KB_ID, file))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("文件大小不能超过");
+
+        verify(documentMapper, org.mockito.Mockito.never()).insert(any(AiDocument.class));
+        verify(documentStorage, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("上传保存文件失败：补偿删除已插入的文档行，不留待解析孤儿记录")
+    void uploadCleansUpRowWhenFileSaveFails() {
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        when(documentMapper.insert(any(AiDocument.class))).thenAnswer(invocation -> {
+            AiDocument document = invocation.getArgument(0);
+            document.setDocId(DOC_ID);
+            return 1;
+        });
+        byte[] content = "退款需在七日内申请".getBytes(StandardCharsets.UTF_8);
+        when(documentStorage.save(eq(DOC_ID), eq("售后政策.md"), eq(content)))
+            .thenThrow(new ServiceException("文档保存失败：磁盘已满"));
+        MultipartFile file = new MockMultipartFile("file", "售后政策.md", "text/markdown", content);
+
+        assertThatThrownBy(() -> documentService.upload(KB_ID, file))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("文档保存失败");
+
+        verify(documentMapper).deleteById(DOC_ID);
+        verify(documentIndexService, org.mockito.Mockito.never()).indexAsync(any(), any());
     }
 
     @Test
