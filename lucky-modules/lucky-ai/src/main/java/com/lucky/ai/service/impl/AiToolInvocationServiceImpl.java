@@ -17,6 +17,7 @@ import com.lucky.ai.mapper.AiToolMapper;
 import com.lucky.ai.service.IAiToolInvocationService;
 import com.lucky.ai.support.AuditFields;
 import com.lucky.ai.support.RowFillers;
+import com.lucky.ai.cache.TtlLruCache;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
@@ -70,6 +71,20 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
      * 回收残留记录时写入的原因
      */
     private static final String STALE_APPROVED_MSG = "执行已中断（进程重启或任务丢失），系统已自动回收，请重新发起";
+
+    /**
+     * 涉及智能体的ID集合缓存有效期（毫秒）：列表按智能体授权收窄时高频使用，
+     * 仅用于可见范围收敛，短 TTL 缓存兼顾查询开销与新增审批单的可见延迟
+     */
+    private static final long INVOLVED_AGENTS_CACHE_TTL_MILLIS = 30_000L;
+
+    private static final String INVOLVED_AGENTS_CACHE_KEY = "involved";
+
+    /**
+     * 参与过审批的智能体ID缓存，避免每次列表请求都对调用记录表分组扫描
+     */
+    private final TtlLruCache<String, Set<Long>> involvedAgentIdsCache =
+        new TtlLruCache<>(1, INVOLVED_AGENTS_CACHE_TTL_MILLIS);
 
     private final AiToolInvocationMapper invocationMapper;
     private final AiToolMapper toolMapper;
@@ -166,7 +181,9 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
         if (context.superAdmin() || context.userId() == null) {
             return null;
         }
-        return resourceGrantChecker.filterAccessible(ResourceGrantType.AGENT, invocationMapper.selectInvolvedAgentIds());
+        Set<Long> involved = involvedAgentIdsCache.getOrLoad(INVOLVED_AGENTS_CACHE_KEY,
+            invocationMapper::selectInvolvedAgentIds);
+        return resourceGrantChecker.filterAccessible(ResourceGrantType.AGENT, involved == null ? Set.of() : involved);
     }
 
     /**
