@@ -10,10 +10,10 @@ import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
-import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.common.core.exception.ServiceException;
@@ -81,12 +81,9 @@ public class RagService {
      */
     public RagAnswer ask(RagAskBo request, AiCallContext callContext) {
         List<RetrievedChunk> chunks;
-        AiCallContextHolder.set(callContext);
-        try {
+        try (AiExecutionScope ignored = AiExecutionScope.open(callContext)) {
             chunks = hybridRetriever.retrieve(
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
-        } finally {
-            AiCallContextHolder.clear();
         }
         if (chunks.isEmpty()) {
             return new RagAnswer("根据现有资料无法回答该问题。", List.of());
@@ -123,8 +120,7 @@ public class RagService {
         List<RetrievedChunk> chunks;
         List<ModelConfig> chain;
         // 检索阶段的向量化与本次问答共用 traceId，并带上请求用户
-        AiCallContextHolder.set(callContext);
-        try {
+        try (AiExecutionScope ignored = AiExecutionScope.open(callContext)) {
             chunks = hybridRetriever.retrieve(
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
             chain = resolveChain(request.getScene());
@@ -132,8 +128,6 @@ public class RagService {
             sendError(emitter, e, execution);
             emitter.complete();
             return emitter;
-        } finally {
-            AiCallContextHolder.clear();
         }
 
         send(emitter, SseEvents.REFERENCES, chunks, execution);
@@ -194,12 +188,9 @@ public class RagService {
         int size = topK == null || topK <= 0 ? DEFAULT_TOP_K : Math.min(topK, 20);
         // 检索测试也会触发向量化，绑定上下文才能把用量记到当前用户名下
         AiUserContext user = AiUserContext.capture();
-        AiCallContextHolder.set(AiCallContext.of(
-            IdUtil.fastSimpleUUID(), AiScenes.RAG, user.userId(), user.deptId()));
-        try {
+        try (AiExecutionScope ignored = AiExecutionScope.open(AiCallContext.of(
+            IdUtil.fastSimpleUUID(), AiScenes.RAG, user.userId(), user.deptId()))) {
             return hybridRetriever.retrieve(query, size, kbId);
-        } finally {
-            AiCallContextHolder.clear();
         }
     }
 

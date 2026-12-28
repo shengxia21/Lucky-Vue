@@ -3,6 +3,7 @@ package com.lucky.ai.eval;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.ai.domain.AiEvalCase;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.AiEvalResult;
@@ -13,7 +14,6 @@ import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalResultMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
 import com.lucky.ai.mapper.AiDocumentMapper;
-import com.lucky.ai.context.EvalExecutionMarker;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
@@ -97,11 +97,8 @@ public class EvalRunner {
                 long startAt = System.currentTimeMillis();
                 EvalAnswer answer;
                 // 评测期间屏蔽人工审批，避免往审批中心堆积无人处理的单据
-                EvalExecutionMarker.mark();
-                try {
+                try (AiExecutionScope ignored = AiExecutionScope.openEval()) {
                     answer = targetInvoker.invoke(dataset, evalCase.getQuestion());
-                } finally {
-                    EvalExecutionMarker.clear();
                 }
                 long latency = System.currentTimeMillis() - startAt;
                 EvalScore score = evalScorer.score(evalCase, answer);

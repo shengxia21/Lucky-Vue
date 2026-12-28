@@ -9,6 +9,7 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +36,11 @@ class FailoverStreamingChatModelTest {
 
     private static final ModelConfig PRIMARY = config(1L, "primary-model");
     private static final ModelConfig BACKUP = config(2L, "backup-model");
+
+    @AfterEach
+    void clearExecution() {
+        ChatExecutionHolder.clear();
+    }
 
     @Test
     @DisplayName("主模型未输出内容即失败：自动切换备用模型并完成输出")
@@ -144,6 +150,91 @@ class FailoverStreamingChatModelTest {
             .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new FailoverStreamingChatModel(null, List.of(emitting("x"))))
             .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("已取消：不尝试任何模型，直接回调取消原因")
+    void skipsAllModelsWhenCancelled() {
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        AtomicBoolean primaryCalled = new AtomicBoolean(false);
+        ChatExecution execution = new ChatExecution();
+        execution.cancel();
+        ChatExecutionHolder.set(execution);
+        StreamingChatModel primary = new StreamingChatModel() {
+            @Override
+            public void chat(ChatRequest request, ChatRequestOptions options, StreamingChatResponseHandler h) {
+                primaryCalled.set(true);
+            }
+        };
+
+        FailoverStreamingChatModel model = new FailoverStreamingChatModel(List.of(PRIMARY, BACKUP),
+            List.of(primary, emitting("from-backup")));
+        model.chat(request(), handler);
+
+        assertThat(primaryCalled).isFalse();
+        verify(handler).onError(any());
+        verify(handler, never()).onCompleteResponse(any());
+    }
+
+    @Test
+    @DisplayName("输出期间被取消：不再转发增量，也不切换备用模型")
+    void stopsFallbackWhenCancelledMidStream() {
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        AtomicBoolean backupCalled = new AtomicBoolean(false);
+        ChatExecution execution = new ChatExecution();
+        ChatExecutionHolder.set(execution);
+        StreamingChatModel primary = new StreamingChatModel() {
+            @Override
+            public void chat(ChatRequest request, ChatRequestOptions options, StreamingChatResponseHandler h) {
+                h.onPartialResponse("partial");
+                execution.cancel();
+                h.onPartialResponse("late");
+                h.onError(new RuntimeException("connection reset"));
+            }
+        };
+        StreamingChatModel backup = new StreamingChatModel() {
+            @Override
+            public void chat(ChatRequest request, ChatRequestOptions options, StreamingChatResponseHandler h) {
+                backupCalled.set(true);
+            }
+        };
+
+        FailoverStreamingChatModel model = new FailoverStreamingChatModel(List.of(PRIMARY, BACKUP),
+            List.of(primary, backup));
+        model.chat(request(), handler);
+
+        assertThat(backupCalled).isFalse();
+        verify(handler).onPartialResponse("partial");
+        verify(handler, never()).onPartialResponse("late");
+        verify(handler).onError(any(RuntimeException.class));
+    }
+
+    @Test
+    @DisplayName("模型先完成再回调错误：不重复回调，也不触发降级")
+    void ignoresErrorAfterCompletion() {
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        AtomicBoolean backupCalled = new AtomicBoolean(false);
+        StreamingChatModel primary = new StreamingChatModel() {
+            @Override
+            public void chat(ChatRequest request, ChatRequestOptions options, StreamingChatResponseHandler h) {
+                h.onCompleteResponse(ChatResponse.builder().aiMessage(AiMessage.from("ok")).build());
+                h.onError(new RuntimeException("late error"));
+            }
+        };
+        StreamingChatModel backup = new StreamingChatModel() {
+            @Override
+            public void chat(ChatRequest request, ChatRequestOptions options, StreamingChatResponseHandler h) {
+                backupCalled.set(true);
+            }
+        };
+
+        FailoverStreamingChatModel model = new FailoverStreamingChatModel(List.of(PRIMARY, BACKUP),
+            List.of(primary, backup));
+        model.chat(request(), handler);
+
+        assertThat(backupCalled).isFalse();
+        verify(handler).onCompleteResponse(any());
+        verify(handler, never()).onError(any());
     }
 
     private static ChatRequest request() {

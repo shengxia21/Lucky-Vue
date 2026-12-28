@@ -4,9 +4,10 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.config.AiChatExecutorConfig;
+import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.ai.context.ToolExecutionContext;
-import com.lucky.ai.config.AiChatExecutorConfig;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.AiAgent;
@@ -17,7 +18,6 @@ import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.ai.model.AiCallContext;
-import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -111,17 +111,17 @@ public class AgentChatServiceImpl implements IAgentChatService {
         long startAt = System.currentTimeMillis();
         execution.bind(Thread.currentThread());
         AiUserContext.set(userContext);
-        AiCallContextHolder.set(AiCallContext.of(traceId,
+        AiCallContext callContext = AiCallContext.of(traceId,
             StringUtils.isBlank(agent.getScene()) ? AiScenes.CHAT : agent.getScene(),
-            userContext.userId(), userContext.deptId()));
-        ToolExecutionContext.set(new ToolExecutionContext.Context(
+            userContext.userId(), userContext.deptId());
+        ToolExecutionContext.Context toolContext = new ToolExecutionContext.Context(
             traceId,
             agent.getAgentId(),
             agent.getAgentCode(),
             event -> send(emitter, SseEvents.TOOL, toToolPayload(event), execution),
             execution::isCancelled
-        ));
-        try {
+        );
+        try (AiExecutionScope ignored = AiExecutionScope.open(callContext, toolContext, execution)) {
             // 断开发生在任务排队期间：此时没必要再启动一次模型调用
             if (execution.isCancelled()) {
                 log.info("对话在开始前已取消 traceId={}", traceId);
@@ -171,9 +171,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
             execution.finish();
             // 中断标志会留在复用的线程上，必须清掉，否则下一个任务可能带着中断状态启动
             Thread.interrupted();
-            ToolExecutionContext.clear();
             AiUserContext.clear();
-            AiCallContextHolder.clear();
         }
     }
 

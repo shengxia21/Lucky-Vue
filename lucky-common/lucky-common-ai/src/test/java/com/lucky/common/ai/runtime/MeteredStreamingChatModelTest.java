@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -54,6 +55,7 @@ class MeteredStreamingChatModelTest {
     @AfterEach
     void clearContext() {
         AiCallContextHolder.clear();
+        ChatExecutionHolder.clear();
     }
 
     @Test
@@ -129,6 +131,89 @@ class MeteredStreamingChatModelTest {
 
         assertThat(guard.results).containsExactly(false);
         verify(handler).onError(any());
+    }
+
+    @Test
+    @DisplayName("模型重复回调：只计量与收尾一次，完成后的错误被忽略")
+    void ignoresDuplicateCallbacks() {
+        StreamingChatModel delegate = mock(StreamingChatModel.class);
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        AtomicReference<StreamingChatResponseHandler> delegateHandler = new AtomicReference<>();
+        doAnswer(invocation -> {
+            delegateHandler.set(invocation.getArgument(1));
+            return null;
+        }).when(delegate).doChat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
+        RecordingGuard guard = new RecordingGuard();
+        MeteredStreamingChatModel model = new MeteredStreamingChatModel(delegate, CONFIG, gatewayOf(guard));
+
+        model.doChat(request(), handler);
+        delegateHandler.get().onCompleteResponse(ChatResponse.builder().aiMessage(AiMessage.from("ok")).build());
+        delegateHandler.get().onError(new RuntimeException("late error"));
+
+        assertThat(guard.results).containsExactly(true);
+        verify(handler).onCompleteResponse(any());
+        verify(handler, never()).onError(any());
+    }
+
+    @Test
+    @DisplayName("调用已取消：不发起本轮模型请求，校验与租约都不再触发")
+    void skipsDelegateWhenCancelledBeforeRound() {
+        StreamingChatModel delegate = mock(StreamingChatModel.class);
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        RecordingGuard guard = new RecordingGuard();
+        ChatExecution execution = new ChatExecution();
+        execution.cancel();
+        ChatExecutionHolder.set(execution);
+        MeteredStreamingChatModel model = new MeteredStreamingChatModel(delegate, CONFIG, gatewayOf(guard));
+
+        model.doChat(request(), handler);
+
+        verify(delegate, never()).doChat(any(), any());
+        assertThat(guard.results).isEmpty();
+        ArgumentCaptor<Throwable> captor = ArgumentCaptor.forClass(Throwable.class);
+        verify(handler).onError(captor.capture());
+        assertThat(captor.getValue()).hasMessageContaining("调用已取消");
+    }
+
+    @Test
+    @DisplayName("回调期间被取消：不再转发增量，完成时按失败收尾并下发取消原因")
+    void dropsCallbacksAfterCancel() {
+        StreamingChatModel delegate = mock(StreamingChatModel.class);
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        AtomicReference<StreamingChatResponseHandler> delegateHandler = new AtomicReference<>();
+        doAnswer(invocation -> {
+            delegateHandler.set(invocation.getArgument(1));
+            return null;
+        }).when(delegate).doChat(any(ChatRequest.class), any(StreamingChatResponseHandler.class));
+        RecordingGuard guard = new RecordingGuard();
+        ChatExecution execution = new ChatExecution();
+        ChatExecutionHolder.set(execution);
+        MeteredStreamingChatModel model = new MeteredStreamingChatModel(delegate, CONFIG, gatewayOf(guard));
+
+        model.doChat(request(), handler);
+        execution.cancel();
+        delegateHandler.get().onPartialResponse("late-token");
+        delegateHandler.get().onCompleteResponse(ChatResponse.builder().aiMessage(AiMessage.from("ok")).build());
+
+        assertThat(guard.results).containsExactly(false);
+        verify(handler, never()).onPartialResponse(anyString());
+        verify(handler, never()).onCompleteResponse(any());
+        verify(handler).onError(any());
+    }
+
+    @Test
+    @DisplayName("取消时立即释放租约：上游模型迟迟不回调也不会悬挂配额预扣")
+    void releasesLeaseImmediatelyOnCancel() {
+        StreamingChatModel delegate = mock(StreamingChatModel.class);
+        RecordingGuard guard = new RecordingGuard();
+        ChatExecution execution = new ChatExecution();
+        ChatExecutionHolder.set(execution);
+        MeteredStreamingChatModel model = new MeteredStreamingChatModel(delegate, CONFIG, gatewayOf(guard));
+
+        model.doChat(request(), mock(StreamingChatResponseHandler.class));
+        execution.cancel();
+
+        assertThat(guard.results).containsExactly(false);
     }
 
     private static ChatRequest request() {

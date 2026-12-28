@@ -1,5 +1,6 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
@@ -8,11 +9,17 @@ import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.rag.RagService;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.agent.AgentAssistant;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.context.ToolExecutionContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
+import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.ModelConfig;
+import com.lucky.common.ai.runtime.ChatExecutionHolder;
+import dev.langchain4j.service.TokenStream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,12 +31,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +69,13 @@ class EvalTargetInvokerTest {
 
     @InjectMocks
     private EvalTargetInvoker invoker;
+
+    @AfterEach
+    void clearThreadLocals() {
+        ToolExecutionContext.clear();
+        AiCallContextHolder.clear();
+        ChatExecutionHolder.clear();
+    }
 
     @Test
     @DisplayName("通用对话评测：按原场景解析路由，调用上下文标记 eval: 场景")
@@ -96,6 +113,54 @@ class EvalTargetInvokerTest {
         verify(ragService).ask(requestCaptor.capture(), contextCaptor.capture());
         assertThat(requestCaptor.getValue().getScene()).isEqualTo("rag");
         assertThat(contextCaptor.getValue().scene()).isEqualTo("eval:rag");
+    }
+
+    @Test
+    @DisplayName("智能体用例超时：先取消执行再退出上下文，工具停止且后续轮次不再发起请求")
+    void agentTimeoutCancelsExecutionAndClearsContext() {
+        AiAgent agent = new AiAgent();
+        agent.setAgentId(7L);
+        agent.setAgentCode("order-agent");
+        agent.setScene("chat");
+        agent.setSystemPrompt("你是订单助手");
+        when(agentMapper.selectById(7L)).thenReturn(agent);
+        AgentAssistant assistant = mock(AgentAssistant.class);
+        TokenStream stream = mock(TokenStream.class);
+        when(agentRuntime.resolve(agent)).thenReturn(assistant);
+        when(assistant.stream(anyString(), anyString())).thenReturn(stream);
+        when(stream.onPartialResponse(any())).thenReturn(stream);
+        when(stream.onCompleteResponse(any())).thenReturn(stream);
+        when(stream.onError(any())).thenReturn(stream);
+        AtomicReference<ToolExecutionContext.Context> startedToolContext = new AtomicReference<>();
+        AtomicReference<AiCallContext> startedCallContext = new AtomicReference<>();
+        doAnswer(invocation -> {
+            startedToolContext.set(ToolExecutionContext.get());
+            startedCallContext.set(AiCallContextHolder.get());
+            return null;
+        }).when(stream).start();
+
+        EvalTargetInvoker timeoutInvoker = new EvalTargetInvoker(modelResolver, aiGateway, ragService, agentRuntime,
+            agentMapper, logMapper) {
+            @Override
+            protected long agentTimeoutSeconds() {
+                return 0;
+            }
+        };
+        AiEvalDataset dataset = dataset("agent", "chat");
+        dataset.setAgentId(7L);
+
+        EvalAnswer answer = timeoutInvoker.invoke(dataset, "问题");
+
+        assertThat(answer.error()).contains("智能体执行超时");
+        assertThat(startedCallContext.get()).isNotNull();
+        assertThat(startedCallContext.get().scene()).isEqualTo("eval:chat");
+        assertThat(startedToolContext.get()).isNotNull();
+        assertThat(startedToolContext.get().traceId()).isEqualTo(startedCallContext.get().traceId());
+        // 超时已发出取消信号：工具执行器与后续轮次模型都会因此停止，不再产生审批单与审计记录
+        assertThat(startedToolContext.get().isCancelled()).isTrue();
+        assertThat(ToolExecutionContext.get()).isNull();
+        assertThat(AiCallContextHolder.get()).isNull();
+        assertThat(ChatExecutionHolder.get()).isNull();
     }
 
     private static AiEvalDataset dataset(String targetType, String scene) {

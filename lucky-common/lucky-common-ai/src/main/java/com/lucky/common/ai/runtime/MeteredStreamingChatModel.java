@@ -1,5 +1,6 @@
 package com.lucky.common.ai.runtime;
 
+import com.lucky.common.ai.exception.AiException;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
@@ -26,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 带上下文透传与用量采集的流式模型
@@ -103,6 +105,13 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
     public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
         ContextSnapshot snapshot = ContextSnapshot.capture(propagators);
         AiCallContext callContext = resolveCallContext(snapshot);
+        // 执行句柄由发起方在执行线程绑定，回调线程经上下文传播器恢复；未绑定时按不可取消处理
+        ChatExecution execution = ChatExecutionHolder.get();
+        if (isCancelled(execution)) {
+            log.info("调用已取消，跳过本轮模型请求 model={}", config.modelKey());
+            handler.onError(new AiException("调用已取消"));
+            return;
+        }
         AiGateway.GuardLease lease;
         try {
             // 每轮模型调用前都过一遍校验：智能体的多轮工具调用会反复消耗 Token，
@@ -113,69 +122,117 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
             handler.onError(e);
             return;
         }
+        // 取消时立即释放租约：即使上游模型迟迟不回调，配额预扣也不会一直挂到过期
+        if (execution != null) {
+            execution.onCancel(() -> lease.finish(false));
+        }
         long start = System.currentTimeMillis();
+        // 兼容模型侧重复回调（先完成后失败再失败等），完成、失败与取消收尾只走一次
+        AtomicBoolean handled = new AtomicBoolean(false);
         try {
             delegate.doChat(request, new StreamingChatResponseHandler() {
 
-            @Override
-            public void onPartialResponse(String token) {
-                snapshot.run(propagators, () -> handler.onPartialResponse(token));
-            }
+                @Override
+                public void onPartialResponse(String token) {
+                    forward(execution, () -> snapshot.run(propagators, () -> handler.onPartialResponse(token)));
+                }
 
-            @Override
-            public void onPartialResponse(PartialResponse partialResponse, PartialResponseContext context) {
-                snapshot.run(propagators, () -> handler.onPartialResponse(partialResponse, context));
-            }
+                @Override
+                public void onPartialResponse(PartialResponse partialResponse, PartialResponseContext context) {
+                    forward(execution,
+                        () -> snapshot.run(propagators, () -> handler.onPartialResponse(partialResponse, context)));
+                }
 
-            @Override
-            public void onPartialThinking(PartialThinking partialThinking) {
-                snapshot.run(propagators, () -> handler.onPartialThinking(partialThinking));
-            }
+                @Override
+                public void onPartialThinking(PartialThinking partialThinking) {
+                    forward(execution, () -> snapshot.run(propagators, () -> handler.onPartialThinking(partialThinking)));
+                }
 
-            @Override
-            public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext context) {
-                snapshot.run(propagators, () -> handler.onPartialThinking(partialThinking, context));
-            }
+                @Override
+                public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext context) {
+                    forward(execution,
+                        () -> snapshot.run(propagators, () -> handler.onPartialThinking(partialThinking, context)));
+                }
 
-            @Override
-            public void onPartialToolCall(PartialToolCall partialToolCall) {
-                snapshot.run(propagators, () -> handler.onPartialToolCall(partialToolCall));
-            }
+                @Override
+                public void onPartialToolCall(PartialToolCall partialToolCall) {
+                    forward(execution, () -> snapshot.run(propagators, () -> handler.onPartialToolCall(partialToolCall)));
+                }
 
-            @Override
-            public void onPartialToolCall(PartialToolCall partialToolCall, PartialToolCallContext context) {
-                snapshot.run(propagators, () -> handler.onPartialToolCall(partialToolCall, context));
-            }
+                @Override
+                public void onPartialToolCall(PartialToolCall partialToolCall, PartialToolCallContext context) {
+                    forward(execution,
+                        () -> snapshot.run(propagators, () -> handler.onPartialToolCall(partialToolCall, context)));
+                }
 
-            @Override
-            public void onCompleteToolCall(CompleteToolCall completeToolCall) {
-                snapshot.run(propagators, () -> handler.onCompleteToolCall(completeToolCall));
-            }
+                @Override
+                public void onCompleteToolCall(CompleteToolCall completeToolCall) {
+                    forward(execution, () -> snapshot.run(propagators, () -> handler.onCompleteToolCall(completeToolCall)));
+                }
 
-            @Override
-            public void onUnmappedRawEvent(Object event) {
-                snapshot.run(propagators, () -> handler.onUnmappedRawEvent(event));
-            }
+                @Override
+                public void onUnmappedRawEvent(Object event) {
+                    forward(execution, () -> snapshot.run(propagators, () -> handler.onUnmappedRawEvent(event)));
+                }
 
-            @Override
-            public void onCompleteResponse(ChatResponse response) {
-                record(callContext, response, start, true, null);
-                lease.finish(true);
-                snapshot.run(propagators, () -> handler.onCompleteResponse(response));
-            }
+                @Override
+                public void onCompleteResponse(ChatResponse response) {
+                    if (!handled.compareAndSet(false, true)) {
+                        return;
+                    }
+                    if (isCancelled(execution)) {
+                        finishCancelled(callContext, start, lease, snapshot, handler);
+                        return;
+                    }
+                    record(callContext, response, start, true, null);
+                    lease.finish(true);
+                    snapshot.run(propagators, () -> handler.onCompleteResponse(response));
+                }
 
-            @Override
-            public void onError(Throwable error) {
-                record(callContext, null, start, false, error.getMessage());
-                lease.finish(false);
-                snapshot.run(propagators, () -> handler.onError(error));
-            }
-        });
+                @Override
+                public void onError(Throwable error) {
+                    if (!handled.compareAndSet(false, true)) {
+                        return;
+                    }
+                    if (isCancelled(execution)) {
+                        finishCancelled(callContext, start, lease, snapshot, handler);
+                        return;
+                    }
+                    record(callContext, null, start, false, error.getMessage());
+                    lease.finish(false);
+                    snapshot.run(propagators, () -> handler.onError(error));
+                }
+            });
         } catch (RuntimeException e) {
             // 模型同步抛错时同样释放守卫资源（如配额预扣）
             lease.finish(false);
             throw e;
         }
+    }
+
+    /**
+     * 取消后收尾：记一次失败用量、释放租约，并通知下游「调用已取消」结束 TokenStream
+     */
+    private void finishCancelled(AiCallContext callContext, long start, AiGateway.GuardLease lease,
+                                 ContextSnapshot snapshot, StreamingChatResponseHandler handler) {
+        record(callContext, null, start, false, "调用已取消");
+        lease.finish(false);
+        AiException cancelled = new AiException("调用已取消");
+        snapshot.run(propagators, () -> handler.onError(cancelled));
+    }
+
+    /**
+     * 回调转发前检查取消标志：已取消的流不再向业务侧推送任何内容
+     */
+    private void forward(ChatExecution execution, Runnable action) {
+        if (isCancelled(execution)) {
+            return;
+        }
+        action.run();
+    }
+
+    private boolean isCancelled(ChatExecution execution) {
+        return execution != null && execution.isCancelled();
     }
 
     /**

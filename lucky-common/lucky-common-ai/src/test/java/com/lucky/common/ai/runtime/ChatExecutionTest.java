@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -89,6 +90,35 @@ class ChatExecutionTest {
         assertThat(execution.cancel()).isTrue();
         assertThatCode(execution::cancel).doesNotThrowAnyException();
         assertThat(execution.isCancelled()).isTrue();
+    }
+
+    @Test
+    @DisplayName("取消时执行注册的回调；注册在取消之后也立即执行")
+    void runsCancelHooksOnce() {
+        ChatExecution execution = new ChatExecution();
+        AtomicInteger first = new AtomicInteger();
+        AtomicInteger second = new AtomicInteger();
+
+        execution.onCancel(first::incrementAndGet);
+        execution.onCancel(second::incrementAndGet);
+        execution.cancel();
+        execution.cancel();
+        execution.onCancel(first::incrementAndGet);
+
+        assertThat(first).hasValue(2);
+        assertThat(second).hasValue(1);
+    }
+
+    @Test
+    @DisplayName("任务结束后清空取消回调，不再触发")
+    void clearsCancelHooksAfterFinish() {
+        ChatExecution execution = new ChatExecution();
+        AtomicBoolean ran = new AtomicBoolean(false);
+        execution.onCancel(() -> ran.set(true));
+        execution.finish();
+
+        assertThat(execution.cancel()).isFalse();
+        assertThat(ran).isFalse();
     }
 
 }

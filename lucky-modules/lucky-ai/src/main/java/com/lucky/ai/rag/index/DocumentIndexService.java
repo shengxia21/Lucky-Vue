@@ -4,6 +4,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.lucky.ai.config.AiIndexExecutorConfig;
+import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.ai.domain.AiDocument;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.enums.DocParseStatus;
@@ -19,7 +20,6 @@ import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.vector.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
 import com.lucky.common.ai.model.AiCallContext;
-import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -72,20 +72,8 @@ public class DocumentIndexService {
      */
     @Async(AiIndexExecutorConfig.EXECUTOR_BEAN)
     public void indexAsync(Long docId, AiCallContext context) {
-        AiCallContext previous = AiCallContextHolder.get();
-        if (context != null) {
-            AiCallContextHolder.set(context);
-        }
-        try {
+        try (AiExecutionScope ignored = AiExecutionScope.open(context)) {
             index(docId);
-        } finally {
-            if (context != null) {
-                if (previous == null) {
-                    AiCallContextHolder.clear();
-                } else {
-                    AiCallContextHolder.set(previous);
-                }
-            }
         }
     }
 

@@ -1,5 +1,9 @@
 package com.lucky.common.ai.runtime;
 
+import lombok.extern.slf4j.Slf4j;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -17,9 +21,13 @@ import java.util.concurrent.atomic.AtomicReference;
  * </ul>
  * 中断是「尽力而为」：模型正在网络读、工具正在等 HTTP 响应时，可能要等到下一次
  * 读返回才真正停下。真正省下的是后续轮次与工具调用，而不是已经发出的那次请求。
+ * <p>
+ * 取消时还会执行通过 {@link #onCancel(Runnable)} 注册的回调，用于释放模型包装层持有的
+ * 调用守卫租约——即使上游模型迟迟不回调，配额预扣也不会一直挂到过期。
  *
  * @author lucky
  */
+@Slf4j
 public final class ChatExecution {
 
     /**
@@ -30,6 +38,11 @@ public final class ChatExecution {
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
 
     private final AtomicBoolean finished = new AtomicBoolean(false);
+
+    /**
+     * 取消回调，取消时执行一次后清空
+     */
+    private final List<Runnable> cancelHooks = new CopyOnWriteArrayList<>();
 
     /**
      * 绑定执行线程
@@ -70,7 +83,28 @@ public final class ChatExecution {
         if (thread != null && thread != Thread.currentThread()) {
             thread.interrupt();
         }
+        runCancelHooks();
         return true;
+    }
+
+    /**
+     * 注册取消回调：任务已取消时立即执行，任务结束时清空不再触发
+     *
+     * @param hook 取消回调，可为空
+     */
+    public void onCancel(Runnable hook) {
+        if (hook == null) {
+            return;
+        }
+        if (cancelled.get()) {
+            runHook(hook);
+            return;
+        }
+        cancelHooks.add(hook);
+        // 注册期间恰好被取消：补执行一次，避免漏掉
+        if (cancelled.get() && cancelHooks.remove(hook)) {
+            runHook(hook);
+        }
     }
 
     /**
@@ -82,6 +116,23 @@ public final class ChatExecution {
     public void finish() {
         finished.set(true);
         worker.set(null);
+        cancelHooks.clear();
+    }
+
+    private void runCancelHooks() {
+        for (Runnable hook : cancelHooks) {
+            if (cancelHooks.remove(hook)) {
+                runHook(hook);
+            }
+        }
+    }
+
+    private void runHook(Runnable hook) {
+        try {
+            hook.run();
+        } catch (Exception e) {
+            log.warn("取消回调执行失败，不影响主流程", e);
+        }
     }
 
 }

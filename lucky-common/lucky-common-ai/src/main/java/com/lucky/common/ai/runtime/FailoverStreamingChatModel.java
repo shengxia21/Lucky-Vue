@@ -1,5 +1,6 @@
 package com.lucky.common.ai.runtime;
 
+import com.lucky.common.ai.exception.AiException;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import dev.langchain4j.model.ModelProvider;
@@ -95,61 +96,82 @@ public class FailoverStreamingChatModel implements StreamingChatModel {
 
     private void attempt(int index, ChatRequest request, ChatRequestOptions options,
                          StreamingChatResponseHandler handler) {
+        ChatExecution execution = ChatExecutionHolder.get();
+        if (isCancelled(execution)) {
+            log.info("调用已取消，不再尝试模型 index={}", index);
+            handler.onError(new AiException("调用已取消"));
+            return;
+        }
         ModelConfig config = configs.get(index);
         StreamingChatModel delegate = delegates.get(index);
         AtomicBoolean emitted = new AtomicBoolean(false);
+        // 完成 / 失败只受理一次：模型侧重复回调时不重复转发，也不会在已完成后再触发降级
+        AtomicBoolean handled = new AtomicBoolean(false);
         try {
             delegate.chat(request, options, new StreamingChatResponseHandler() {
 
                 @Override
                 public void onPartialResponse(String token) {
-                    emitted.set(true);
-                    handler.onPartialResponse(token);
+                    if (forward(execution, emitted)) {
+                        handler.onPartialResponse(token);
+                    }
                 }
 
                 @Override
                 public void onPartialResponse(PartialResponse partialResponse, PartialResponseContext context) {
-                    emitted.set(true);
-                    handler.onPartialResponse(partialResponse, context);
+                    if (forward(execution, emitted)) {
+                        handler.onPartialResponse(partialResponse, context);
+                    }
                 }
 
                 @Override
                 public void onPartialThinking(PartialThinking partialThinking) {
-                    emitted.set(true);
-                    handler.onPartialThinking(partialThinking);
+                    if (forward(execution, emitted)) {
+                        handler.onPartialThinking(partialThinking);
+                    }
                 }
 
                 @Override
                 public void onPartialThinking(PartialThinking partialThinking, PartialThinkingContext context) {
-                    emitted.set(true);
-                    handler.onPartialThinking(partialThinking, context);
+                    if (forward(execution, emitted)) {
+                        handler.onPartialThinking(partialThinking, context);
+                    }
                 }
 
                 @Override
                 public void onPartialToolCall(PartialToolCall partialToolCall) {
-                    emitted.set(true);
-                    handler.onPartialToolCall(partialToolCall);
+                    if (forward(execution, emitted)) {
+                        handler.onPartialToolCall(partialToolCall);
+                    }
                 }
 
                 @Override
                 public void onPartialToolCall(PartialToolCall partialToolCall, PartialToolCallContext context) {
-                    emitted.set(true);
-                    handler.onPartialToolCall(partialToolCall, context);
+                    if (forward(execution, emitted)) {
+                        handler.onPartialToolCall(partialToolCall, context);
+                    }
                 }
 
                 @Override
                 public void onCompleteToolCall(CompleteToolCall completeToolCall) {
-                    emitted.set(true);
-                    handler.onCompleteToolCall(completeToolCall);
+                    if (forward(execution, emitted)) {
+                        handler.onCompleteToolCall(completeToolCall);
+                    }
                 }
 
                 @Override
                 public void onUnmappedRawEvent(Object event) {
+                    if (isCancelled(execution)) {
+                        return;
+                    }
                     handler.onUnmappedRawEvent(event);
                 }
 
                 @Override
                 public void onCompleteResponse(ChatResponse response) {
+                    if (!handled.compareAndSet(false, true)) {
+                        return;
+                    }
                     if (index > 0) {
                         log.info("模型降级成功 index={} model={}", index, config.modelKey());
                     }
@@ -158,13 +180,34 @@ public class FailoverStreamingChatModel implements StreamingChatModel {
 
                 @Override
                 public void onError(Throwable error) {
+                    if (!handled.compareAndSet(false, true)) {
+                        return;
+                    }
                     handleFailure(index, emitted.get(), error, request, options, handler);
                 }
             });
         } catch (Exception e) {
-            // 模型实现同步抛错（如参数校验失败、构建请求异常）同样进入降级判断
-            handleFailure(index, emitted.get(), e, request, options, handler);
+            // 模型实现同步抛错（如参数校验失败、构建请求异常）同样进入降级判断；
+            // 若该次尝试已经回调过完成或失败，则忽略这次同步异常，避免重复降级
+            if (handled.compareAndSet(false, true)) {
+                handleFailure(index, emitted.get(), e, request, options, handler);
+            }
         }
+    }
+
+    /**
+     * 是否允许把增量回调转发给业务侧并标记「已输出内容」；已取消的流不再透传任何增量
+     */
+    private boolean forward(ChatExecution execution, AtomicBoolean emitted) {
+        if (isCancelled(execution)) {
+            return false;
+        }
+        emitted.set(true);
+        return true;
+    }
+
+    private boolean isCancelled(ChatExecution execution) {
+        return execution != null && execution.isCancelled();
     }
 
     private void handleFailure(int index, boolean emitted, Throwable error, ChatRequest request,
@@ -176,6 +219,12 @@ public class FailoverStreamingChatModel implements StreamingChatModel {
         }
         if (error instanceof ServiceException) {
             // 配额等调用前校验失败：换模型也会被拒绝，直接失败
+            handler.onError(error);
+            return;
+        }
+        if (isCancelled(ChatExecutionHolder.get())) {
+            // 已取消的请求没有必要再换个模型重试，继续尝试只会继续消耗资源
+            log.info("调用已取消，停止降级 index={} model={}", index, config.modelKey());
             handler.onError(error);
             return;
         }

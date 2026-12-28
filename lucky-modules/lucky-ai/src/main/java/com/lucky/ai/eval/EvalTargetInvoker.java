@@ -4,6 +4,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
+import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.ai.context.ToolExecutionContext;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.AiEvalDataset;
@@ -19,8 +20,8 @@ import com.lucky.ai.model.AiModelResolver;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
-import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ChatResult;
+import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
@@ -50,6 +51,11 @@ import java.util.concurrent.atomic.AtomicReference;
 public class EvalTargetInvoker {
 
     private static final int DEFAULT_TOP_K = 5;
+
+    /**
+     * 超时取消后等待流真正收尾的宽限时间（秒）
+     */
+    private static final long CANCEL_GRACE_SECONDS = 1;
 
     private final AiModelResolver modelResolver;
     private final AiGateway aiGateway;
@@ -121,12 +127,13 @@ public class EvalTargetInvoker {
         // 一次用例内的多轮工具调用共用一个 traceId，调用日志里才能按用例串成一条链路；
         // 计量由 MeteredStreamingChatModel 从线程上下文取，不绑定则整段用量既不记日志也不计配额
         AiCallContext context = callContext(scene);
-        AiCallContextHolder.set(context);
-        // 工具审计同样依赖线程上下文：不绑定则 ai_tool_invocation 的
-        // trace_id / agent_id / agent_code 三列全部落空，调用记录无法归到用例与智能体
-        ToolExecutionContext.set(new ToolExecutionContext.Context(
-            context.traceId(), agent.getAgentId(), agent.getAgentCode(), null));
-        try {
+        ChatExecution execution = new ChatExecution();
+        // 工具审计与取消信号都依赖线程上下文：不绑定则 ai_tool_invocation 的
+        // trace_id / agent_id / agent_code 三列全部落空，超时后也无法让在途工具与后续轮次停下来
+        ToolExecutionContext.Context toolContext = new ToolExecutionContext.Context(
+            context.traceId(), agent.getAgentId(), agent.getAgentCode(), null, execution::isCancelled);
+        boolean timedOut = false;
+        try (AiExecutionScope ignored = AiExecutionScope.open(context, toolContext, execution)) {
             agentRuntime.resolve(agent).stream(agent.getSystemPrompt(), question)
                 .onPartialResponse(buffer::append)
                 .onCompleteResponse(response -> latch.countDown())
@@ -135,21 +142,36 @@ public class EvalTargetInvoker {
                     latch.countDown();
                 })
                 .start();
-            if (!latch.await(EvalLimits.AGENT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                throw new ServiceException("智能体执行超时（" + EvalLimits.AGENT_TIMEOUT_SECONDS + " 秒）");
+            if (!latch.await(agentTimeoutSeconds(), TimeUnit.SECONDS)) {
+                timedOut = true;
+                // 超时先发取消信号：在途与后续工具调用被跳过、下一轮模型请求直接结束，
+                // 模型包装层在回调线程上仍持有上下文快照，不会因评测线程清理而丢失评测标记
+                execution.cancel();
+                // 留出短暂宽限让被取消的流走完回调，再退出作用域
+                latch.await(CANCEL_GRACE_SECONDS, TimeUnit.SECONDS);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            execution.cancel();
             throw new ServiceException("智能体执行被中断");
         } finally {
-            ToolExecutionContext.clear();
-            AiCallContextHolder.clear();
+            execution.finish();
+        }
+        if (timedOut) {
+            throw new ServiceException("智能体执行超时（" + agentTimeoutSeconds() + " 秒）");
         }
         if (errorRef.get() != null) {
             throw new ServiceException("智能体执行失败：" + errorRef.get().getMessage());
         }
         return new EvalAnswer(buffer.toString(), List.of(), List.of(),
             totalTokensOf(context.traceId()), costOf(context.traceId()), null);
+    }
+
+    /**
+     * 智能体单条用例的等待上限（秒），独立成方法便于测试模拟超时
+     */
+    protected long agentTimeoutSeconds() {
+        return EvalLimits.AGENT_TIMEOUT_SECONDS;
     }
 
     /**
