@@ -28,9 +28,10 @@ import com.lucky.common.mybatis.core.page.PageQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -201,7 +202,6 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteById(Long docId) {
         AiDocument document = documentMapper.selectById(docId);
         if (document == null) {
@@ -209,21 +209,63 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         }
         AiKnowledgeBase base = requireVisible(document.getKbId());
         VectorSpace space = spaceOf(base);
-        if (space != null) {
-            vectorStore.deleteByDoc(space, docId);
+        // 先删除数据库记录再清理向量与原始文件：外部存储不可回滚，
+        // 若先清理而删库失败或回滚，记录还在但检索与原文已经丢了
+        boolean removed = documentMapper.deleteById(docId) > 0;
+        if (!removed) {
+            return false;
         }
-        documentStorage.delete(document.getStoragePath());
-        return documentMapper.deleteById(docId) > 0;
+        cleanupDocResources(space, docId, document.getStoragePath());
+        return true;
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Boolean deleteByIds(Long[] docIds) {
+        List<Long> ids = Arrays.stream(docIds).distinct().toList();
+        // 整批先校验再删除：任一篇不存在都显式拒绝，避免部分删除后返回失败让人误以为整批未删
+        List<AiDocument> documents = new ArrayList<>(ids.size());
+        List<VectorSpace> spaces = new ArrayList<>(ids.size());
+        for (Long docId : ids) {
+            AiDocument document = documentMapper.selectById(docId);
+            if (document == null) {
+                throw new ServiceException("存在不存在的文档，无法删除：" + docId);
+            }
+            AiKnowledgeBase base = requireVisible(document.getKbId());
+            documents.add(document);
+            spaces.add(spaceOf(base));
+        }
         boolean all = true;
-        for (Long docId : docIds) {
-            all = deleteById(docId) && all;
+        for (int i = 0; i < documents.size(); i++) {
+            AiDocument document = documents.get(i);
+            boolean removed = documentMapper.deleteById(document.getDocId()) > 0;
+            all = all && removed;
+            if (removed) {
+                cleanupDocResources(spaces.get(i), document.getDocId(), document.getStoragePath());
+            }
         }
         return all;
+    }
+
+    /**
+     * 清理文档对应的向量与原始文件
+     * <p>
+     * 数据库记录已经删除后才执行；清理失败只记录带定位信息的错误日志，不回滚也不阻断删除，
+     * 避免残留向量继续被检索命中，同时保留人工清理所需线索。
+     */
+    private void cleanupDocResources(VectorSpace space, Long docId, String storagePath) {
+        if (space != null) {
+            try {
+                vectorStore.deleteByDoc(space, docId);
+            } catch (Exception e) {
+                log.error("文档记录已删除但向量清理失败，需人工清理 docId={} space={}", docId,
+                    space.collection(), e);
+            }
+        }
+        try {
+            documentStorage.delete(storagePath);
+        } catch (Exception e) {
+            log.error("文档记录已删除但原始文件清理失败，需人工清理 docId={} path={}", docId, storagePath, e);
+        }
     }
 
     /**

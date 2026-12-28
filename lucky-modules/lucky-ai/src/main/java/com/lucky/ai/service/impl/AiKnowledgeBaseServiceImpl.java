@@ -28,7 +28,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -127,23 +130,80 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         if (bases.size() != ids.size()) {
             throw new ServiceException("存在不存在或无访问权限的知识库，无法删除");
         }
+        List<DeletedKbResources> resources = new ArrayList<>(bases.size());
         for (AiKnowledgeBase base : bases) {
             VectorSpace space = spaceOf(base);
             List<AiDocument> documents = documentMapper.selectListByKbId(base.getKbId());
-            for (AiDocument document : documents) {
-                if (space != null) {
-                    vectorStore.deleteByDoc(space, document.getDocId());
-                }
-                documentStorage.delete(document.getStoragePath());
-            }
             if (!documents.isEmpty()) {
                 documentMapper.deleteByIds(documents.stream().map(AiDocument::getDocId).toList());
             }
-            if (space != null) {
-                vectorStore.deleteByKb(space, base.getKbId());
+            resources.add(new DeletedKbResources(base.getKbId(), space, documents));
+        }
+        boolean removed = knowledgeBaseMapper.deleteByIds(ids) > 0;
+        if (removed) {
+            // 外部存储副作用不可回滚：数据库事务提交后再清理向量与原始文件，
+            // 避免回滚后数据还在而检索与原文已经丢了
+            runAfterCommit(() -> cleanupDeletedKnowledgeBases(resources));
+        }
+        return removed;
+    }
+
+    /**
+     * 事务提交后执行清理；没有事务上下文（如单测直接调用）时立即执行
+     */
+    private void runAfterCommit(Runnable task) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    task.run();
+                }
+            });
+        } else {
+            task.run();
+        }
+    }
+
+    /**
+     * 清理已删除知识库的向量与原始文件，单项失败只记日志并保留定位信息，不影响其它资源
+     */
+    private void cleanupDeletedKnowledgeBases(List<DeletedKbResources> resources) {
+        for (DeletedKbResources resource : resources) {
+            for (AiDocument document : resource.documents()) {
+                cleanupDocumentResources(resource.space(), document);
+            }
+            if (resource.space() != null) {
+                try {
+                    vectorStore.deleteByKb(resource.space(), resource.kbId());
+                } catch (Exception e) {
+                    log.error("知识库记录已删除但向量清理失败，需人工清理 kbId={} space={}",
+                        resource.kbId(), resource.space().collection(), e);
+                }
             }
         }
-        return knowledgeBaseMapper.deleteByIds(ids) > 0;
+    }
+
+    private void cleanupDocumentResources(VectorSpace space, AiDocument document) {
+        if (space != null) {
+            try {
+                vectorStore.deleteByDoc(space, document.getDocId());
+            } catch (Exception e) {
+                log.error("知识库已删除但文档向量清理失败，需人工清理 docId={} space={}",
+                    document.getDocId(), space.collection(), e);
+            }
+        }
+        try {
+            documentStorage.delete(document.getStoragePath());
+        } catch (Exception e) {
+            log.error("知识库已删除但文档原始文件清理失败，需人工清理 docId={} path={}",
+                document.getDocId(), document.getStoragePath(), e);
+        }
+    }
+
+    /**
+     * 已从数据库删除、待清理外部存储的知识库资源
+     */
+    private record DeletedKbResources(Long kbId, VectorSpace space, List<AiDocument> documents) {
     }
 
     /**

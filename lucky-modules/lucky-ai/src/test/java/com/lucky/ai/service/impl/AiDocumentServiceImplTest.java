@@ -9,11 +9,13 @@ import com.lucky.ai.rag.index.DocumentIndexService;
 import com.lucky.common.rag.storage.DocumentStorage;
 import com.lucky.common.vector.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
+import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.core.exception.ServiceException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -28,10 +30,13 @@ import java.util.concurrent.RejectedExecutionException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -199,6 +204,46 @@ class AiDocumentServiceImplTest {
         assertThat(inserted.getValue().getParseStatus()).isEqualTo(DocParseStatus.PENDING.getCode());
         verify(documentStorage).save(DOC_ID, "售后政策.md", content);
         verify(documentIndexService).indexAsync(eq(DOC_ID), any());
+    }
+
+    @Test
+    @DisplayName("批量删除文档：任一文档不存在时整批显式拒绝，不删库也不清理向量与文件")
+    void deleteByIdsRejectsWhenAnyDocumentMissing() {
+        AiDocument existing = document();
+        existing.setStoragePath("ai-docs/7.md");
+        when(documentMapper.selectById(DOC_ID)).thenReturn(existing);
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(visibleBase());
+        when(documentMapper.selectById(8L)).thenReturn(null);
+
+        assertThatThrownBy(() -> documentService.deleteByIds(new Long[]{DOC_ID, 8L}))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("不存在的文档");
+
+        verify(documentMapper, org.mockito.Mockito.never()).deleteById(anyLong());
+        verifyNoInteractions(vectorStore, documentStorage);
+    }
+
+    @Test
+    @DisplayName("删除文档：先删数据库记录再清理外部存储，向量清理失败仍清理文件并返回成功")
+    void deleteByIdCleansExternalAfterDatabaseDelete() {
+        AiDocument document = document();
+        document.setStoragePath("ai-docs/7.md");
+        AiKnowledgeBase base = visibleBase();
+        base.setEmbeddingModelId(5L);
+        base.setDimension(3);
+        when(documentMapper.selectById(DOC_ID)).thenReturn(document);
+        when(knowledgeBaseMapper.selectVisibleKbById(eq(KB_ID), any())).thenReturn(base);
+        when(vectorProperties.getTable()).thenReturn("ai_chunk");
+        when(documentMapper.deleteById(DOC_ID)).thenReturn(1);
+        when(vectorStore.deleteByDoc(any(VectorSpace.class), eq(DOC_ID)))
+            .thenThrow(new RuntimeException("向量库不可用"));
+
+        assertThat(documentService.deleteById(DOC_ID)).isTrue();
+
+        InOrder order = inOrder(documentMapper, vectorStore, documentStorage);
+        order.verify(documentMapper).deleteById(DOC_ID);
+        order.verify(vectorStore).deleteByDoc(any(VectorSpace.class), eq(DOC_ID));
+        order.verify(documentStorage).delete("ai-docs/7.md");
     }
 
     private AiKnowledgeBase visibleBase() {
