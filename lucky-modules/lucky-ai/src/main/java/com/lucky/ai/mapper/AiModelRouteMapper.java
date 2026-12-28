@@ -85,4 +85,19 @@ public interface AiModelRouteMapper extends BaseMapperPlus<AiModelRoute, AiModel
             .build());
     }
 
+    /**
+     * 统计把指定模型配置为备用模型的路由数量
+     * <p>
+     * 备用模型以逗号分隔存在 fallback_model_ids 上，用 FIND_IN_SET 精确匹配单个 ID，
+     * 避免 1 命中 12 之类的子串误判。
+     *
+     * @param modelId 模型ID
+     * @return 路由数量
+     */
+    default long countByFallbackModelId(Long modelId) {
+        return this.selectCount(QueryBuilder.lambda(AiModelRoute.class)
+            .apply("FIND_IN_SET({0}, fallback_model_ids) > 0", modelId)
+            .build());
+    }
+
 }

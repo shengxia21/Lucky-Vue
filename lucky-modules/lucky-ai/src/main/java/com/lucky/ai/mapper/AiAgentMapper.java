@@ -90,4 +90,16 @@ public interface AiAgentMapper extends BaseMapperPlus<AiAgent, AiAgentVo> {
             .build());
     }
 
+    /**
+     * 统计绑定了指定模型的智能体数量
+     *
+     * @param modelId 模型ID
+     * @return 智能体数量
+     */
+    default long countByModelId(Long modelId) {
+        return this.selectCount(QueryBuilder.lambda(AiAgent.class)
+            .eq(AiAgent::getModelId, modelId)
+            .build());
+    }
+
 }

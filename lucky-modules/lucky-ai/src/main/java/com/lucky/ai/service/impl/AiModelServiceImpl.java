@@ -9,6 +9,7 @@ import com.lucky.ai.domain.bo.AiModelBo;
 import com.lucky.ai.domain.vo.AiModelVo;
 import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.enums.ResourceGrantType;
+import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
@@ -44,6 +45,7 @@ public class AiModelServiceImpl implements IAiModelService {
     private final AiProviderMapper providerMapper;
     private final AiModelRouteMapper routeMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
+    private final AiAgentMapper agentMapper;
     private final ResourceGrantChecker resourceGrantChecker;
     private final AiCacheInvalidator cacheInvalidator;
 
@@ -105,10 +107,23 @@ public class AiModelServiceImpl implements IAiModelService {
 
     @Override
     public Boolean deleteByIds(Long[] modelIds) {
-        if (routeMapper.countByPrimaryModelIds(Arrays.asList(modelIds)) > 0) {
+        List<Long> ids = Arrays.asList(modelIds);
+        if (routeMapper.countByPrimaryModelIds(ids) > 0) {
             throw new ServiceException("模型正被路由配置引用，无法删除");
         }
-        boolean ok = modelMapper.deleteByIds(Arrays.asList(modelIds)) > 0;
+        // 备用模型、向量模型与智能体绑定同样引用模型：删除后会被静默跳过，表现为降级链变短或知识库失效
+        for (Long modelId : ids) {
+            if (routeMapper.countByFallbackModelId(modelId) > 0) {
+                throw new ServiceException("模型正被路由配置作为备用模型引用，无法删除：" + modelId);
+            }
+            if (knowledgeBaseMapper.countByEmbeddingModelId(modelId) > 0) {
+                throw new ServiceException("模型正被知识库作为向量模型引用，无法删除：" + modelId);
+            }
+            if (agentMapper.countByModelId(modelId) > 0) {
+                throw new ServiceException("模型正被智能体绑定引用，无法删除：" + modelId);
+            }
+        }
+        boolean ok = modelMapper.deleteByIds(ids) > 0;
         evictModels();
         return ok;
     }
