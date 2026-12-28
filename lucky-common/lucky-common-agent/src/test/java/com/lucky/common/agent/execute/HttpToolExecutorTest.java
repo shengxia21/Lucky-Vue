@@ -166,14 +166,27 @@ class HttpToolExecutorTest {
             ToolDefinition tool = tool("{\"url\":\"http://127.0.0.1:" + port + "/ping\",\"method\":\"GET\"}");
             HttpToolExecutor executor = new HttpToolExecutor(tool, guard);
 
-            String result = executor.execute(request("{}"), null);
+            assertThatThrownBy(() -> executor.execute(request("{}"), null))
+                .isInstanceOf(ServiceException.class)
+                .hasMessageContaining("HTTP 工具调用失败")
+                .hasMessageContaining("回环");
 
             assertThat(checks.get()).isGreaterThanOrEqualTo(2);
             assertThat(serverHits.get()).isZero();
-            assertThat(result).contains("工具调用失败").contains("回环");
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    @DisplayName("调用参数不是合法 JSON 对象：抛出业务异常，与其他执行器的失败契约一致")
+    void rejectsMalformedArguments() {
+        ToolDefinition tool = tool("{\"url\":\"https://api.example.com/orders\",\"method\":\"GET\"}");
+        HttpToolExecutor executor = new HttpToolExecutor(tool);
+
+        assertThatThrownBy(() -> executor.execute(request("not-json"), null))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("参数格式非法");
     }
 
     /**

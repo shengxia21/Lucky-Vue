@@ -24,6 +24,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 本地 Bean 工具执行器
@@ -40,6 +42,13 @@ import java.util.List;
  * <p>
  * 安全边界：只允许调用显式登记的本地工具——Bean 类与目标方法都必须标注 {@link LocalTool}，
  * 否则即使配置了 bean / method 也会被拒绝，防止配置权限被滥用为任意 Bean 方法反射调用。
+ * <p>
+ * 失败契约：执行失败统一抛出 {@link ServiceException}（保留原始异常作为 cause），
+ * 与 HTTP / MCP 执行器保持一致，由外层受控执行器转换为给模型的文本并按失败落审计。
+ * <p>
+ * 超时策略评估：本地工具是受信任的同进程 Bean 方法，与对话同线程执行（审计与取消上下文依赖线程变量），
+ * 强制超时只能中断线程而无法终止任意阻塞调用，还会让上下文跨线程失效，因此不设强制超时；
+ * 耗时操作应在方法内部自行控制超时，需要外部超时保障的集成应通过 HTTP 或 MCP 工具接入。
  *
  * @author lucky
  */
@@ -54,26 +63,39 @@ public class LocalToolExecutor implements ToolExecutor {
 
     private final ApplicationContext applicationContext;
 
+    private final String beanName;
+
+    private final String methodName;
+
+    private final Object bean;
+
+    private final Class<?> targetClass;
+
+    /**
+     * 按参数个数缓存的目标方法：重载方法按入参个数区分，命中后无需每次执行都扫描方法列表
+     */
+    private final Map<Integer, Method> methodCache = new ConcurrentHashMap<>();
+
     public LocalToolExecutor(ToolDefinition tool, ApplicationContext applicationContext) {
         this.tool = tool;
         this.applicationContext = applicationContext;
+        JSONObject config = parseConfig();
+        this.beanName = config.getStr(ToolConfigKeys.BEAN);
+        this.methodName = config.getStr(ToolConfigKeys.METHOD);
+        if (StringUtils.isBlank(beanName) || StringUtils.isBlank(methodName)) {
+            throw new ServiceException("本地工具未配置 bean 或 method：" + tool.code());
+        }
+        this.bean = resolveBean(beanName);
+        this.targetClass = AopUtils.getTargetClass(bean);
         validateRegistration();
     }
 
     /**
-     * 装配时校验登记情况：Bean 存在、Bean 类已标注 {@link LocalTool}，且存在同名且已标注的公开方法
+     * 装配时校验登记情况：Bean 已标注 {@link LocalTool}，且存在同名且已标注的公开方法
      * <p>
      * 校验不通过直接抛出，由装配层决定跳过该工具——未登记的本地工具不会出现在模型可见的工具列表中。
      */
     private void validateRegistration() {
-        JSONObject config = parseConfig();
-        String beanName = config.getStr(ToolConfigKeys.BEAN);
-        String methodName = config.getStr(ToolConfigKeys.METHOD);
-        if (StringUtils.isBlank(beanName) || StringUtils.isBlank(methodName)) {
-            throw new ServiceException("本地工具未配置 bean 或 method：" + tool.code());
-        }
-        Object bean = resolveBean(beanName);
-        Class<?> targetClass = AopUtils.getTargetClass(bean);
         if (!AnnotatedElementUtils.hasAnnotation(targetClass, LocalTool.class)) {
             throw new ServiceException("本地工具 Bean 未登记（缺少 @LocalTool）：" + beanName);
         }
@@ -96,25 +118,16 @@ public class LocalToolExecutor implements ToolExecutor {
 
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
-        JSONObject config = parseConfig();
-        String beanName = config.getStr(ToolConfigKeys.BEAN);
-        String methodName = config.getStr(ToolConfigKeys.METHOD);
-        if (StringUtils.isBlank(beanName) || StringUtils.isBlank(methodName)) {
-            throw new ServiceException("本地工具未配置 bean 或 method：" + tool.code());
-        }
-
         JSONObject args = parseArguments(request);
-        Object bean = resolveBean(beanName);
-        Class<?> targetClass = AopUtils.getTargetClass(bean);
-        if (!AnnotatedElementUtils.hasAnnotation(targetClass, LocalTool.class)) {
-            throw new ServiceException("本地工具 Bean 未登记（缺少 @LocalTool）：" + beanName);
-        }
-        Method method = resolveMethod(targetClass, methodName, args.size());
+        int argCount = args.size();
+        Method method = methodCache.computeIfAbsent(argCount, count -> resolveMethod(targetClass, methodName, count));
         Object[] values = bindArguments(method, args);
+        // JDK 动态代理 Bean 只能调用代理接口上的方法，直接用目标类的方法反射调用会抛 IllegalArgumentException
+        Method invocable = AopUtils.selectInvocableMethod(method, bean.getClass());
 
         long startAt = System.currentTimeMillis();
         try {
-            Object result = method.invoke(bean, values);
+            Object result = invocable.invoke(bean, values);
             log.debug("本地工具执行完成 tool={} bean={}#{} 耗时={}ms",
                 tool.code(), beanName, methodName, System.currentTimeMillis() - startAt);
             return ToolSupport.truncateResult(toResultText(result), ToolResultLimits.EXECUTOR_MAX_LENGTH);
@@ -124,9 +137,9 @@ public class LocalToolExecutor implements ToolExecutor {
                 tool.code(), beanName, methodName, cause.getMessage());
             // 不再加「工具执行失败」前缀，外层审批/审计执行器会统一包装
             String message = cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
-            throw new ServiceException(message);
+            throw new ServiceException(message, cause);
         } catch (IllegalAccessException e) {
-            throw new ServiceException("本地工具方法不可访问：" + beanName + "#" + methodName);
+            throw new ServiceException("本地工具方法不可访问：" + beanName + "#" + methodName, e);
         }
     }
 

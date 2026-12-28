@@ -7,6 +7,7 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.context.ApplicationContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,6 +68,32 @@ class LocalToolExecutorTest {
             .hasMessageContaining("方法不存在");
     }
 
+    @Test
+    @DisplayName("本地工具执行失败：抛出业务异常并保留原始异常作为 cause")
+    void wrapsFailureWithCause() {
+        when(applicationContext.getBean("failingTool")).thenReturn(new FailingTool());
+        LocalToolExecutor executor = executor("failingTool", "run");
+
+        assertThatThrownBy(() -> executor.execute(request("{}"), null))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("下游超时")
+            .hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @DisplayName("JDK 动态代理 Bean：通过代理接口方法调用，不因直接反射目标类方法而失败")
+    void invokesJdkProxyBean() {
+        ProxyFactory proxyFactory = new ProxyFactory(new ProxyToolImpl());
+        proxyFactory.setInterfaces(ProxyTool.class);
+        Object proxy = proxyFactory.getProxy();
+        when(applicationContext.getBean("proxyTool")).thenReturn(proxy);
+        LocalToolExecutor executor = executor("proxyTool", "greet");
+
+        String result = executor.execute(request("{\"name\":\"lucky\"}"), null);
+
+        assertThat(result).isEqualTo("hello:lucky");
+    }
+
     private LocalToolExecutor executor(String bean, String method) {
         ToolDefinition tool = new ToolDefinition("tool-" + method, "工具", "local", "描述", "[]",
             "{\"bean\":\"" + bean + "\",\"method\":\"" + method + "\"}");
@@ -90,6 +117,33 @@ class LocalToolExecutorTest {
          */
         public String deleteAll() {
             return "deleted";
+        }
+
+    }
+
+    @LocalTool
+    public static class FailingTool {
+
+        @LocalTool
+        public String run() {
+            throw new IllegalStateException("下游超时");
+        }
+
+    }
+
+    public interface ProxyTool {
+
+        String greet(String name);
+
+    }
+
+    @LocalTool
+    public static class ProxyToolImpl implements ProxyTool {
+
+        @Override
+        @LocalTool
+        public String greet(String name) {
+            return "hello:" + name;
         }
 
     }

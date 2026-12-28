@@ -42,6 +42,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * 占位符替换后的最终地址与请求头都要经过 {@link HttpToolGuard} 校验：
  * 只允许白名单域名与公网地址，禁止重定向跟随，防止提示词注入放大为 SSRF 与 CR/LF 注入。
+ * <p>
+ * 失败契约：参数非法、校验未通过与调用失败统一抛出 {@link ServiceException}（保留原始异常作为 cause），
+ * 与本地 / MCP 执行器保持一致，由外层受控执行器转换为给模型的文本并按失败落审计。
  *
  * @author lucky
  */
@@ -108,7 +111,7 @@ public class HttpToolExecutor implements ToolExecutor {
         String arguments = StringUtils.isBlank(request.arguments()) ? "{}" : request.arguments();
         JSONObject args = ToolSupport.parseJsonObjectOrNull(arguments);
         if (args == null) {
-            return "参数格式非法，应为 JSON 对象：" + arguments;
+            throw new ServiceException("参数格式非法，应为 JSON 对象：" + arguments);
         }
         JSONObject config = ToolSupport.parseJsonObjectOrDefault(tool.config(),
             "工具配置格式非法：" + tool.code());
@@ -164,7 +167,8 @@ public class HttpToolExecutor implements ToolExecutor {
             });
         } catch (Exception e) {
             log.warn("HTTP 工具调用失败 tool={} url={} reason={}", tool.code(), url, e.getMessage());
-            return "工具调用失败：" + e.getMessage();
+            // 统一失败契约：抛出业务异常，由外层受控执行器转为模型可见文本并按失败落审计
+            throw new ServiceException("HTTP 工具调用失败：" + e.getMessage(), e);
         }
     }
 
