@@ -82,6 +82,7 @@ public class AiQuotaController extends BaseController {
      */
     @SaCheckPermission("ai:quota:reset")
     @Log(title = "AI配额", businessType = BusinessType.UPDATE)
+    @RepeatSubmit()
     @PostMapping("/{quotaId}/reset")
     public R<Void> reset(@PathVariable Long quotaId) {
         return toAjax(quotaService.reset(quotaId));

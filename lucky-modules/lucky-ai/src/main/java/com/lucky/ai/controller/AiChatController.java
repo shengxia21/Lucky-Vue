@@ -1,5 +1,8 @@
 package com.lucky.ai.controller;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
+import com.lucky.common.web.core.BaseController;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -22,6 +25,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * AI 对话接口
+ * <p>
+ * 仅校验登录，不要求管理权限：对话面向所有已登录业务用户开放，
+ * 模型可用范围由资源授权在调用链内校验；智能体对话另按智能体权限控制。
  *
  * @author lucky
  */
@@ -30,7 +36,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @ConditionalOnAiEnabled
 @RestController
 @RequestMapping("/ai/chat")
-public class AiChatController {
+public class AiChatController extends BaseController {
 
     private final IAiChatService chatService;
 
@@ -47,10 +53,13 @@ public class AiChatController {
 
     /**
      * 模型连通性测试
+     * <p>
+     * 该接口自行探测模型，因此要求模型测试权限，并复用对话入口的模型可用性校验。
      */
     @SaCheckPermission("ai:model:test")
     @PostMapping("/test")
-    public R<AiModelTestVo> test(@RequestParam Long modelId, @RequestParam String message) {
+    public R<AiModelTestVo> test(@NotNull(message = "模型ID不能为空") @RequestParam Long modelId,
+                                 @NotBlank(message = "测试消息不能为空") @RequestParam String message) {
         return R.ok(chatService.test(modelId, message));
     }
 

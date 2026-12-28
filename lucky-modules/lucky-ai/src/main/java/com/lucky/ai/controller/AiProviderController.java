@@ -1,5 +1,6 @@
 package com.lucky.ai.controller;
 
+import jakarta.validation.constraints.NotNull;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -66,7 +67,7 @@ public class AiProviderController extends BaseController {
      */
     @SaCheckPermission("ai:provider:query")
     @GetMapping("/{providerId}")
-    public R<AiProviderVo> getInfo(@PathVariable Long providerId) {
+    public R<AiProviderVo> getInfo(@NotNull(message = "主键不能为空") @PathVariable Long providerId) {
         return R.ok(providerService.queryById(providerId));
     }
 

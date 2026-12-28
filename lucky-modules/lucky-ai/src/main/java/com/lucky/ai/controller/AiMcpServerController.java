@@ -1,5 +1,7 @@
 package com.lucky.ai.controller;
 
+import jakarta.validation.constraints.NotNull;
+import com.lucky.ai.domain.vo.McpToolVo;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
@@ -22,7 +24,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * AI MCP 服务管理
@@ -95,12 +96,14 @@ public class AiMcpServerController extends BaseController {
      */
     @SaCheckPermission("ai:mcp:list")
     @GetMapping("/{serverId}/tools")
-    public R<List<Map<String, Object>>> tools(@PathVariable Long serverId) {
+    public R<List<McpToolVo>> tools(@NotNull(message = "主键不能为空") @PathVariable Long serverId) {
         List<ToolSpecification> tools = mcpServerService.listTools(serverId);
-        return R.ok(tools.stream().map(tool -> Map.<String, Object>of(
-            "name", tool.name(),
-            "description", tool.description() == null ? "" : tool.description()
-        )).toList());
+        return R.ok(tools.stream().map(tool -> {
+            McpToolVo vo = new McpToolVo();
+            vo.setName(tool.name());
+            vo.setDescription(tool.description() == null ? "" : tool.description());
+            return vo;
+        }).toList());
     }
 
 }

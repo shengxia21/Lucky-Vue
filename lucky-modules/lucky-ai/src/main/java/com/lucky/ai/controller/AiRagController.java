@@ -20,6 +20,9 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
  * RAG 知识库问答
+ * <p>
+ * 仅校验登录，不要求管理权限：问答面向所有已登录业务用户开放，
+ * 可检索的知识库范围由可见范围与资源授权在检索链路内统一过滤。
  *
  * @author lucky
  */
