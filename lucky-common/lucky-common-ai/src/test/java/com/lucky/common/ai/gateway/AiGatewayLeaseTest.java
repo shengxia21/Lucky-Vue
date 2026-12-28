@@ -1,5 +1,6 @@
 package com.lucky.common.ai.gateway;
 
+import com.lucky.common.ai.exception.AiException;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.ModelConfig;
@@ -153,6 +154,20 @@ class AiGatewayLeaseTest {
             }, execution);
 
         assertThat(guard.results).isEmpty();
+    }
+
+    @Test
+    @DisplayName("embedding 模型构建失败：守卫租约仍释放且只回调一次")
+    void embeddingReleasesLeaseWhenModelBuildFails() {
+        RecordingGuard guard = new RecordingGuard();
+        when(factory.embedding(any())).thenThrow(new IllegalStateException("无法构建模型"));
+        AiGateway gateway = new AiGateway(factory, List.of(), List.of(guard));
+
+        assertThatThrownBy(() -> gateway.embedding(config(1L), List.of("文本"), 1, CONTEXT))
+            .isInstanceOf(AiException.class)
+            .hasMessageContaining("无法构建模型");
+
+        assertThat(guard.results).containsExactly(false);
     }
 
     private AtomicReference<StreamingChatResponseHandler> givenStreamingModel() {

@@ -342,11 +342,12 @@ public class AiGateway {
         GuardLease lease = checkGuard(context);
         boolean success = false;
         int size = batchSize > 0 ? batchSize : texts.size();
-        EmbeddingModel model = factory.embedding(config);
         long start = System.currentTimeMillis();
         int promptTokens = 0;
         List<float[]> vectors = new ArrayList<>(texts.size());
         try {
+            // 模型实例构建失败也要走守卫收尾，放在 try 之外会漏掉 lease.finish 造成预扣泄漏
+            EmbeddingModel model = factory.embedding(config);
             for (int i = 0; i < texts.size(); i += size) {
                 List<TextSegment> batch = texts.subList(i, Math.min(i + size, texts.size()))
                     .stream().map(TextSegment::from).toList();
