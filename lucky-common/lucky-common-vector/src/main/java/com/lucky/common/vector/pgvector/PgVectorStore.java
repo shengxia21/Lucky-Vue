@@ -50,7 +50,8 @@ public class PgVectorStore implements VectorStore {
     private final JdbcTemplate jdbcTemplate;
 
     /**
-     * 已完成建表的集合，避免每次读写都重复执行 DDL
+     * 已确认建表的集合，键为「表名#维度」，避免每次读写都重复执行 DDL；
+     * 维度必须参与键，否则同表名不同维度时会被误判为已就绪而跳过建表与维度校验。
      */
     private final Set<String> readySpaces = ConcurrentHashMap.newKeySet();
 
@@ -69,14 +70,15 @@ public class PgVectorStore implements VectorStore {
         if (!properties.isEnabled()) {
             throw new ServiceException("向量库未启用，请检查 lucky.ai.vector.enabled 配置");
         }
-        if (readySpaces.contains(space.collection())) {
+        String readyKey = space.collection() + "#" + space.dimension();
+        if (readySpaces.contains(readyKey)) {
             return;
         }
         if (!TABLE_NAME.matcher(space.collection()).matches()) {
             throw new IllegalArgumentException("向量表名非法：" + space.collection());
         }
         synchronized (this) {
-            if (readySpaces.contains(space.collection())) {
+            if (readySpaces.contains(readyKey)) {
                 return;
             }
             jdbcTemplate.execute("CREATE EXTENSION IF NOT EXISTS vector");
@@ -93,6 +95,7 @@ public class PgVectorStore implements VectorStore {
                     create_time  timestamp default now()
                 )
                 """.formatted(space.collection(), space.dimension()));
+            assertExistingDimension(space);
             jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
                 + "_kb ON " + space.collection() + " (kb_id)");
             jdbcTemplate.execute("CREATE INDEX IF NOT EXISTS idx_" + space.collection()
@@ -108,8 +111,27 @@ public class PgVectorStore implements VectorStore {
                         + "数据量大时建议改用不超过 {} 维的向量模型",
                     space.dimension(), HNSW_MAX_DIMENSION, space.collection(), HNSW_MAX_DIMENSION);
             }
-            readySpaces.add(space.collection());
+            readySpaces.add(readyKey);
             log.info("向量集合初始化完成：{}（维度 {}）", space.collection(), space.dimension());
+        }
+    }
+
+    /**
+     * 校验已存在表的向量列维度
+     * <p>
+     * 表已存在时 {@code CREATE TABLE IF NOT EXISTS} 是空操作，模型维度变化后不会自动改列，
+     * 若不在这里拦截，错误会推迟到写入或检索阶段；缺列或表不存在时交给后续写入报错。
+     */
+    private void assertExistingDimension(VectorSpace space) {
+        String actualType = jdbcTemplate.query(
+            "SELECT format_type(atttypid, atttypmod) FROM pg_attribute "
+                + "WHERE attrelid = to_regclass(?) AND attname = 'embedding' AND NOT attisdropped",
+            rs -> rs.next() ? rs.getString(1) : null,
+            space.collection());
+        String expectedType = "vector(" + space.dimension() + ")";
+        if (actualType != null && !expectedType.equals(actualType)) {
+            throw new ServiceException("向量表 " + space.collection() + " 的维度与模型配置不一致：期望 "
+                + expectedType + "，实际 " + actualType + "，请核对模型的向量维度或更换向量模型后重建知识库");
         }
     }
 

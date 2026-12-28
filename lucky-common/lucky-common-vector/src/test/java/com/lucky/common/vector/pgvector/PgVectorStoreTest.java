@@ -1,5 +1,6 @@
 package com.lucky.common.vector.pgvector;
 
+import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.vector.model.ChunkHit;
 import com.lucky.common.vector.model.ChunkVector;
 import com.lucky.common.vector.model.VectorSpace;
@@ -16,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.jdbc.core.RowMapper;
 
 import java.util.List;
@@ -73,6 +75,31 @@ class PgVectorStoreTest {
         vectorStore.ensureSpace(new VectorSpace("ai_chunk_m1024", 1024));
 
         assertThat(executedSql()).anyMatch(sql -> sql.contains("USING hnsw") && sql.contains("vector_cosine_ops"));
+    }
+
+    @Test
+    @DisplayName("同表名不同维度：不命中就绪缓存，已有表维度与配置不一致时直接报错")
+    void mismatchedExistingDimensionIsRejected() {
+        when(jdbcTemplate.query(anyString(), ArgumentMatchers.<ResultSetExtractor<String>>any(), any(Object[].class)))
+            .thenReturn("vector(1024)");
+
+        assertThatThrownBy(() -> vectorStore.ensureSpace(new VectorSpace("ai_chunk_m1536", 1536)))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("维度与模型配置不一致");
+    }
+
+    @Test
+    @DisplayName("同一集合同一维度：确认就绪后重复调用不再执行 DDL")
+    void readySpaceSkipsRepeatedDdl() {
+        when(jdbcTemplate.query(anyString(), ArgumentMatchers.<ResultSetExtractor<String>>any(), any(Object[].class)))
+            .thenReturn("vector(1024)");
+        VectorSpace space = new VectorSpace("ai_chunk_m1024", 1024);
+
+        vectorStore.ensureSpace(space);
+        List<String> afterFirst = executedSql();
+        vectorStore.ensureSpace(space);
+
+        assertThat(executedSql()).hasSize(afterFirst.size());
     }
 
     @Test
