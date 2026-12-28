@@ -15,7 +15,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -32,8 +31,6 @@ import java.util.stream.IntStream;
  */
 @Slf4j
 public class PgVectorStore implements VectorStore {
-
-    private static final Pattern TABLE_NAME = Pattern.compile("^[a-zA-Z_][a-zA-Z0-9_]*$");
 
     /**
      * pgvector 的 HNSW 索引对 vector 类型最多支持 2000 维，超过时建索引会直接报错。
@@ -75,9 +72,6 @@ public class PgVectorStore implements VectorStore {
         String readyKey = space.collection() + "#" + space.dimension();
         if (readySpaces.contains(readyKey)) {
             return;
-        }
-        if (!TABLE_NAME.matcher(space.collection()).matches()) {
-            throw new IllegalArgumentException("向量表名非法：" + space.collection());
         }
         synchronized (this) {
             if (readySpaces.contains(readyKey)) {

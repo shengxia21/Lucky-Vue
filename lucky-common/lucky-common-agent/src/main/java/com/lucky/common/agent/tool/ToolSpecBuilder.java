@@ -1,5 +1,6 @@
 package com.lucky.common.agent.tool;
 
+import com.lucky.common.agent.support.ToolSupport;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
@@ -71,7 +72,7 @@ public final class ToolSpecBuilder {
         }
         List<ToolParameter> parameters = new ArrayList<>();
         try {
-            JSONArray array = JSONUtil.parseArray(paramsSchema);
+            JSONArray array = ToolSupport.parseJsonArray(paramsSchema, "工具参数定义格式非法，应为 JSON 数组");
             for (Object item : array) {
                 JSONObject json = (JSONObject) item;
                 String name = json.getStr("name");
@@ -85,6 +86,8 @@ public final class ToolSpecBuilder {
                     json.getBool("required", false)
                 ));
             }
+        } catch (ServiceException e) {
+            throw e;
         } catch (Exception e) {
             throw new ServiceException("工具参数定义格式非法，应为 JSON 数组");
         }

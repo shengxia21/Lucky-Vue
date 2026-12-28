@@ -12,6 +12,7 @@ import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 
 /**
  * 模型实例工厂
@@ -82,12 +83,12 @@ public class ChatModelFactory {
     }
 
     private ChatModel buildChat(ModelConfig config) {
-        var builder = OpenAiChatModel.builder()
-            .baseUrl(config.baseUrl())
-            .apiKey(config.apiKey())
-            .modelName(config.modelKey())
-            .timeout(resolveTimeout(config))
-            .logRequests(config.logRequests());
+        OpenAiChatModel.OpenAiChatModelBuilder builder = applyConnection(OpenAiChatModel.builder(), config,
+            OpenAiChatModel.OpenAiChatModelBuilder::baseUrl,
+            OpenAiChatModel.OpenAiChatModelBuilder::apiKey,
+            OpenAiChatModel.OpenAiChatModelBuilder::modelName,
+            OpenAiChatModel.OpenAiChatModelBuilder::timeout,
+            OpenAiChatModel.OpenAiChatModelBuilder::logRequests);
         if (config.temperature() != null) {
             builder.temperature(config.temperature());
         }
@@ -98,12 +99,13 @@ public class ChatModelFactory {
     }
 
     private StreamingChatModel buildStreaming(ModelConfig config) {
-        var builder = OpenAiStreamingChatModel.builder()
-            .baseUrl(config.baseUrl())
-            .apiKey(config.apiKey())
-            .modelName(config.modelKey())
-            .timeout(resolveTimeout(config))
-            .logRequests(config.logRequests());
+        OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder builder = applyConnection(
+            OpenAiStreamingChatModel.builder(), config,
+            OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder::baseUrl,
+            OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder::apiKey,
+            OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder::modelName,
+            OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder::timeout,
+            OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder::logRequests);
         if (config.temperature() != null) {
             builder.temperature(config.temperature());
         }
@@ -114,13 +116,32 @@ public class ChatModelFactory {
     }
 
     private EmbeddingModel buildEmbedding(ModelConfig config) {
-        return OpenAiEmbeddingModel.builder()
-            .baseUrl(config.baseUrl())
-            .apiKey(config.apiKey())
-            .modelName(config.modelKey())
-            .timeout(resolveTimeout(config))
-            .logRequests(config.logRequests())
-            .build();
+        OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder builder = applyConnection(
+            OpenAiEmbeddingModel.builder(), config,
+            OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder::baseUrl,
+            OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder::apiKey,
+            OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder::modelName,
+            OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder::timeout,
+            OpenAiEmbeddingModel.OpenAiEmbeddingModelBuilder::logRequests);
+        return builder.build();
+    }
+
+    /**
+     * 应用三类模型构建器共有的连接配置（地址、密钥、模型名、超时与请求日志）
+     * <p>
+     * 三类构建器没有公共父接口，用设置器方法引用注入同一套连接配置，避免三处各写一遍。
+     */
+    private <B> B applyConnection(B builder, ModelConfig config,
+                                  BiFunction<B, String, B> baseUrlSetter,
+                                  BiFunction<B, String, B> apiKeySetter,
+                                  BiFunction<B, String, B> modelNameSetter,
+                                  BiFunction<B, Duration, B> timeoutSetter,
+                                  BiFunction<B, Boolean, B> logRequestsSetter) {
+        B result = baseUrlSetter.apply(builder, config.baseUrl());
+        result = apiKeySetter.apply(result, config.apiKey());
+        result = modelNameSetter.apply(result, config.modelKey());
+        result = timeoutSetter.apply(result, resolveTimeout(config));
+        return logRequestsSetter.apply(result, config.logRequests());
     }
 
     private Duration resolveTimeout(ModelConfig config) {

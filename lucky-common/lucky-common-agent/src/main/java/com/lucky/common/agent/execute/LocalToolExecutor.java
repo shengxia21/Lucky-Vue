@@ -1,5 +1,6 @@
 package com.lucky.common.agent.execute;
 
+import com.lucky.common.agent.support.ToolSupport;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.lucky.common.agent.tool.LocalTool;
@@ -116,7 +117,7 @@ public class LocalToolExecutor implements ToolExecutor {
             Object result = method.invoke(bean, values);
             log.debug("本地工具执行完成 tool={} bean={}#{} 耗时={}ms",
                 tool.code(), beanName, methodName, System.currentTimeMillis() - startAt);
-            return truncate(toResultText(result));
+            return ToolSupport.truncateResult(toResultText(result), ToolResultLimits.EXECUTOR_MAX_LENGTH);
         } catch (InvocationTargetException e) {
             Throwable cause = e.getTargetException();
             log.warn("本地工具执行失败 tool={} bean={}#{} reason={}",
@@ -133,11 +134,7 @@ public class LocalToolExecutor implements ToolExecutor {
      * 解析调用配置，配置非法时直接报错，避免静默失败
      */
     private JSONObject parseConfig() {
-        try {
-            return JSONUtil.parseObj(StringUtils.isBlank(tool.config()) ? "{}" : tool.config());
-        } catch (Exception e) {
-            throw new ServiceException("工具配置格式非法：" + tool.code());
-        }
+        return ToolSupport.parseJsonObjectOrDefault(tool.config(), "工具配置格式非法：" + tool.code());
     }
 
     /**
@@ -145,11 +142,7 @@ public class LocalToolExecutor implements ToolExecutor {
      */
     private JSONObject parseArguments(ToolExecutionRequest request) {
         String arguments = StringUtils.isBlank(request.arguments()) ? "{}" : request.arguments();
-        try {
-            return JSONUtil.parseObj(arguments);
-        } catch (Exception e) {
-            throw new ServiceException("参数格式非法，应为 JSON 对象：" + arguments);
-        }
+        return ToolSupport.parseJsonObject(arguments, "参数格式非法，应为 JSON 对象：" + arguments);
     }
 
     /**
@@ -245,11 +238,6 @@ public class LocalToolExecutor implements ToolExecutor {
             return String.valueOf(result);
         }
         return JSONUtil.toJsonStr(result);
-    }
-
-    private String truncate(String value) {
-        return value.length() <= ToolResultLimits.EXECUTOR_MAX_LENGTH
-            ? value : value.substring(0, ToolResultLimits.EXECUTOR_MAX_LENGTH) + "...(truncated)";
     }
 
 }

@@ -1,5 +1,6 @@
 package com.lucky.common.agent.execute;
 
+import com.lucky.common.agent.support.ToolSupport;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 
@@ -115,10 +116,7 @@ public class HttpToolGuard {
             if (name == null || !HEADER_NAME.matcher(name).matches()) {
                 throw new ServiceException("HTTP 工具请求头名称非法：" + name);
             }
-            String value = entry.getValue();
-            if (value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\0') >= 0)) {
-                throw new ServiceException("HTTP 工具请求头值包含非法字符：" + name);
-            }
+            ToolSupport.assertNoLineBreak(entry.getValue(), "HTTP 工具请求头值包含非法字符：" + name);
         }
     }
 

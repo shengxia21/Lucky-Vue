@@ -1,7 +1,7 @@
 package com.lucky.common.agent.execute;
 
+import com.lucky.common.agent.support.ToolSupport;
 import cn.hutool.json.JSONObject;
-import cn.hutool.json.JSONUtil;
 import com.lucky.common.agent.constant.ToolConfigKeys;
 import com.lucky.common.agent.tool.ToolDefinition;
 import com.lucky.common.agent.constant.ToolResultLimits;
@@ -106,19 +106,12 @@ public class HttpToolExecutor implements ToolExecutor {
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
         String arguments = StringUtils.isBlank(request.arguments()) ? "{}" : request.arguments();
-        JSONObject args;
-        try {
-            args = JSONUtil.parseObj(arguments);
-        } catch (Exception e) {
+        JSONObject args = ToolSupport.parseJsonObjectOrNull(arguments);
+        if (args == null) {
             return "参数格式非法，应为 JSON 对象：" + arguments;
         }
-
-        JSONObject config;
-        try {
-            config = JSONUtil.parseObj(StringUtils.isBlank(tool.config()) ? "{}" : tool.config());
-        } catch (Exception e) {
-            throw new ServiceException("工具配置格式非法：" + tool.code());
-        }
+        JSONObject config = ToolSupport.parseJsonObjectOrDefault(tool.config(),
+            "工具配置格式非法：" + tool.code());
 
         String rawUrl = config.getStr(ToolConfigKeys.URL);
         if (StringUtils.isBlank(rawUrl)) {
@@ -201,7 +194,7 @@ public class HttpToolExecutor implements ToolExecutor {
                 builder.append(buffer, 0, read);
             }
         }
-        return truncated ? builder + "...(truncated)" : builder.toString();
+        return truncated ? builder + ToolSupport.TRUNCATED_SUFFIX : builder.toString();
     }
 
     /**

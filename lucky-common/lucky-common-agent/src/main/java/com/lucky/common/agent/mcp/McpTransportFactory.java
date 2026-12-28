@@ -1,5 +1,6 @@
 package com.lucky.common.agent.mcp;
 
+import com.lucky.common.agent.support.ToolSupport;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
@@ -119,19 +120,16 @@ public class McpTransportFactory {
         if (StringUtils.isBlank(server.headers())) {
             return Map.of();
         }
-        try {
-            JSONObject json = JSONUtil.parseObj(server.headers());
-            Map<String, String> headers = new LinkedHashMap<>();
-            for (String key : json.keySet()) {
-                Object value = json.get(key);
-                if (value != null) {
-                    headers.put(key, String.valueOf(value));
-                }
+        JSONObject json = ToolSupport.parseJsonObject(server.headers(),
+            "MCP 服务请求头格式非法，应为 JSON 对象：" + server.code());
+        Map<String, String> headers = new LinkedHashMap<>();
+        for (String key : json.keySet()) {
+            Object value = json.get(key);
+            if (value != null) {
+                headers.put(key, String.valueOf(value));
             }
-            return headers;
-        } catch (Exception e) {
-            throw new ServiceException("MCP 服务请求头格式非法，应为 JSON 对象：" + server.code());
         }
+        return headers;
     }
 
     /**
@@ -212,9 +210,7 @@ public class McpTransportFactory {
                 throw new ServiceException("MCP stdio 不允许设置敏感环境变量：" + key + "（" + server.code() + "）");
             }
             String value = entry.getValue();
-            if (value != null && (value.indexOf('\r') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\0') >= 0)) {
-                throw new ServiceException("MCP stdio 环境变量值包含非法字符：" + key);
-            }
+            ToolSupport.assertNoLineBreak(value, "MCP stdio 环境变量值包含非法字符：" + key);
             checked.put(key, value == null ? "" : value);
         }
         return checked;
@@ -284,25 +280,17 @@ public class McpTransportFactory {
      * 解析 JSON 数组写法
      */
     private List<String> parseArrayTokens(McpServerDefinition server, String value) {
-        try {
-            return toTokens(server, JSONUtil.parseArray(value));
-        } catch (ServiceException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new ServiceException("MCP 服务启动命令格式非法，应为 JSON 数组：" + server.code());
-        }
+        JSONArray array = ToolSupport.parseJsonArray(value,
+            "MCP 服务启动命令格式非法，应为 JSON 数组：" + server.code());
+        return toTokens(server, array);
     }
 
     /**
      * 解析 JSON 对象写法
      */
     private StdioCommand parseObjectCommand(McpServerDefinition server, String value) {
-        JSONObject json;
-        try {
-            json = JSONUtil.parseObj(value);
-        } catch (Exception e) {
-            throw new ServiceException("MCP 服务启动命令格式非法，应为 JSON 对象：" + server.code());
-        }
+        JSONObject json = ToolSupport.parseJsonObject(value,
+            "MCP 服务启动命令格式非法，应为 JSON 对象：" + server.code());
 
         List<String> tokens = new ArrayList<>();
         Object command = json.get(CMD_COMMAND);
