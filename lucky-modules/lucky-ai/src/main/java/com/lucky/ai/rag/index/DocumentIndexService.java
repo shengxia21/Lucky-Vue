@@ -11,6 +11,7 @@ import com.lucky.ai.enums.DocParseStatus;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.rag.EmbeddingService;
+import com.lucky.ai.support.AuditFields;
 import com.lucky.common.rag.parse.DocumentParser;
 import com.lucky.common.rag.parse.ParsedDocument;
 import com.lucky.common.rag.parse.TextSplitter;
@@ -174,8 +175,7 @@ public class DocumentIndexService {
                             Integer chunkCount, Integer charCount) {
         document.setParseStatus(status.getCode());
         if (errorMsg != null && !errorMsg.isBlank()) {
-            document.setErrorMsg(errorMsg.length() > ERROR_MSG_MAX_LENGTH
-                ? errorMsg.substring(0, ERROR_MSG_MAX_LENGTH) : errorMsg);
+            document.setErrorMsg(AuditFields.truncate(errorMsg, ERROR_MSG_MAX_LENGTH, ""));
         } else if (status == DocParseStatus.FAILED) {
             // 异常没有 message 时也要给出可读原因，避免列表里只显示「失败」而无法排查
             document.setErrorMsg("解析失败，未返回具体原因");

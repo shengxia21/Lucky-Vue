@@ -10,6 +10,7 @@ import com.lucky.ai.domain.bo.AiMcpServerBo;
 import com.lucky.ai.domain.vo.AiMcpServerVo;
 import com.lucky.ai.mapper.AiMcpServerMapper;
 import com.lucky.ai.service.IAiMcpServerService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -50,14 +51,16 @@ public class AiMcpServerServiceImpl implements IAiMcpServerService {
 
     @Override
     public Boolean insert(AiMcpServerBo bo) {
-        checkServerCodeUnique(bo.getServerCode(), null);
+        RowFillers.assertUnique(mcpServerMapper.countByServerCode(bo.getServerCode(), null),
+            "MCP 服务编码", bo.getServerCode());
         AiMcpServer entity = MapstructUtils.convert(bo, AiMcpServer.class);
         return mcpServerMapper.insert(entity) > 0;
     }
 
     @Override
     public Boolean update(AiMcpServerBo bo) {
-        checkServerCodeUnique(bo.getServerCode(), bo.getServerId());
+        RowFillers.assertUnique(mcpServerMapper.countByServerCode(bo.getServerCode(), bo.getServerId()),
+            "MCP 服务编码", bo.getServerCode());
         AiMcpServer entity = MapstructUtils.convert(bo, AiMcpServer.class);
         boolean ok = mcpServerMapper.updateById(entity) > 0;
         if (ok) {
@@ -81,12 +84,6 @@ public class AiMcpServerServiceImpl implements IAiMcpServerService {
             return mcpClientManager.listTools(serverId);
         } catch (Exception e) {
             throw new ServiceException("MCP 服务连接失败：" + e.getMessage());
-        }
-    }
-
-    private void checkServerCodeUnique(String code, Long excludeId) {
-        if (mcpServerMapper.countByServerCode(code, excludeId) > 0) {
-            throw new ServiceException("MCP 服务编码已存在：" + code);
         }
     }
 

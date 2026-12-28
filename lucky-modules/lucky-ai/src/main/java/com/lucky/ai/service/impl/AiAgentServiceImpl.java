@@ -10,6 +10,7 @@ import com.lucky.ai.domain.vo.AiAgentVo;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.service.IAiAgentService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
@@ -54,13 +55,9 @@ public class AiAgentServiceImpl implements IAiAgentService {
     public List<AiAgentVo> queryUsableList() {
         // 消费侧下拉：管理列表看全量是为了配置，使用列表必须按授权收窄
         List<AiAgentVo> list = agentMapper.selectAgentList();
-        if (list.isEmpty()) {
-            return list;
-        }
-        Set<Long> accessible = resourceGrantChecker.filterAccessible(
-            ResourceGrantType.AGENT, list.stream().map(AiAgentVo::getAgentId).toList());
-        return list.stream()
-            .filter(vo -> accessible.contains(vo.getAgentId()))
+        List<AiAgentVo> accessible = RowFillers.filterAccessible(resourceGrantChecker, ResourceGrantType.AGENT,
+            list, AiAgentVo::getAgentId);
+        return accessible.stream()
             // 使用面只需要选择所需的信息，系统提示词与编排配置属于管理面，不下发
             .peek(this::stripManageFields)
             .toList();
@@ -73,14 +70,14 @@ public class AiAgentServiceImpl implements IAiAgentService {
 
     @Override
     public Boolean insert(AiAgentBo bo) {
-        checkAgentCodeUnique(bo.getAgentCode(), null);
+        RowFillers.assertUnique(agentMapper.countByAgentCode(bo.getAgentCode(), null), "智能体编码", bo.getAgentCode());
         AiAgent entity = MapstructUtils.convert(bo, AiAgent.class);
         return agentMapper.insert(entity) > 0;
     }
 
     @Override
     public Boolean update(AiAgentBo bo) {
-        checkAgentCodeUnique(bo.getAgentCode(), bo.getAgentId());
+        RowFillers.assertUnique(agentMapper.countByAgentCode(bo.getAgentCode(), bo.getAgentId()), "智能体编码", bo.getAgentCode());
         AiAgent entity = MapstructUtils.convert(bo, AiAgent.class);
         boolean ok = agentMapper.updateById(entity) > 0;
         if (ok) {
@@ -100,12 +97,6 @@ public class AiAgentServiceImpl implements IAiAgentService {
         return ok;
     }
 
-    private void checkAgentCodeUnique(String code, Long excludeId) {
-        if (agentMapper.countByAgentCode(code, excludeId) > 0) {
-            throw new ServiceException("智能体编码已存在：" + code);
-        }
-    }
-
     /**
      * 标注当前账号能否使用
      * <p>
@@ -113,12 +104,8 @@ public class AiAgentServiceImpl implements IAiAgentService {
      * 授权结论随行返回，页面才能明确区分「我能配置，但没被授权使用」。
      */
     private void fillGranted(List<AiAgentVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Set<Long> granted = resourceGrantChecker.filterAccessible(
-            ResourceGrantType.AGENT, list.stream().map(AiAgentVo::getAgentId).toList());
-        list.forEach(vo -> vo.setGranted(granted.contains(vo.getAgentId())));
+        RowFillers.fillGranted(resourceGrantChecker, ResourceGrantType.AGENT, list, AiAgentVo::getAgentId,
+            AiAgentVo::setGranted);
     }
 
     /**

@@ -16,6 +16,8 @@ import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.common.rag.storage.DocumentStorage;
 import com.lucky.ai.service.IAiKnowledgeBaseService;
 import com.lucky.ai.knowledge.KbAccessService;
+import com.lucky.ai.support.KbSupport;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.ai.context.KbVisibilityScope;
 import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.vector.VectorStore;
@@ -81,11 +83,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         if (list.isEmpty()) {
             return list;
         }
-        Set<Long> accessible = kbAccessService.accessibleIds(list.stream().map(AiKnowledgeBaseVo::getKbId).toList());
-        if (accessible.size() == list.size()) {
-            return list;
-        }
-        return list.stream().filter(vo -> accessible.contains(vo.getKbId())).toList();
+        return RowFillers.keepAccessible(list, AiKnowledgeBaseVo::getKbId, kbAccessService::accessibleIds);
     }
 
     @Override
@@ -110,7 +108,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         if (bo.getKbId() == null) {
             throw new ServiceException("知识库ID不能为空");
         }
-        AiKnowledgeBase existing = requireVisible(bo.getKbId());
+        AiKnowledgeBase existing = KbSupport.requireVisible(knowledgeBaseMapper, bo.getKbId());
         // 换向量模型等于换向量空间，历史分片无法与新向量比较，只能新建知识库重传文档
         if (bo.getEmbeddingModelId() != null && !bo.getEmbeddingModelId().equals(existing.getEmbeddingModelId())) {
             throw new ServiceException("向量模型创建后不可修改，如需更换请新建知识库并重新上传文档");
@@ -132,7 +130,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         }
         List<DeletedKbResources> resources = new ArrayList<>(bases.size());
         for (AiKnowledgeBase base : bases) {
-            VectorSpace space = spaceOf(base);
+            VectorSpace space = KbSupport.spaceOf(vectorProperties, base);
             List<AiDocument> documents = documentMapper.selectListByKbId(base.getKbId());
             if (!documents.isEmpty()) {
                 documentMapper.deleteByIds(documents.stream().map(AiDocument::getDocId).toList());
@@ -206,32 +204,6 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
     private record DeletedKbResources(Long kbId, VectorSpace space, List<AiDocument> documents) {
     }
 
-    /**
-     * 读取当前用户可见的知识库，不可见等同于不存在，避免暴露资源是否存在
-     */
-    private AiKnowledgeBase requireVisible(Long kbId) {
-        if (kbId == null) {
-            throw new ServiceException("知识库ID不能为空");
-        }
-        AiKnowledgeBase base = knowledgeBaseMapper.selectVisibleKbById(kbId, KbVisibilityScope.current());
-        if (base == null) {
-            throw new ServiceException("知识库不存在或无访问权限：" + kbId);
-        }
-        return base;
-    }
-
-    /**
-     * 定位知识库所属的向量空间；维度缺失时返回 null，调用方跳过向量清理而不阻断删除
-     */
-    private VectorSpace spaceOf(AiKnowledgeBase base) {
-        try {
-            return VectorSpace.of(vectorProperties.getTable(), base.getEmbeddingModelId(), base.getDimension());
-        } catch (IllegalArgumentException e) {
-            log.warn("知识库缺少向量模型或维度配置，跳过向量清理：kbId={}", base.getKbId());
-            return null;
-        }
-    }
-
     private AiModel requireEmbeddingModel(Long modelId) {
         AiModel model = modelMapper.selectById(modelId);
         if (model == null) {
@@ -247,11 +219,8 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
     }
 
     private void fillModelName(List<AiKnowledgeBaseVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Map<Long, String> nameMap = modelMapper.selectModelNameMap();
-        list.forEach(vo -> vo.setEmbeddingModelName(nameMap.get(vo.getEmbeddingModelId())));
+        RowFillers.fillNames(list, AiKnowledgeBaseVo::getEmbeddingModelId,
+            AiKnowledgeBaseVo::setEmbeddingModelName, modelMapper::selectModelNameMap);
     }
 
     private void fillDocCount(List<AiKnowledgeBaseVo> list) {

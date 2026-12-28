@@ -14,6 +14,7 @@ import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.bo.AgentChatBo;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.service.IAgentChatService;
+import com.lucky.ai.support.SseEventSender;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.grant.ResourceGrantChecker;
@@ -25,7 +26,6 @@ import dev.langchain4j.service.TokenStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -100,7 +100,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
             // 并发额度用尽：必须给出明确提示并结束连接。
             // 若放任排队，用户会一直停在「思考中」，比直接拒绝体验更差。
             log.warn("对话并发已满，拒绝请求 traceId={} agent={}", traceId, agent.getAgentCode());
-            send(emitter, SseEvents.ERROR, Map.of("message", BUSY_MESSAGE), null);
+            SseEventSender.send(emitter, SseEvents.ERROR, Map.of("message", BUSY_MESSAGE), null);
             emitter.complete();
         }
         return emitter;
@@ -118,7 +118,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
             traceId,
             agent.getAgentId(),
             agent.getAgentCode(),
-            event -> send(emitter, SseEvents.TOOL, toToolPayload(event), execution),
+            event -> SseEventSender.send(emitter, SseEvents.TOOL, toToolPayload(event), execution),
             execution::isCancelled
         );
         try (AiExecutionScope ignored = AiExecutionScope.open(callContext, toolContext, execution)) {
@@ -127,7 +127,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
                 log.info("对话在开始前已取消 traceId={}", traceId);
                 return;
             }
-            send(emitter, SseEvents.START, Map.of(
+            SseEventSender.send(emitter, SseEvents.START, Map.of(
                 "traceId", traceId,
                 "agentName", nullSafe(agent.getAgentName())
             ), execution);
@@ -136,13 +136,13 @@ public class AgentChatServiceImpl implements IAgentChatService {
                     if (execution.isCancelled()) {
                         return;
                     }
-                    send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(token)), execution);
+                    SseEventSender.send(emitter, SseEvents.MESSAGE, Map.of("content", nullSafe(token)), execution);
                 })
                 .onCompleteResponse(response -> {
                     if (execution.isCancelled()) {
                         return;
                     }
-                    send(emitter, SseEvents.DONE, Map.of(
+                    SseEventSender.send(emitter, SseEvents.DONE, Map.of(
                         "traceId", traceId,
                         "elapsedMs", System.currentTimeMillis() - startAt
                     ), execution);
@@ -154,8 +154,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
                         return;
                     }
                     log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), error);
-                    send(emitter, SseEvents.ERROR,
-                        Map.of("message", error.getMessage() == null ? "执行失败" : error.getMessage()), execution);
+                    SseEventSender.error(emitter, error, execution);
                     emitter.complete();
                 })
                 .start();
@@ -165,7 +164,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
                 return;
             }
             log.warn("智能体执行失败 traceId={} agent={}", traceId, agent.getAgentCode(), e);
-            send(emitter, SseEvents.ERROR, Map.of("message", e.getMessage() == null ? "执行失败" : e.getMessage()), execution);
+            SseEventSender.error(emitter, e, execution);
             emitter.complete();
         } finally {
             execution.finish();
@@ -198,26 +197,6 @@ public class AgentChatServiceImpl implements IAgentChatService {
         // 资源授权与菜单权限并行：能进页面不代表能用这个智能体
         resourceGrantChecker.assertAccess(ResourceGrantType.AGENT, agent.getAgentId(), agent.getAgentName());
         return agent;
-    }
-
-    /**
-     * 推送 SSE 事件
-     * <p>
-     * 写失败基本只有一种原因：客户端已经断开。因此这里把「发送失败」当成断开信号，
-     * 立刻请求取消执行——否则异常被吞掉，onError 也不会触发，任务会一路跑完，
-     * 用户早已关掉页面，服务端还在继续消耗 token、调用工具。
-     *
-     * @param execution 执行句柄，拒绝并发等尚未开始的场景可传 null
-     */
-    private void send(SseEmitter emitter, String name, Object data, ChatExecution execution) {
-        try {
-            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
-        } catch (Exception e) {
-            log.debug("SSE 推送失败，判定连接已断开：{}", name);
-            if (execution != null) {
-                execution.cancel();
-            }
-        }
     }
 
     private String nullSafe(String value) {

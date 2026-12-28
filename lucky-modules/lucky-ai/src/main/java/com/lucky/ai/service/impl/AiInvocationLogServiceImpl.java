@@ -10,6 +10,8 @@ import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.cache.ModelPriceCache;
 import com.lucky.ai.service.IAiInvocationLogService;
+import com.lucky.ai.support.AuditFields;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.spi.AiUsageSink;
 import com.lucky.common.core.domain.PageResult;
@@ -63,7 +65,7 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
             entity.setCost(modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens()));
             entity.setLatencyMs(usage.latencyMs());
             entity.setStatus(AiInvocationStatus.of(usage.success()).getCode());
-            entity.setErrorMsg(truncate(usage.errorMsg()));
+            entity.setErrorMsg(AuditFields.truncate(usage.errorMsg(), ERROR_MSG_MAX_LENGTH, ""));
             entity.setCreateTime(LocalDateTime.now());
             logMapper.insert(entity);
         } catch (Exception e) {
@@ -91,30 +93,8 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
      * 不经过系统接口的数据范围；系统调用没有用户，用户已删除时取不到昵称，都留空由页面兜底。
      */
     private void fillUserName(List<AiInvocationLogVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Set<Long> userIds = list.stream()
-            .map(AiInvocationLogVo::getUserId)
-            .filter(Objects::nonNull)
-            .collect(Collectors.toSet());
-        if (userIds.isEmpty()) {
-            return;
-        }
-        Map<Long, String> names = userService.selectUserNicksByIds(userIds);
-        // 系统调用没有用户ID；不可变 Map 以 null 取值会抛异常，这里先判空
-        list.forEach(vo -> {
-            if (vo.getUserId() != null) {
-                vo.setUserName(names.get(vo.getUserId()));
-            }
-        });
-    }
-
-    private String truncate(String value) {
-        if (value == null) {
-            return null;
-        }
-        return value.length() <= ERROR_MSG_MAX_LENGTH ? value : value.substring(0, ERROR_MSG_MAX_LENGTH);
+        RowFillers.fillUserNicknames(userService, list, AiInvocationLogVo::getUserId,
+            AiInvocationLogVo::setUserName);
     }
 
 }

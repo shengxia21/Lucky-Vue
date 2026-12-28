@@ -1,5 +1,6 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.support.TextParsers;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.lucky.ai.domain.AiEvalCase;
@@ -103,17 +104,7 @@ public class EvalScorer {
      * 拆分逗号分隔的关键词，统一小写以便大小写不敏感匹配
      */
     private List<String> split(String value) {
-        if (StringUtils.isBlank(value)) {
-            return List.of();
-        }
-        List<String> result = new ArrayList<>();
-        for (String item : value.split(EvalLimits.KEYWORD_SEPARATOR)) {
-            String trimmed = item.trim();
-            if (!trimmed.isEmpty()) {
-                result.add(trimmed);
-            }
-        }
-        return result;
+        return TextParsers.splitCsv(value, EvalLimits.KEYWORD_SEPARATOR);
     }
 
     private String normalize(String answer) {

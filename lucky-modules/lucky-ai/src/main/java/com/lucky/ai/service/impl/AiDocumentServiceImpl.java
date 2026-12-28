@@ -15,8 +15,8 @@ import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.rag.index.DocumentIndexService;
 import com.lucky.common.rag.storage.DocumentStorage;
 import com.lucky.ai.service.IAiDocumentService;
+import com.lucky.ai.support.KbSupport;
 import com.lucky.ai.context.AiUserContext;
-import com.lucky.ai.context.KbVisibilityScope;
 import com.lucky.common.rag.parse.DocumentParser;
 import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.vector.VectorStore;
@@ -87,14 +87,14 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         if (bo.getKbId() == null) {
             throw new ServiceException("请先选择知识库");
         }
-        requireVisible(bo.getKbId());
+        KbSupport.requireVisible(knowledgeBaseMapper, bo.getKbId());
         Page<AiDocumentVo> page = documentMapper.selectPageDocList(pageQuery.build(), bo);
         return PageResult.build(page.getRecords(), page.getTotal());
     }
 
     @Override
     public List<AiDocumentVo> queryOptionList(Long kbId) {
-        requireVisible(kbId);
+        KbSupport.requireVisible(knowledgeBaseMapper, kbId);
         return documentMapper.selectDocOptionList(kbId);
     }
 
@@ -103,7 +103,7 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         if (file == null || file.isEmpty()) {
             throw new ServiceException("上传文件不能为空");
         }
-        AiKnowledgeBase knowledgeBase = requireVisible(kbId);
+        AiKnowledgeBase knowledgeBase = KbSupport.requireVisible(knowledgeBaseMapper, kbId);
         String fileName = file.getOriginalFilename();
         if (fileName == null || fileName.isBlank()) {
             throw new ServiceException("文件名不能为空");
@@ -160,7 +160,7 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         if (document == null) {
             throw new ServiceException("文档不存在");
         }
-        requireVisible(document.getKbId());
+        KbSupport.requireVisible(knowledgeBaseMapper, document.getKbId());
         submitIndex(docId);
         return true;
     }
@@ -207,8 +207,8 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
         if (document == null) {
             return false;
         }
-        AiKnowledgeBase base = requireVisible(document.getKbId());
-        VectorSpace space = spaceOf(base);
+        AiKnowledgeBase base = KbSupport.requireVisible(knowledgeBaseMapper, document.getKbId());
+        VectorSpace space = KbSupport.spaceOf(vectorProperties, base);
         // 先删除数据库记录再清理向量与原始文件：外部存储不可回滚，
         // 若先清理而删库失败或回滚，记录还在但检索与原文已经丢了
         boolean removed = documentMapper.deleteById(docId) > 0;
@@ -230,9 +230,9 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             if (document == null) {
                 throw new ServiceException("存在不存在的文档，无法删除：" + docId);
             }
-            AiKnowledgeBase base = requireVisible(document.getKbId());
+            AiKnowledgeBase base = KbSupport.requireVisible(knowledgeBaseMapper, document.getKbId());
             documents.add(document);
-            spaces.add(spaceOf(base));
+            spaces.add(KbSupport.spaceOf(vectorProperties, base));
         }
         boolean all = true;
         for (int i = 0; i < documents.size(); i++) {
@@ -265,32 +265,6 @@ public class AiDocumentServiceImpl implements IAiDocumentService {
             documentStorage.delete(storagePath);
         } catch (Exception e) {
             log.error("文档记录已删除但原始文件清理失败，需人工清理 docId={} path={}", docId, storagePath, e);
-        }
-    }
-
-    /**
-     * 读取当前用户可见的知识库，不可见等同于不存在，避免暴露资源是否存在
-     */
-    private AiKnowledgeBase requireVisible(Long kbId) {
-        if (kbId == null) {
-            throw new ServiceException("知识库ID不能为空");
-        }
-        AiKnowledgeBase base = knowledgeBaseMapper.selectVisibleKbById(kbId, KbVisibilityScope.current());
-        if (base == null) {
-            throw new ServiceException("知识库不存在或无访问权限：" + kbId);
-        }
-        return base;
-    }
-
-    /**
-     * 定位知识库所属的向量空间；维度缺失时返回 null，调用方跳过向量清理而不阻断删除
-     */
-    private VectorSpace spaceOf(AiKnowledgeBase base) {
-        try {
-            return VectorSpace.of(vectorProperties.getTable(), base.getEmbeddingModelId(), base.getDimension());
-        } catch (IllegalArgumentException e) {
-            log.warn("知识库缺少向量模型或维度配置，跳过向量清理：kbId={}", base.getKbId());
-            return null;
         }
     }
 

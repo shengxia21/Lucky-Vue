@@ -14,6 +14,8 @@ import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalResultMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
 import com.lucky.ai.mapper.AiDocumentMapper;
+import com.lucky.ai.support.AuditFields;
+import com.lucky.ai.support.TextParsers;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import lombok.RequiredArgsConstructor;
@@ -220,7 +222,7 @@ public class EvalRunner {
      * @param docNameCache 批次级名称缓存，避免多条用例重复查询同一批文档
      */
     private String buildExpectDocNames(String expectDocIds, Map<Long, String> docNameCache) {
-        List<Long> docIds = parseDocIds(expectDocIds);
+        List<Long> docIds = TextParsers.parseLongList(expectDocIds);
         if (docIds.isEmpty()) {
             return null;
         }
@@ -238,24 +240,6 @@ public class EvalRunner {
         return truncate(names, EvalLimits.EXPECT_DOC_NAMES_MAX_LENGTH);
     }
 
-    private List<Long> parseDocIds(String expectDocIds) {
-        if (StringUtils.isBlank(expectDocIds)) {
-            return List.of();
-        }
-        List<Long> docIds = new ArrayList<>();
-        for (String item : expectDocIds.split(EvalLimits.KEYWORD_SEPARATOR)) {
-            try {
-                if (!item.isBlank()) {
-                    docIds.add(Long.parseLong(item.trim()));
-                }
-            } catch (NumberFormatException e) {
-                // 用例配置了非法ID时跳过，不能因为一个脏值让整条结果写不进去
-                log.warn("评测用例的期望文档ID非法，已跳过：{}", item);
-            }
-        }
-        return docIds;
-    }
-
     private String joinLimited(List<String> values) {
         if (values == null || values.isEmpty()) {
             return null;
@@ -264,10 +248,7 @@ public class EvalRunner {
     }
 
     private String truncate(String value, int maxLength) {
-        if (StringUtils.isBlank(value)) {
-            return value;
-        }
-        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+        return AuditFields.truncate(value, maxLength, "");
     }
 
 }

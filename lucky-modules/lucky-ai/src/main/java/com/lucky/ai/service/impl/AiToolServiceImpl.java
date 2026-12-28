@@ -9,6 +9,7 @@ import com.lucky.ai.domain.bo.AiToolBo;
 import com.lucky.ai.domain.vo.AiToolVo;
 import com.lucky.ai.mapper.AiToolMapper;
 import com.lucky.ai.service.IAiToolService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -52,14 +53,16 @@ public class AiToolServiceImpl implements IAiToolService {
 
     @Override
     public Boolean insert(AiToolBo bo) {
-        checkToolCodeUnique(bo.getToolCode(), null);
+        RowFillers.assertUnique(toolMapper.countByToolCode(bo.getToolCode(), null),
+            "工具编码", bo.getToolCode());
         AiTool entity = MapstructUtils.convert(bo, AiTool.class);
         return toolMapper.insert(entity) > 0;
     }
 
     @Override
     public Boolean update(AiToolBo bo) {
-        checkToolCodeUnique(bo.getToolCode(), bo.getToolId());
+        RowFillers.assertUnique(toolMapper.countByToolCode(bo.getToolCode(), bo.getToolId()),
+            "工具编码", bo.getToolCode());
         AiTool entity = MapstructUtils.convert(bo, AiTool.class);
         boolean ok = toolMapper.updateById(entity) > 0;
         if (ok) {
@@ -75,12 +78,6 @@ public class AiToolServiceImpl implements IAiToolService {
             cacheInvalidator.invalidateTools();
         }
         return ok;
-    }
-
-    private void checkToolCodeUnique(String code, Long excludeId) {
-        if (toolMapper.countByToolCode(code, excludeId) > 0) {
-            throw new ServiceException("工具编码已存在：" + code);
-        }
     }
 
 }

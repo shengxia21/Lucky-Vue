@@ -11,6 +11,7 @@ import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiProviderService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -57,14 +58,16 @@ public class AiProviderServiceImpl implements IAiProviderService {
 
     @Override
     public Boolean insert(AiProviderBo bo) {
-        checkProviderCodeUnique(bo.getProviderCode(), null);
+        RowFillers.assertUnique(providerMapper.countByProviderCode(bo.getProviderCode(), null),
+            "厂商编码", bo.getProviderCode());
         AiProvider entity = MapstructUtils.convert(bo, AiProvider.class);
         return providerMapper.insert(entity) > 0;
     }
 
     @Override
     public Boolean update(AiProviderBo bo) {
-        checkProviderCodeUnique(bo.getProviderCode(), bo.getProviderId());
+        RowFillers.assertUnique(providerMapper.countByProviderCode(bo.getProviderCode(), bo.getProviderId()),
+            "厂商编码", bo.getProviderCode());
         AiProvider entity = MapstructUtils.convert(bo, AiProvider.class);
         boolean ok = providerMapper.updateById(entity) > 0;
         if (ok) {
@@ -87,12 +90,6 @@ public class AiProviderServiceImpl implements IAiProviderService {
             cacheInvalidator.invalidateModels();
         }
         return ok;
-    }
-
-    private void checkProviderCodeUnique(String code, Long excludeId) {
-        if (providerMapper.countByProviderCode(code, excludeId) > 0) {
-            throw new ServiceException("厂商编码已存在：" + code);
-        }
     }
 
 }

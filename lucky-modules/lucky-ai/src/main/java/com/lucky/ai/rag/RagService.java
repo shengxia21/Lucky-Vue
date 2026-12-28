@@ -10,6 +10,7 @@ import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.support.SseEventSender;
 import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
@@ -23,11 +24,9 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
@@ -125,16 +124,16 @@ public class RagService {
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
             chain = resolveChain(request.getScene());
         } catch (Exception e) {
-            sendError(emitter, e, execution);
+            SseEventSender.error(emitter, e, execution);
             emitter.complete();
             return emitter;
         }
 
-        send(emitter, SseEvents.REFERENCES, chunks, execution);
+        SseEventSender.send(emitter, SseEvents.REFERENCES, chunks, execution);
 
         if (chunks.isEmpty()) {
-            send(emitter, SseEvents.MESSAGE, Map.of("content", "根据现有资料无法回答该问题。"), execution);
-            send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
+            SseEventSender.send(emitter, SseEvents.MESSAGE, Map.of("content", "根据现有资料无法回答该问题。"), execution);
+            SseEventSender.send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
             emitter.complete();
             return emitter;
         }
@@ -145,12 +144,12 @@ public class RagService {
                 chain,
                 buildMessages(request.getQuestion(), chunks),
                 callContext,
-                token -> send(emitter, SseEvents.MESSAGE, Map.of("content", token), execution),
+                token -> SseEventSender.send(emitter, SseEvents.MESSAGE, Map.of("content", token), execution),
                 () -> {
                     if (execution.isCancelled()) {
                         return;
                     }
-                    send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
+                    SseEventSender.send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
                     emitter.complete();
                 },
                 error -> {
@@ -159,7 +158,7 @@ public class RagService {
                         return;
                     }
                     log.warn("RAG 生成失败 traceId={}", traceId, error);
-                    sendError(emitter, error, execution);
+                    SseEventSender.error(emitter, error, execution);
                     emitter.complete();
                 },
                 execution);
@@ -254,46 +253,6 @@ public class RagService {
         }
         builder.append("【问题】\n").append(question);
         return builder.toString();
-    }
-
-    /**
-     * 推送错误事件
-     * <p>
-     * 异常的 message 可能为空（如部分网络异常），而 {@code Map.of} 不接受 null 值，
-     * 直接塞进去会抛 NPE 并被推送失败分支吞掉，前端将永远等不到 error 事件、只能停在生成中。
-     */
-    private void sendError(SseEmitter emitter, Throwable error, ChatExecution execution) {
-        send(emitter, SseEvents.ERROR, Map.of("message", errorMessage(error)), execution);
-    }
-
-    private String errorMessage(Throwable error) {
-        if (error == null || error.getMessage() == null || error.getMessage().isBlank()) {
-            return "执行失败";
-        }
-        return error.getMessage();
-    }
-
-    /**
-     * 推送 SSE 事件
-     * <p>
-     * 写失败基本只有一种原因：客户端已经断开。因此把推送失败当作断开信号，立即请求取消执行，
-     * 避免异常被吞掉后服务端继续消耗 Token。
-     *
-     * @param execution 执行句柄，尚未开始执行的场景可传 null
-     */
-    private void send(SseEmitter emitter, String name, Object data, ChatExecution execution) {
-        try {
-            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
-        } catch (Exception e) {
-            if (e instanceof IOException) {
-                log.debug("SSE 推送失败，客户端可能已断开：{} reason={}", name, e.getMessage());
-            } else {
-                log.warn("SSE 推送失败，事件载荷可能无法序列化：{} reason={}", name, e.getMessage());
-            }
-            if (execution != null) {
-                execution.cancel();
-            }
-        }
     }
 
 }

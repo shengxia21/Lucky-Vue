@@ -1,6 +1,7 @@
 package com.lucky.ai.model;
 
 import com.lucky.ai.grant.ResourceGrantChecker;
+import com.lucky.ai.support.TextParsers;
 
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
@@ -22,7 +23,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -84,18 +84,7 @@ public class AiModelResolver {
         if (route.getPrimaryModelId() != null) {
             modelIds.add(route.getPrimaryModelId());
         }
-        if (StringUtils.isNotBlank(route.getFallbackModelIds())) {
-            Arrays.stream(route.getFallbackModelIds().split(","))
-                .map(String::trim)
-                .filter(StringUtils::isNotBlank)
-                .forEach(id -> {
-                    try {
-                        modelIds.add(Long.parseLong(id));
-                    } catch (NumberFormatException e) {
-                        log.warn("备用模型ID格式错误，已忽略：{}", id);
-                    }
-                });
-        }
+        modelIds.addAll(TextParsers.parseLongList(route.getFallbackModelIds()));
 
         List<ModelConfig> chain = new ArrayList<>(modelIds.size());
         // 资源授权在路由层生效：被授权的候选才进入降级链。

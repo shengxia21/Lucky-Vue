@@ -15,6 +15,7 @@ import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiModelService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
@@ -71,12 +72,8 @@ public class AiModelServiceImpl implements IAiModelService {
         if (list.isEmpty()) {
             return list;
         }
-        Set<Long> accessible = resourceGrantChecker.filterAccessible(
-            ResourceGrantType.MODEL, list.stream().map(AiModelVo::getModelId).toList());
-        if (accessible.size() == list.size()) {
-            return list;
-        }
-        return list.stream().filter(vo -> accessible.contains(vo.getModelId())).toList();
+        return RowFillers.filterAccessible(resourceGrantChecker, ResourceGrantType.MODEL, list,
+            AiModelVo::getModelId);
     }
 
     @Override
@@ -138,11 +135,8 @@ public class AiModelServiceImpl implements IAiModelService {
     }
 
     private void fillProviderName(List<AiModelVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Map<Long, String> nameMap = providerMapper.selectProviderNameMap();
-        list.forEach(vo -> vo.setProviderName(nameMap.get(vo.getProviderId())));
+        RowFillers.fillNames(list, AiModelVo::getProviderId, AiModelVo::setProviderName,
+            providerMapper::selectProviderNameMap);
     }
 
     /**
@@ -152,12 +146,8 @@ public class AiModelServiceImpl implements IAiModelService {
      * 授权结论随行返回，页面才能明确区分「我能配置，但没被授权使用」。
      */
     private void fillGranted(List<AiModelVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Set<Long> granted = resourceGrantChecker.filterAccessible(
-            ResourceGrantType.MODEL, list.stream().map(AiModelVo::getModelId).toList());
-        list.forEach(vo -> vo.setGranted(granted.contains(vo.getModelId())));
+        RowFillers.fillGranted(resourceGrantChecker, ResourceGrantType.MODEL, list, AiModelVo::getModelId,
+            AiModelVo::setGranted);
     }
 
     /**

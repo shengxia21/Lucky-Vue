@@ -21,20 +21,19 @@ import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.runtime.ChatExecution;
+import com.lucky.ai.context.AiUserContext;
+import com.lucky.ai.support.SseEventSender;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
-import com.lucky.common.satoken.utils.LoginHelper;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +66,7 @@ public class AiChatServiceImpl implements IAiChatService {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
         // 登录态只在请求线程内有效，必须在这里取出后随上下文带入回调线程
-        AiCallContext context = AiCallContext.of(traceId, request.getScene(), currentUserId(), currentDeptId());
+        AiCallContext context = callContext(traceId, request.getScene());
 
         List<ModelConfig> chain;
         try {
@@ -75,7 +74,7 @@ public class AiChatServiceImpl implements IAiChatService {
                 ? List.of(requireUsableModel(request.getModelId()))
                 : modelResolver.resolveChain(request.getScene());
         } catch (Exception e) {
-            sendError(emitter, e, null);
+            SseEventSender.error(emitter, e, null);
             emitter.complete();
             return emitter;
         }
@@ -96,12 +95,12 @@ public class AiChatServiceImpl implements IAiChatService {
         execution.bind(Thread.currentThread());
         try {
             aiGateway.stream(chain, messages, context,
-                token -> sendEvent(emitter, SseEvents.MESSAGE, Map.of("content", token), execution),
+                token -> SseEventSender.send(emitter, SseEvents.MESSAGE, Map.of("content", token), execution),
                 () -> {
                     if (execution.isCancelled()) {
                         return;
                     }
-                    sendEvent(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
+                    SseEventSender.send(emitter, SseEvents.DONE, Map.of("traceId", traceId), execution);
                     emitter.complete();
                 },
                 error -> {
@@ -110,7 +109,7 @@ public class AiChatServiceImpl implements IAiChatService {
                         return;
                     }
                     log.warn("对话失败 traceId={}", traceId, error);
-                    sendError(emitter, error, execution);
+                    SseEventSender.error(emitter, error, execution);
                     emitter.complete();
                 },
                 execution);
@@ -137,7 +136,7 @@ public class AiChatServiceImpl implements IAiChatService {
         ChatResult result = aiGateway.chat(
             List.of(config),
             List.of(UserMessage.from(userMessage)),
-            AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.TEST, currentUserId(), currentDeptId())
+            callContext(IdUtil.fastSimpleUUID(), AiScenes.TEST)
         );
         if (StringUtils.isBlank(result.text())) {
             log.warn("模型连通测试返回正文为空 model={} finishReason={} completionTokens={}",
@@ -162,7 +161,7 @@ public class AiChatServiceImpl implements IAiChatService {
      */
     private AiModelTestVo testEmbedding(AiModel model, ModelConfig config) {
         EmbeddingResult result = aiGateway.embedding(config, List.of(PROBE_TEXT), 1,
-            AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.TEST, currentUserId(), currentDeptId()));
+            callContext(IdUtil.fastSimpleUUID(), AiScenes.TEST));
         int dimension = result.vectors().isEmpty() ? 0 : result.vectors().get(0).length;
         if (dimension <= 0) {
             log.warn("向量模型连通测试未返回向量 model={}", config.modelKey());
@@ -180,25 +179,11 @@ public class AiChatServiceImpl implements IAiChatService {
     }
 
     /**
-     * 读取当前登录用户，未登录或非 Web 线程时返回 null
+     * 构建调用上下文：用户与部门取自当前线程的用户快照，未登录或非 Web 线程时为空
      */
-    private Long currentUserId() {
-        try {
-            return LoginHelper.isLogin() ? LoginHelper.getUserId() : null;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    /**
-     * 读取当前登录部门，未登录或非 Web 线程时返回 null
-     */
-    private Long currentDeptId() {
-        try {
-            return LoginHelper.isLogin() ? LoginHelper.getDeptId() : null;
-        } catch (Exception e) {
-            return null;
-        }
+    private AiCallContext callContext(String traceId, String scene) {
+        AiUserContext user = AiUserContext.capture();
+        return AiCallContext.of(traceId, scene, user.userId(), user.deptId());
     }
 
     private ModelConfig requireModel(Long modelId) {
@@ -233,46 +218,6 @@ public class AiChatServiceImpl implements IAiChatService {
             }
         }
         return messages;
-    }
-
-    /**
-     * 推送错误事件
-     * <p>
-     * 异常的 message 可能为空（如部分网络异常），而 {@code Map.of} 不接受 null 值，
-     * 直接塞进去会抛 NPE 并被推送失败分支吞掉，前端将永远等不到 error 事件、只能停在思考中。
-     */
-    private void sendError(SseEmitter emitter, Throwable error, ChatExecution execution) {
-        sendEvent(emitter, SseEvents.ERROR, Map.of("message", errorMessage(error)), execution);
-    }
-
-    private String errorMessage(Throwable error) {
-        if (error == null || error.getMessage() == null || error.getMessage().isBlank()) {
-            return "执行失败";
-        }
-        return error.getMessage();
-    }
-
-    /**
-     * 推送 SSE 事件
-     * <p>
-     * 写失败基本只有一种原因：客户端已经断开。因此把推送失败当作断开信号，立即请求取消执行，
-     * 避免异常被吞掉后服务端继续消耗 Token。
-     *
-     * @param execution 执行句柄，尚未开始执行的场景可传 null
-     */
-    private void sendEvent(SseEmitter emitter, String name, Object data, ChatExecution execution) {
-        try {
-            emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
-        } catch (Exception e) {
-            if (e instanceof IOException) {
-                log.debug("SSE 推送失败，客户端可能已断开：{} reason={}", name, e.getMessage());
-            } else {
-                log.warn("SSE 推送失败，事件载荷可能无法序列化：{} reason={}", name, e.getMessage());
-            }
-            if (execution != null) {
-                execution.cancel();
-            }
-        }
     }
 
 }

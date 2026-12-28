@@ -10,6 +10,7 @@ import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.mapper.AiApiKeyMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiApiKeyService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -89,11 +90,8 @@ public class AiApiKeyServiceImpl implements IAiApiKeyService {
     }
 
     private void fillProviderName(List<AiApiKeyVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Map<Long, String> nameMap = providerMapper.selectProviderNameMap();
-        list.forEach(vo -> vo.setProviderName(nameMap.get(vo.getProviderId())));
+        RowFillers.fillNames(list, AiApiKeyVo::getProviderId, AiApiKeyVo::setProviderName,
+            providerMapper::selectProviderNameMap);
     }
 
     /**

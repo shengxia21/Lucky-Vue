@@ -10,6 +10,7 @@ import com.lucky.ai.domain.vo.AiModelRouteVo;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.service.IAiModelRouteService;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;
@@ -55,7 +56,7 @@ public class AiModelRouteServiceImpl implements IAiModelRouteService {
 
     @Override
     public Boolean insert(AiModelRouteBo bo) {
-        checkSceneUnique(bo.getScene(), null);
+        RowFillers.assertUnique(routeMapper.countByScene(bo.getScene(), null), "场景标识", bo.getScene());
         AiModelRoute entity = MapstructUtils.convert(bo, AiModelRoute.class);
         boolean ok = routeMapper.insert(entity) > 0;
         if (ok) {
@@ -66,7 +67,7 @@ public class AiModelRouteServiceImpl implements IAiModelRouteService {
 
     @Override
     public Boolean update(AiModelRouteBo bo) {
-        checkSceneUnique(bo.getScene(), bo.getRouteId());
+        RowFillers.assertUnique(routeMapper.countByScene(bo.getScene(), bo.getRouteId()), "场景标识", bo.getScene());
         AiModelRoute entity = MapstructUtils.convert(bo, AiModelRoute.class);
         boolean ok = routeMapper.updateById(entity) > 0;
         if (ok) {
@@ -82,12 +83,6 @@ public class AiModelRouteServiceImpl implements IAiModelRouteService {
             cacheInvalidator.invalidateRoutes();
         }
         return ok;
-    }
-
-    private void checkSceneUnique(String scene, Long excludeId) {
-        if (routeMapper.countByScene(scene, excludeId) > 0) {
-            throw new ServiceException("场景标识已存在：" + scene);
-        }
     }
 
     private void fillModelName(List<AiModelRouteVo> list) {

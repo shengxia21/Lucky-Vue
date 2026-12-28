@@ -13,6 +13,7 @@ import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
 import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.support.TextParsers;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.gateway.AiGateway;
@@ -215,22 +216,7 @@ public class AgentRuntime {
      * 解析逗号分隔的ID列表
      */
     public static List<Long> parseIds(String ids) {
-        if (StringUtils.isBlank(ids)) {
-            return List.of();
-        }
-        List<Long> result = new ArrayList<>();
-        for (String item : ids.split(",")) {
-            String trimmed = item.trim();
-            if (trimmed.isEmpty()) {
-                continue;
-            }
-            try {
-                result.add(Long.parseLong(trimmed));
-            } catch (NumberFormatException e) {
-                log.warn("配置ID格式非法，已忽略：{}", trimmed);
-            }
-        }
-        return result;
+        return TextParsers.parseLongList(ids);
     }
 
     /**

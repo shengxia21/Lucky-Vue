@@ -15,6 +15,8 @@ import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
 import com.lucky.ai.mapper.AiToolMapper;
 import com.lucky.ai.service.IAiToolInvocationService;
+import com.lucky.ai.support.AuditFields;
+import com.lucky.ai.support.RowFillers;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
@@ -127,7 +129,7 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
     public Boolean reject(Long invocationId, String remark) {
         requireOperable(invocationId);
         // 与审批通过同一套 CAS：只有仍为待审批的单子才能被拒绝
-        if (invocationMapper.rejectIfPending(invocationId, currentUserId(), LocalDateTime.now(), remark) == 0) {
+        if (invocationMapper.rejectIfPending(invocationId, AiUserContext.capture().userId(), LocalDateTime.now(), remark) == 0) {
             throw new ServiceException("该审批单已被处理，无法重复审批");
         }
         return true;
@@ -222,22 +224,8 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
      * 审批人不必拥有查看申请人所在部门的权限。系统记录（申请人为空或 -1）与已删除用户取不到昵称，留空由页面兜底。
      */
     private void fillUserName(List<AiToolInvocationVo> list) {
-        if (list == null || list.isEmpty()) {
-            return;
-        }
-        Set<Long> userIds = list.stream()
-            .map(AiToolInvocationVo::getCreateBy)
-            .filter(userId -> userId != null && userId > 0)
-            .collect(Collectors.toSet());
-        if (userIds.isEmpty()) {
-            return;
-        }
-        Map<Long, String> names = userService.selectUserNicksByIds(userIds);
-        list.forEach(vo -> {
-            if (vo.getCreateBy() != null && vo.getCreateBy() > 0) {
-                vo.setUserName(names.get(vo.getCreateBy()));
-            }
-        });
+        RowFillers.fillUserNicknames(userService, list, AiToolInvocationVo::getCreateBy,
+            AiToolInvocationVo::setUserName);
     }
 
     /**
@@ -246,15 +234,14 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
      * @return true 表示本次抢占成功，false 表示审批单已被并发处理
      */
     private boolean markApproved(Long invocationId, String remark) {
-        return invocationMapper.approveIfPending(invocationId, currentUserId(), LocalDateTime.now(), remark) > 0;
+        return invocationMapper.approveIfPending(invocationId, AiUserContext.capture().userId(), LocalDateTime.now(), remark) > 0;
     }
 
     /**
      * 回写审批后执行结果
      */
     private void markResult(Long invocationId, AiApprovalStatus status, String result, String errorMsg) {
-        String trimmed = result != null && result.length() > ToolResultLimits.RECORD_MAX_LENGTH
-            ? result.substring(0, ToolResultLimits.RECORD_MAX_LENGTH) + "..." : result;
+        String trimmed = AuditFields.truncate(result, ToolResultLimits.RECORD_MAX_LENGTH, "...");
         int rows = invocationMapper.finishExecution(invocationId, status.getCode(), trimmed, errorMsg);
         if (rows == 0) {
             // 回写只命中「已通过」中间态：影响行数为 0 说明状态已被并发改动或记录已不存在，结果没有落库，必须留痕
@@ -281,14 +268,6 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
             throw new ServiceException("无法校验工具权限：" + e.getMessage());
         }
         throw new ServiceException("你没有该工具的使用权限，无法审批执行：" + tool.getToolCode());
-    }
-
-    private Long currentUserId() {
-        try {
-            return LoginHelper.getUserId();
-        } catch (Exception e) {
-            return null;
-        }
     }
 
 }
