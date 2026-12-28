@@ -4,6 +4,8 @@ import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.bo.AiChatMessageBo;
 import com.lucky.ai.domain.bo.AiChatBo;
 import com.lucky.ai.domain.vo.AiModelTestVo;
+import com.lucky.ai.enums.ResourceGrantType;
+import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
@@ -11,6 +13,7 @@ import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.EmbeddingResult;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.runtime.ChatExecution;
+import com.lucky.common.core.exception.ServiceException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -58,6 +62,8 @@ class AiChatServiceImplTest {
     private AiGateway aiGateway;
     @Mock
     private AiModelMapper modelMapper;
+    @Mock
+    private ResourceGrantChecker resourceGrantChecker;
 
     @InjectMocks
     private AiChatServiceImpl chatService;
@@ -103,6 +109,22 @@ class AiChatServiceImplTest {
         assertThat(vo.getCompletionTokens()).isEqualTo(3);
         assertThat(vo.getVectorDimension()).isNull();
         verify(aiGateway, never()).embedding(any(), anyList(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("连通测试：模型未获资源授权时拒绝，不发起模型调用也不再回查模型")
+    void testRejectsUnauthorizedModel() {
+        when(modelResolver.buildConfig(1L)).thenReturn(config());
+        doThrow(new ServiceException("当前账号未被授权使用该模型"))
+            .when(resourceGrantChecker).assertAccess(ResourceGrantType.MODEL, 1L, "text-embedding-3");
+
+        assertThatThrownBy(() -> chatService.test(1L, "连通性测试"))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("未被授权");
+
+        verify(aiGateway, never()).chat(any(), anyList(), any());
+        verify(aiGateway, never()).embedding(any(), anyList(), anyInt(), any());
+        verify(modelMapper, never()).selectById(any());
     }
 
     @Test

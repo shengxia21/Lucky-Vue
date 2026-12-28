@@ -124,11 +124,12 @@ public class AiChatServiceImpl implements IAiChatService {
 
     @Override
     public AiModelTestVo test(Long modelId, String userMessage) {
+        // 与对话入口同一口径：显式指定模型同样要过资源授权，否则持有连通测试权限即可探测任意模型
+        ModelConfig config = requireUsableModel(modelId);
         AiModel model = modelMapper.selectById(modelId);
         if (model == null) {
             throw new ServiceException("模型不存在：" + modelId);
         }
-        ModelConfig config = requireModel(modelId);
         // 向量模型走 /embeddings，对话模型走 /chat/completions，两者协议不同不能互测
         if (AiModelType.EMBEDDING.is(model.getModelType())) {
             return testEmbedding(model, config);
