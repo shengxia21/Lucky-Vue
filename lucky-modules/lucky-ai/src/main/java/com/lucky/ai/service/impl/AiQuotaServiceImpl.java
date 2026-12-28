@@ -104,20 +104,11 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
 
     @Override
     public Boolean insert(AiQuotaBo bo) {
-        QuotaSubjectType subjectType = QuotaSubjectType.ofNullable(bo.getSubjectType());
-        if (subjectType == null) {
-            throw new ServiceException("配额主体类型非法：" + bo.getSubjectType());
-        }
-        if (QuotaPeriod.ofNullable(bo.getPeriod()) == null) {
-            throw new ServiceException("配额周期非法：" + bo.getPeriod());
-        }
-        if (subjectType == QuotaSubjectType.GLOBAL) {
-            bo.setSubjectId(0L);
-        } else if (bo.getSubjectId() == null) {
-            throw new ServiceException("按部门或用户配置配额时必须指定主体ID");
-        }
+        QuotaSubjectType subjectType = validateSubject(bo);
+        QuotaPeriod period = validatePeriod(bo.getPeriod());
+        checkUnique(subjectType, bo.getSubjectId(), period, null);
         AiQuota entity = MapstructUtils.convert(bo, AiQuota.class);
-        entity.setResetTime(QuotaPeriod.ofNullable(bo.getPeriod()).nextResetTime(LocalDateTime.now()));
+        entity.setResetTime(period.nextResetTime(LocalDateTime.now()));
         entity.setUsedTokens(0L);
         entity.setUsedCost(BigDecimal.ZERO);
         boolean ok = quotaMapper.insert(entity) > 0;
@@ -129,27 +120,64 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
 
     @Override
     public Boolean update(AiQuotaBo bo) {
+        if (bo.getQuotaId() == null) {
+            throw new ServiceException("配额ID不能为空");
+        }
+        QuotaSubjectType subjectType = validateSubject(bo);
+        QuotaPeriod period = validatePeriod(bo.getPeriod());
+        AiQuota existing = quotaMapper.selectById(bo.getQuotaId());
+        if (existing == null) {
+            throw new ServiceException("配额不存在：" + bo.getQuotaId());
+        }
+        checkUnique(subjectType, bo.getSubjectId(), period, bo.getQuotaId());
         AiQuota entity = MapstructUtils.convert(bo, AiQuota.class);
         // 周期变更必须重算重置点：从「每月」改成「每日」后若沿用旧的月初时间，
         // 这个配额要到下个月才第一次清零，等于日限额一直不生效
-        if (entity.getQuotaId() != null && entity.getPeriod() != null) {
-            QuotaPeriod period = QuotaPeriod.ofNullable(entity.getPeriod());
-            if (period == null) {
-                throw new ServiceException("配额周期非法：" + entity.getPeriod());
-            }
-            AiQuota existing = quotaMapper.selectById(entity.getQuotaId());
-            if (existing == null) {
-                throw new ServiceException("配额不存在：" + entity.getQuotaId());
-            }
-            if (!period.is(existing.getPeriod())) {
-                entity.setResetTime(period.nextResetTime(LocalDateTime.now()));
-            }
+        if (!period.is(existing.getPeriod())) {
+            entity.setResetTime(period.nextResetTime(LocalDateTime.now()));
         }
         boolean ok = quotaMapper.updateById(entity) > 0;
         if (ok) {
             evictQuotaCache(entity.getQuotaId());
         }
         return ok;
+    }
+
+    /**
+     * 校验并归一化配额主体：类型必须合法，全局配额的主体ID固定为0，部门/用户必须指定主体
+     *
+     * @return 归一化后的主体类型
+     */
+    private QuotaSubjectType validateSubject(AiQuotaBo bo) {
+        QuotaSubjectType subjectType = QuotaSubjectType.ofNullable(bo.getSubjectType());
+        if (subjectType == null) {
+            throw new ServiceException("配额主体类型非法：" + bo.getSubjectType());
+        }
+        if (subjectType == QuotaSubjectType.GLOBAL) {
+            bo.setSubjectId(0L);
+        } else if (bo.getSubjectId() == null) {
+            throw new ServiceException("按部门或用户配置配额时必须指定主体ID");
+        }
+        return subjectType;
+    }
+
+    private QuotaPeriod validatePeriod(String period) {
+        QuotaPeriod value = QuotaPeriod.ofNullable(period);
+        if (value == null) {
+            throw new ServiceException("配额周期非法：" + period);
+        }
+        return value;
+    }
+
+    /**
+     * 唯一性校验：一个主体在同一周期内只能有一条配额（对应表上的 uk_subject 唯一索引）
+     * <p>
+     * 提前校验是为了给出可读提示，避免重复提交时把数据库唯一键异常直接抛给前端。
+     */
+    private void checkUnique(QuotaSubjectType subjectType, Long subjectId, QuotaPeriod period, Long excludeQuotaId) {
+        if (quotaMapper.countBySubject(subjectType.getCode(), subjectId, period.getCode(), excludeQuotaId) > 0) {
+            throw new ServiceException("该主体在所选周期下已存在配额，请勿重复配置");
+        }
     }
 
     @Override

@@ -186,7 +186,80 @@ class AiQuotaServiceImplTest {
         assertThat(rows).extracting(AiQuotaVo::getSubjectName).containsOnlyNulls();
     }
 
+    @Test
+    @DisplayName("新增配额：主体类型非法时直接拒绝，不进入唯一性校验")
+    void insertRejectsIllegalSubjectType() {
+        AiQuotaBo bo = quotaBo("team", 9L, QuotaPeriod.MONTHLY.getCode());
+
+        assertThatThrownBy(() -> quotaService.insert(bo))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("配额主体类型非法");
+        verify(quotaMapper, never()).countBySubject(any(), any(), any(), any());
+        verify(quotaMapper, never()).insert(any(AiQuota.class));
+    }
+
+    @Test
+    @DisplayName("新增配额：部门或用户主体未指定主体ID时拒绝")
+    void insertRejectsMissingSubjectId() {
+        AiQuotaBo bo = quotaBo(QuotaSubjectType.DEPT.getCode(), null, QuotaPeriod.DAILY.getCode());
+
+        assertThatThrownBy(() -> quotaService.insert(bo))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("必须指定主体ID");
+        verify(quotaMapper, never()).insert(any(AiQuota.class));
+    }
+
+    @Test
+    @DisplayName("新增全局配额：主体ID强制归零后再做唯一性校验，重复配置给出可读提示")
+    void insertNormalizesGlobalSubjectIdAndRejectsDuplicate() {
+        AiQuotaBo bo = quotaBo(QuotaSubjectType.GLOBAL.getCode(), 99L, QuotaPeriod.MONTHLY.getCode());
+        when(quotaMapper.countBySubject(QuotaSubjectType.GLOBAL.getCode(), 0L,
+            QuotaPeriod.MONTHLY.getCode(), null)).thenReturn(1L);
+
+        assertThatThrownBy(() -> quotaService.insert(bo))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("已存在配额");
+        assertThat(bo.getSubjectId()).isZero();
+        verify(quotaMapper, never()).insert(any(AiQuota.class));
+    }
+
+    @Test
+    @DisplayName("修改配额：周期非法时拒绝且不写库")
+    void updateRejectsIllegalPeriod() {
+        AiQuotaBo bo = quotaBo(QuotaSubjectType.USER.getCode(), USER_ID, "weekly");
+        bo.setQuotaId(10L);
+
+        assertThatThrownBy(() -> quotaService.update(bo))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("配额周期非法");
+        verify(quotaMapper, never()).updateById(any(AiQuota.class));
+    }
+
+    @Test
+    @DisplayName("修改配额：同主体同周期已存在其它配额时拒绝，并排除自身")
+    void updateRejectsDuplicateSubjectPeriod() {
+        AiQuotaBo bo = quotaBo(QuotaSubjectType.USER.getCode(), USER_ID, QuotaPeriod.MONTHLY.getCode());
+        bo.setQuotaId(10L);
+        when(quotaMapper.selectById(10L)).thenReturn(userQuota(10L, 0L, futureReset()));
+        when(quotaMapper.countBySubject(QuotaSubjectType.USER.getCode(), USER_ID,
+            QuotaPeriod.MONTHLY.getCode(), 10L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> quotaService.update(bo))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("已存在配额");
+        verify(quotaMapper, never()).updateById(any(AiQuota.class));
+    }
+
     // ------------------------------------------------------------------ 构造
+
+    private AiQuotaBo quotaBo(String subjectType, Long subjectId, String period) {
+        AiQuotaBo bo = new AiQuotaBo();
+        bo.setSubjectType(subjectType);
+        bo.setSubjectId(subjectId);
+        bo.setPeriod(period);
+        bo.setTokenLimit(1000L);
+        return bo;
+    }
 
     /**
      * 按三层顺序桩好查询结果，未提供的层返回空集合

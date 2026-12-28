@@ -24,6 +24,18 @@ import java.util.List;
 public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
 
     /**
+     * 部门主体类型码，取值与 {@link QuotaSubjectType#DEPT} 一致
+     * <p>
+     * 注解参数要求编译期常量，不能直接引用枚举的 {@code getCode()}，这里保留字面量并由单测锁住与枚举的一致性。
+     */
+    String SUBJECT_TYPE_DEPT = "dept";
+
+    /**
+     * 用户主体类型码，取值与 {@link QuotaSubjectType#USER} 一致
+     */
+    String SUBJECT_TYPE_USER = "user";
+
+    /**
      * 配额主体的部门维度条件
      * <p>
      * 配额没有独立的 dept_id / user_id 列，部门与用户主体统一落在 {@code subject_type + subject_id} 上，
@@ -31,8 +43,8 @@ public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
      * 用户主体借助 {@code sys_user} 换算出所属部门，这样「部门及以下」范围的角色也能看到成员的个人配额。
      * 全局主体不参与本条件，由 {@link #selectGlobalQuotaList} 单独放行。
      */
-    String DEPT_SUBJECT_SCOPE = "(CASE WHEN subject_type = 'dept' THEN subject_id "
-        + "WHEN subject_type = 'user' THEN (SELECT u.dept_id FROM sys_user u WHERE u.user_id = ai_quota.subject_id) "
+    String DEPT_SUBJECT_SCOPE = "(CASE WHEN subject_type = '" + SUBJECT_TYPE_DEPT + "' THEN subject_id "
+        + "WHEN subject_type = '" + SUBJECT_TYPE_USER + "' THEN (SELECT u.dept_id FROM sys_user u WHERE u.user_id = ai_quota.subject_id) "
         + "ELSE 0 END)";
 
     /**
@@ -40,7 +52,8 @@ public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
      * <p>
      * 仅用户主体参与「仅本人」比较，部门与全局主体的 {@code subject_id} 是部门ID与 0，不能与用户ID比较。
      */
-    String USER_SUBJECT_SCOPE = "(CASE WHEN subject_type = 'user' THEN subject_id ELSE 0 END)";
+    String USER_SUBJECT_SCOPE = "(CASE WHEN subject_type = '" + SUBJECT_TYPE_USER
+        + "' THEN subject_id ELSE 0 END)";
 
     /**
      * 查询全局配额
@@ -113,10 +126,28 @@ public interface AiQuotaMapper extends BaseMapperPlus<AiQuota, AiQuotaVo> {
             .eqIfText(AiQuota::getStatus, bo.getStatus())
             // 主体名称不在配额表上，按主体类型回查部门名或用户昵称/账号；整体加括号，避免 OR 与其它条件混淆
             .apply(StringUtils.isNotBlank(bo.getSubjectName()),
-                "((subject_type = 'dept' AND subject_id IN (SELECT dept_id FROM sys_dept WHERE dept_name LIKE {0})) "
-                    + "OR (subject_type = 'user' AND subject_id IN "
+                "((subject_type = '" + SUBJECT_TYPE_DEPT + "' AND subject_id IN (SELECT dept_id FROM sys_dept WHERE dept_name LIKE {0})) "
+                    + "OR (subject_type = '" + SUBJECT_TYPE_USER + "' AND subject_id IN "
                     + "(SELECT user_id FROM sys_user WHERE nick_name LIKE {0} OR user_name LIKE {0})))",
                 "%" + bo.getSubjectName() + "%");
+    }
+
+    /**
+     * 统计同主体、同周期、同类型的配额数量，用于新增与修改前的唯一性校验
+     *
+     * @param subjectType     主体类型
+     * @param subjectId       主体ID，全局为0
+     * @param period          统计周期
+     * @param excludeQuotaId  修改时排除自身，新增传 null
+     * @return 命中的配额数量
+     */
+    default long countBySubject(String subjectType, Long subjectId, String period, Long excludeQuotaId) {
+        return this.selectCount(QueryBuilder.lambda(AiQuota.class)
+            .eq(AiQuota::getSubjectType, subjectType)
+            .eq(AiQuota::getSubjectId, subjectId)
+            .eq(AiQuota::getPeriod, period)
+            .ne(excludeQuotaId != null, AiQuota::getQuotaId, excludeQuotaId)
+            .build());
     }
 
     /**
