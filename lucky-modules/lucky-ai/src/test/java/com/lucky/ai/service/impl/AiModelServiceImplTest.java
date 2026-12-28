@@ -66,7 +66,7 @@ class AiModelServiceImplTest {
         Page<AiModelVo> page = new Page<>();
         page.setRecords(List.of(model(1L), model(2L), model(3L)));
         when(modelMapper.selectPageModelList(any(), any())).thenReturn(page);
-        when(providerMapper.selectProviderNameMap()).thenReturn(Map.of());
+        when(providerMapper.selectProviderNameMap(any())).thenReturn(Map.of());
         when(resourceGrantChecker.filterAccessible(ResourceGrantType.MODEL, List.of(1L, 2L, 3L))).thenReturn(Set.of(1L, 3L));
 
         List<AiModelVo> rows = modelService.queryPage(new AiModelBo(), new PageQuery(10, 1)).getRows().stream().toList();

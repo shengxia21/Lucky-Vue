@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import java.util.ArrayList;
+import com.lucky.ai.support.TextParsers;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -89,7 +91,16 @@ public class AiModelRouteServiceImpl implements IAiModelRouteService {
         if (list == null || list.isEmpty()) {
             return;
         }
-        Map<Long, String> modelNameMap = modelMapper.selectModelNameMap();
+        // 只查当前页出现的主模型与备用模型名称，避免全表扫描
+        List<Long> modelIds = new ArrayList<>();
+        for (AiModelRouteVo vo : list) {
+            if (vo.getPrimaryModelId() != null) {
+                modelIds.add(vo.getPrimaryModelId());
+            }
+            modelIds.addAll(TextParsers.parseLongList(vo.getFallbackModelIds()));
+        }
+        Map<Long, String> modelNameMap = modelMapper.selectModelNameMap(
+            modelIds.stream().distinct().toList());
         for (AiModelRouteVo vo : list) {
             vo.setPrimaryModelName(modelNameMap.get(vo.getPrimaryModelId()));
             vo.setFallbackModelNames(joinModelNames(vo.getFallbackModelIds(), modelNameMap));

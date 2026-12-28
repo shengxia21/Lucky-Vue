@@ -136,7 +136,7 @@ public class AiModelServiceImpl implements IAiModelService {
 
     private void fillProviderName(List<AiModelVo> list) {
         RowFillers.fillNames(list, AiModelVo::getProviderId, AiModelVo::setProviderName,
-            providerMapper::selectProviderNameMap);
+            () -> providerMapper.selectProviderNameMap(RowFillers.distinctIds(list, AiModelVo::getProviderId)));
     }
 
     /**

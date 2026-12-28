@@ -91,13 +91,20 @@ public interface AiModelMapper extends BaseMapperPlus<AiModel, AiModelVo> {
     }
 
     /**
-     * 查询模型ID与名称映射，用于列表回填名称
+     * 查询指定模型的ID与名称映射，用于列表回填名称
+     * <p>
+     * 按当前页出现的模型ID取名称，不做全表扫描。
      *
-     * @return 模型名称映射
+     * @param modelIds 模型ID集合
+     * @return 模型名称映射，入参为空时返回空映射
      */
-    default Map<Long, String> selectModelNameMap() {
+    default Map<Long, String> selectModelNameMap(Collection<Long> modelIds) {
+        if (modelIds == null || modelIds.isEmpty()) {
+            return Map.of();
+        }
         return this.selectList(QueryBuilder.lambda(AiModel.class)
                 .select(AiModel::getModelId, AiModel::getModelName)
+                .in(AiModel::getModelId, modelIds)
                 .build())
             .stream()
             .collect(Collectors.toMap(AiModel::getModelId, AiModel::getModelName, (a, b) -> a));

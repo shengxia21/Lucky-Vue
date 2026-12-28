@@ -91,7 +91,7 @@ public class AiApiKeyServiceImpl implements IAiApiKeyService {
 
     private void fillProviderName(List<AiApiKeyVo> list) {
         RowFillers.fillNames(list, AiApiKeyVo::getProviderId, AiApiKeyVo::setProviderName,
-            providerMapper::selectProviderNameMap);
+            () -> providerMapper.selectProviderNameMap(RowFillers.distinctIds(list, AiApiKeyVo::getProviderId)));
     }
 
     /**

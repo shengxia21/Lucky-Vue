@@ -8,6 +8,7 @@ import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -62,13 +63,20 @@ public interface AiProviderMapper extends BaseMapperPlus<AiProvider, AiProviderV
     }
 
     /**
-     * 查询厂商ID与名称映射，用于列表回填名称
+     * 查询指定厂商的ID与名称映射，用于列表回填名称
+     * <p>
+     * 按当前页出现的厂商ID取名称，不做全表扫描。
      *
-     * @return 厂商名称映射
+     * @param providerIds 厂商ID集合
+     * @return 厂商名称映射，入参为空时返回空映射
      */
-    default Map<Long, String> selectProviderNameMap() {
+    default Map<Long, String> selectProviderNameMap(Collection<Long> providerIds) {
+        if (providerIds == null || providerIds.isEmpty()) {
+            return Map.of();
+        }
         return this.selectList(QueryBuilder.lambda(AiProvider.class)
                 .select(AiProvider::getProviderId, AiProvider::getProviderName)
+                .in(AiProvider::getProviderId, providerIds)
                 .build())
             .stream()
             .collect(Collectors.toMap(AiProvider::getProviderId, AiProvider::getProviderName, (a, b) -> a));

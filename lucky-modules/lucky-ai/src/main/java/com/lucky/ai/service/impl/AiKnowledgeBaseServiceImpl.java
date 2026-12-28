@@ -221,7 +221,9 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
 
     private void fillModelName(List<AiKnowledgeBaseVo> list) {
         RowFillers.fillNames(list, AiKnowledgeBaseVo::getEmbeddingModelId,
-            AiKnowledgeBaseVo::setEmbeddingModelName, modelMapper::selectModelNameMap);
+            AiKnowledgeBaseVo::setEmbeddingModelName,
+            () -> modelMapper.selectModelNameMap(
+                RowFillers.distinctIds(list, AiKnowledgeBaseVo::getEmbeddingModelId)));
     }
 
     private void fillDocCount(List<AiKnowledgeBaseVo> list) {

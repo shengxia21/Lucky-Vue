@@ -1,5 +1,6 @@
 package com.lucky.ai.support;
 
+import java.util.Objects;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.exception.ServiceException;
@@ -59,6 +60,20 @@ public final class RowFillers {
             return list;
         }
         return list.stream().filter(item -> accessible.contains(idGetter.apply(item))).toList();
+    }
+
+    /**
+     * 提取列表中的非空去重ID，用于按当前页批量查询关联名称
+     *
+     * @param list     列表，可为空
+     * @param idGetter ID提取
+     * @return 去重后的非空ID列表
+     */
+    public static <T> List<Long> distinctIds(List<T> list, Function<T, Long> idGetter) {
+        if (list == null || list.isEmpty()) {
+            return List.of();
+        }
+        return list.stream().map(idGetter).filter(Objects::nonNull).distinct().toList();
     }
 
     /**
