@@ -1,5 +1,7 @@
 package com.lucky.ai.service.impl;
 
+import java.util.Collection;
+import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.cache.AiCacheInvalidator;
 import com.lucky.ai.domain.AiResourceGrant;
 import com.lucky.ai.domain.bo.AiResourceGrantSaveBo;
@@ -78,22 +80,24 @@ class AiResourceGrantServiceImplTest {
     }
 
     @Test
-    @DisplayName("保存授权：先清空该资源的角色与用户授权，再写入本次提交的对象，重复ID只保留一个")
+    @DisplayName("保存授权：先清空该资源的角色与用户授权，再批量写入本次提交的对象，重复ID只保留一个")
     void saveOverwritesGrants() {
-        when(grantMapper.insert(any(AiResourceGrant.class))).thenReturn(1);
+        when(modelMapper.selectById(RESOURCE_ID)).thenReturn(new AiModel());
+        when(grantMapper.insertBatch(any())).thenReturn(true);
 
         assertThat(grantService.saveGrants(saveBo(List.of(3L, 3L, 4L), List.of(9L)))).isTrue();
 
         InOrder order = inOrder(grantMapper, resourceGrantChecker, cacheInvalidator);
         order.verify(grantMapper).deleteByResourceAndSubject(ResourceGrantType.MODEL, RESOURCE_ID, GrantSubjectType.ROLE);
         order.verify(grantMapper).deleteByResourceAndSubject(ResourceGrantType.MODEL, RESOURCE_ID, GrantSubjectType.USER);
-        ArgumentCaptor<AiResourceGrant> captor = ArgumentCaptor.forClass(AiResourceGrant.class);
-        order.verify(grantMapper, times(3)).insert(captor.capture());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Collection<AiResourceGrant>> captor = ArgumentCaptor.forClass(Collection.class);
+        order.verify(grantMapper).insertBatch(captor.capture());
         // 模型授权变了必须让智能体装配缓存失效，否则要到重启或改智能体配置才生效
         order.verify(resourceGrantChecker).evictCache();
         order.verify(cacheInvalidator).invalidateAgentRuntime();
 
-        assertThat(captor.getAllValues())
+        assertThat(captor.getValue())
             .extracting(AiResourceGrant::getSubjectType, AiResourceGrant::getSubjectId)
             .containsExactly(
                 tuple(GrantSubjectType.ROLE.getCode(), 3L),
@@ -104,11 +108,25 @@ class AiResourceGrantServiceImplTest {
     @Test
     @DisplayName("保存授权：对象全部为空时只清空，不产生写入")
     void saveEmptyOnlyClears() {
+        when(modelMapper.selectById(RESOURCE_ID)).thenReturn(new AiModel());
+
         assertThat(grantService.saveGrants(saveBo(List.of(), List.of()))).isTrue();
 
-        verify(grantMapper, never()).insert(any(AiResourceGrant.class));
+        verify(grantMapper, never()).insertBatch(any());
         verify(grantMapper).deleteByResourceAndSubject(ResourceGrantType.MODEL, RESOURCE_ID, GrantSubjectType.ROLE);
         verify(grantMapper).deleteByResourceAndSubject(ResourceGrantType.MODEL, RESOURCE_ID, GrantSubjectType.USER);
+    }
+
+    @Test
+    @DisplayName("保存授权：被授权资源不存在时拒绝，不清理已有授权也不写入")
+    void saveRejectedForMissingResource() {
+        when(modelMapper.selectById(RESOURCE_ID)).thenReturn(null);
+
+        assertThatThrownBy(() -> grantService.saveGrants(saveBo(List.of(3L), List.of())))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("被授权资源不存在");
+
+        verifyNoInteractions(grantMapper, resourceGrantChecker, cacheInvalidator);
     }
 
     @Test

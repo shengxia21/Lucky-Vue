@@ -66,7 +66,9 @@ public class AiEvalDatasetServiceImpl implements IAiEvalDatasetService {
         AiEvalDatasetVo vo = datasetMapper.selectVoById(datasetId);
         // 详情同样回填被测对象名称：编辑弹窗的被测对象下拉只列授权过的对象，
         // 不带名称时未授权的对象在弹窗里会退化成一串ID
-        fillTargetName(vo == null ? List.of() : List.of(vo));
+        if (vo != null) {
+            fillTargetName(List.of(vo));
+        }
         return vo;
     }
 

@@ -57,10 +57,9 @@ public class AiAgentServiceImpl implements IAiAgentService {
         List<AiAgentVo> list = agentMapper.selectAgentList();
         List<AiAgentVo> accessible = RowFillers.filterAccessible(resourceGrantChecker, ResourceGrantType.AGENT,
             list, AiAgentVo::getAgentId);
-        return accessible.stream()
-            // 使用面只需要选择所需的信息，系统提示词与编排配置属于管理面，不下发
-            .peek(this::stripManageFields)
-            .toList();
+        // 使用面只需要选择所需的信息，系统提示词与编排配置属于管理面，不下发
+        accessible.forEach(this::stripManageFields);
+        return accessible;
     }
 
     @Override

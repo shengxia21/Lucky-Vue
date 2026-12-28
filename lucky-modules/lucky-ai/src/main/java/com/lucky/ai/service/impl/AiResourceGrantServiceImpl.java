@@ -1,5 +1,6 @@
 package com.lucky.ai.service.impl;
 
+import java.util.function.Function;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -56,6 +57,11 @@ import java.util.Set;
 @Service
 public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
 
+    /**
+     * 「只看已限定」筛选开关的取值
+     */
+    private static final int RESTRICTED_YES = 1;
+
     private final AiResourceGrantMapper grantMapper;
     private final AiAgentMapper agentMapper;
     private final AiModelMapper modelMapper;
@@ -90,7 +96,7 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
 
         // 「只看已限定」必须在分页前收窄，否则 total 与筛选结果对不上
         Set<Long> limitIds = null;
-        if (Integer.valueOf(1).equals(bo.getRestricted())) {
+        if (Integer.valueOf(RESTRICTED_YES).equals(bo.getRestricted())) {
             limitIds = new HashSet<>(roleMap.keySet());
             limitIds.addAll(userMap.keySet());
             if (limitIds.isEmpty()) {
@@ -102,10 +108,7 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
             AiAgentBo agentQuery = new AiAgentBo();
             agentQuery.setAgentName(bo.getResourceName());
             Page<AiAgentVo> page = agentMapper.selectPageAgentList(bo.build(), agentQuery, limitIds);
-            List<AiResourceGrantItemVo> rows = page.getRecords().stream()
-                .map(vo -> toItem(vo.getAgentId(), vo.getAgentName(), roleMap, userMap))
-                .toList();
-            return PageResult.build(rows, page.getTotal());
+            return toItemPage(page, vo -> toItem(vo.getAgentId(), vo.getAgentName(), roleMap, userMap));
         }
 
         if (type == ResourceGrantType.KB) {
@@ -113,19 +116,13 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
             kbQuery.setKbName(bo.getResourceName());
             Page<AiKnowledgeBaseVo> page = knowledgeBaseMapper.selectPageKbList(
                 bo.build(), kbQuery, KbVisibilityScope.current(), limitIds);
-            List<AiResourceGrantItemVo> rows = page.getRecords().stream()
-                .map(vo -> toItem(vo.getKbId(), vo.getKbName(), roleMap, userMap))
-                .toList();
-            return PageResult.build(rows, page.getTotal());
+            return toItemPage(page, vo -> toItem(vo.getKbId(), vo.getKbName(), roleMap, userMap));
         }
 
         AiModelBo modelQuery = new AiModelBo();
         modelQuery.setModelName(bo.getResourceName());
         Page<AiModelVo> page = modelMapper.selectPageModelList(bo.build(), modelQuery, limitIds);
-        List<AiResourceGrantItemVo> rows = page.getRecords().stream()
-            .map(vo -> toItem(vo.getModelId(), modelDisplayName(vo), roleMap, userMap))
-            .toList();
-        return PageResult.build(rows, page.getTotal());
+        return toItemPage(page, vo -> toItem(vo.getModelId(), modelDisplayName(vo), roleMap, userMap));
     }
 
     @Override
@@ -142,6 +139,7 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
             || containsSubject(bo.getUserIds(), SystemConstants.SUPER_ADMIN_USER_ID)) {
             throw new ServiceException("超级管理员默认拥有全部资源的权限，无需授权");
         }
+        assertResourceExists(type, resourceId);
 
         // 覆盖式保存：先清空该资源的全部授权再写入。
         // 不能只清角色不清用户，否则页面不展示用户时会把人悄悄清掉。
@@ -151,7 +149,9 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
         List<AiResourceGrant> grants = new ArrayList<>();
         collect(grants, type, resourceId, GrantSubjectType.ROLE, bo.getRoleIds());
         collect(grants, type, resourceId, GrantSubjectType.USER, bo.getUserIds());
-        grants.forEach(grantMapper::insert);
+        if (!grants.isEmpty()) {
+            grantMapper.insertBatch(grants);
+        }
 
         // 同一请求内改完再读时，不能读到改之前的快照
         resourceGrantChecker.evictCache();
@@ -163,6 +163,28 @@ public class AiResourceGrantServiceImpl implements IAiResourceGrantService {
         log.info("保存资源授权 type={} resourceId={} 角色={} 用户={}",
             type.getCode(), resourceId, bo.getRoleIds(), bo.getUserIds());
         return true;
+    }
+
+    /**
+     * 校验被授权资源真实存在，避免为已删除或写错的资源ID保存出一批永远匹配不到的授权
+     */
+    private void assertResourceExists(ResourceGrantType type, Long resourceId) {
+        Object resource = switch (type) {
+            case AGENT -> agentMapper.selectById(resourceId);
+            case KB -> knowledgeBaseMapper.selectById(resourceId);
+            case MODEL -> modelMapper.selectById(resourceId);
+        };
+        if (resource == null) {
+            throw new ServiceException("被授权资源不存在：" + resourceId);
+        }
+    }
+
+    /**
+     * 把资源分页结果转换为授权项分页，三类资源的转换结构一致
+     */
+    private <T> PageResult<AiResourceGrantItemVo> toItemPage(Page<T> page,
+                                                             Function<T, AiResourceGrantItemVo> converter) {
+        return PageResult.build(page.getRecords().stream().map(converter).toList(), page.getTotal());
     }
 
     @Override

@@ -118,6 +118,7 @@ public class AiEvalRunServiceImpl implements IAiEvalRunService {
         run.setFailCount(0);
         run.setStatus(EvalRunStatus.RUNNING.getCode());
         run.setStartTime(LocalDateTime.now());
+        // 统一使用触发时抓取的用户快照回填创建人与部门，不依赖自动填充在异步链路里取登录态
         run.setCreateTime(LocalDateTime.now());
         run.setCreateBy(userContext.userId());
         run.setCreateDept(userContext.deptId());

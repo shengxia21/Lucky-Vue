@@ -100,6 +100,7 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         entity.setChunkSize(defaultIfNull(bo.getChunkSize(), AiRetrievalConstants.DEFAULT_CHUNK_SIZE));
         entity.setChunkOverlap(defaultIfNull(bo.getChunkOverlap(), AiRetrievalConstants.DEFAULT_CHUNK_OVERLAP));
         entity.setTopK(defaultIfNull(bo.getTopK(), AiRetrievalConstants.DEFAULT_TOP_K));
+        validateChunkParams(entity.getChunkSize(), entity.getChunkOverlap());
         entity.setScopeType(KbScopeType.of(bo.getScopeType()).getCode());
         return knowledgeBaseMapper.insert(entity) > 0;
     }
@@ -117,6 +118,14 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         AiKnowledgeBase entity = MapstructUtils.convert(bo, AiKnowledgeBase.class);
         entity.setEmbeddingModelId(existing.getEmbeddingModelId());
         entity.setDimension(existing.getDimension());
+        if (bo.getScopeType() != null) {
+            entity.setScopeType(KbScopeType.of(bo.getScopeType()).getCode());
+        }
+        int chunkSize = bo.getChunkSize() != null ? bo.getChunkSize()
+            : defaultIfNull(existing.getChunkSize(), AiRetrievalConstants.DEFAULT_CHUNK_SIZE);
+        int chunkOverlap = bo.getChunkOverlap() != null ? bo.getChunkOverlap()
+            : defaultIfNull(existing.getChunkOverlap(), AiRetrievalConstants.DEFAULT_CHUNK_OVERLAP);
+        validateChunkParams(chunkSize, chunkOverlap);
         return knowledgeBaseMapper.updateById(entity) > 0;
     }
 
@@ -203,6 +212,15 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
      * 已从数据库删除、待清理外部存储的知识库资源
      */
     private record DeletedKbResources(Long kbId, VectorSpace space, List<AiDocument> documents) {
+    }
+
+    /**
+     * 分片重叠长度必须小于分片长度，否则步进非正、分片无法推进
+     */
+    private void validateChunkParams(Integer chunkSize, Integer chunkOverlap) {
+        if (chunkSize != null && chunkOverlap != null && chunkOverlap >= chunkSize) {
+            throw new ServiceException("分片重叠长度必须小于分片长度");
+        }
     }
 
     private AiModel requireEmbeddingModel(Long modelId) {
