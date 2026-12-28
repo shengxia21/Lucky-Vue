@@ -1,7 +1,6 @@
 package com.lucky.ai.domain.vo;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.linpeilie.annotations.AutoMapper;
 import lombok.Data;
 import com.lucky.ai.domain.AiApiKey;
@@ -48,7 +47,6 @@ public class AiApiKeyVo implements Serializable {
      * 密钥明文，仅用于服务端脱敏计算，不返回前端
      */
     @JsonIgnore
-    @JsonProperty
     private String apiKey;
 
     /**
