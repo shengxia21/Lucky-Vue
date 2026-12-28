@@ -3,6 +3,7 @@ package com.lucky.ai.quota;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.lucky.ai.domain.AiQuota;
+import com.lucky.common.core.exception.ServiceException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -195,14 +196,7 @@ public class RedisQuotaUsageStore implements QuotaUsageStore {
             String.valueOf(usedCostMicrosOf(quota)),
             String.valueOf(Math.max(1, ttlSeconds)),
             String.valueOf(RESERVATION_TTL_SECONDS));
-        int code = parseCode(result);
-        if (code == 1) {
-            return ReserveResult.tokenExhausted();
-        }
-        if (code == 2) {
-            return ReserveResult.costExhausted();
-        }
-        return ReserveResult.allowed();
+        return parseReserveResult(result, traceId, quota.getQuotaId());
     }
 
     @Override
@@ -230,16 +224,51 @@ public class RedisQuotaUsageStore implements QuotaUsageStore {
         }
     }
 
-    private int parseCode(String result) {
-        if (result == null || result.isEmpty()) {
-            return 0;
+    /**
+     * 解析预扣脚本返回值
+     * <p>
+     * 格式为 {@code code;reservedTokens;reservedCost}，code 取值 0 允许、1 Token 超限、2 费用超限。
+     * 解析失败不能按「允许」放行：Redis 侧异常或脚本被改坏时若静默放行，配额闸门就形同虚设，
+     * 因此空值、未知状态码与非法数字一律记错误日志并按拒绝处理。
+     */
+    private ReserveResult parseReserveResult(String result, String traceId, Long quotaId) {
+        if (result == null || result.isBlank()) {
+            log.error("配额预扣脚本返回为空，按拒绝处理 traceId={} quotaId={}", traceId, quotaId);
+            throw new ServiceException("配额校验失败，请稍后重试");
         }
-        int sep = result.indexOf(';');
-        String code = sep >= 0 ? result.substring(0, sep) : result;
+        String[] parts = result.split(";");
+        int code;
         try {
-            return Integer.parseInt(code);
+            code = Integer.parseInt(parts[0].trim());
         } catch (NumberFormatException e) {
-            return 0;
+            log.error("配额预扣脚本返回值无法解析，按拒绝处理 traceId={} quotaId={} result={}", traceId, quotaId, result);
+            throw new ServiceException("配额校验失败，请稍后重试");
+        }
+        if (code == 1) {
+            return ReserveResult.tokenExhausted();
+        }
+        if (code == 2) {
+            return ReserveResult.costExhausted();
+        }
+        if (code != 0) {
+            log.error("配额预扣脚本返回未知状态码，按拒绝处理 traceId={} quotaId={} result={}", traceId, quotaId, result);
+            throw new ServiceException("配额校验失败，请稍后重试");
+        }
+        return ReserveResult.allowed(
+            parseReserved(parts, 1, traceId, quotaId, result),
+            parseReserved(parts, 2, traceId, quotaId, result));
+    }
+
+    private long parseReserved(String[] parts, int index, String traceId, Long quotaId, String raw) {
+        if (index >= parts.length) {
+            log.error("配额预扣脚本缺少预扣量字段，按拒绝处理 traceId={} quotaId={} result={}", traceId, quotaId, raw);
+            throw new ServiceException("配额校验失败，请稍后重试");
+        }
+        try {
+            return Long.parseLong(parts[index].trim());
+        } catch (NumberFormatException e) {
+            log.error("配额预扣脚本预扣量字段非法，按拒绝处理 traceId={} quotaId={} result={}", traceId, quotaId, raw);
+            throw new ServiceException("配额校验失败，请稍后重试");
         }
     }
 

@@ -56,21 +56,27 @@ public interface QuotaUsageStore {
     /**
      * 预扣结果
      *
-     * @param permitted          是否允许调用
+     * @param permitted           是否允许调用
      * @param tokenQuotaExhausted 不允许时是否因 Token 超限（否则为费用超限）
+     * @param reservedTokens      本次实际预扣的 Token 数（用于对账与排查）
+     * @param reservedCostMicros  本次实际预扣的费用（微元，用于对账与排查）
      */
-    record ReserveResult(boolean permitted, boolean tokenQuotaExhausted) {
+    record ReserveResult(boolean permitted, boolean tokenQuotaExhausted, long reservedTokens, long reservedCostMicros) {
 
         public static ReserveResult allowed() {
-            return new ReserveResult(true, false);
+            return new ReserveResult(true, false, 0L, 0L);
+        }
+
+        public static ReserveResult allowed(long reservedTokens, long reservedCostMicros) {
+            return new ReserveResult(true, false, reservedTokens, reservedCostMicros);
         }
 
         public static ReserveResult tokenExhausted() {
-            return new ReserveResult(false, true);
+            return new ReserveResult(false, true, 0L, 0L);
         }
 
         public static ReserveResult costExhausted() {
-            return new ReserveResult(false, false);
+            return new ReserveResult(false, false, 0L, 0L);
         }
 
     }

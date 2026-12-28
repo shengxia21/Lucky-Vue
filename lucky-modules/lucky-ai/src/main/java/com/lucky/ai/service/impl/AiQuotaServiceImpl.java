@@ -195,6 +195,8 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
             QuotaUsageStore.ReserveResult result = quotaUsageStore.reserve(
                 traceId, quota, reserveTokens, reserveCostMicros, ttlSeconds(quota));
             if (result.permitted()) {
+                log.debug("配额预扣成功 traceId={} quotaId={} reservedTokens={} reservedCostMicros={}",
+                    traceId, quota.getQuotaId(), result.reservedTokens(), result.reservedCostMicros());
                 continue;
             }
             // 本次调用已预扣成功的配额要回滚，避免占用额度
