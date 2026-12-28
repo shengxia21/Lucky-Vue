@@ -1,8 +1,6 @@
 package com.lucky.ai.agent;
 
 import com.lucky.ai.support.AiRetrievalConstants;
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
 import com.lucky.ai.cache.TtlLruCache;
@@ -22,6 +20,7 @@ import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.ai.spi.AiCallContextPropagator;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.rag.content.Content;

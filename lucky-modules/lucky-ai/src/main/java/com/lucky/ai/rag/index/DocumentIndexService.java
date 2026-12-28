@@ -1,7 +1,5 @@
 package com.lucky.ai.rag.index;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.lucky.ai.config.AiIndexExecutorConfig;
 import com.lucky.ai.context.AiExecutionScope;
@@ -22,6 +20,7 @@ import com.lucky.common.vector.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;

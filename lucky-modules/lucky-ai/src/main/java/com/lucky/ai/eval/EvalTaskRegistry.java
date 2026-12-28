@@ -1,14 +1,12 @@
 package com.lucky.ai.eval;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 /**
  * 评测任务登记表
  * <p>

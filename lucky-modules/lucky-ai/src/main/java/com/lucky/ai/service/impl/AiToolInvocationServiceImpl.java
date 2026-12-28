@@ -1,7 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.ai.agent.execute.ToolExecutorFactory;
@@ -26,6 +24,7 @@ import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.satoken.utils.LoginHelper;
 import com.lucky.system.api.UserService;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.RequiredArgsConstructor;

@@ -1,8 +1,6 @@
 package com.lucky.ai.service.impl;
 
 import com.lucky.ai.support.AiRetrievalConstants;
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
@@ -26,6 +24,7 @@ import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.support.SseEventSender;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;

@@ -1,7 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.AiKnowledgeBase;
@@ -33,6 +31,7 @@ import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.core.query.QueryBuilder;
 import com.lucky.system.api.UserService;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

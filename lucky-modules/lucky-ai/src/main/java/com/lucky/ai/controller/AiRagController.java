@@ -1,12 +1,11 @@
 package com.lucky.ai.controller;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.RagService;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.core.utils.ServletUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

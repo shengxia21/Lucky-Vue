@@ -1,8 +1,6 @@
 package com.lucky.ai.eval;
 
 import com.lucky.ai.support.AiRetrievalConstants;
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.context.AiExecutionScope;
@@ -26,6 +24,7 @@ import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.data.message.UserMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

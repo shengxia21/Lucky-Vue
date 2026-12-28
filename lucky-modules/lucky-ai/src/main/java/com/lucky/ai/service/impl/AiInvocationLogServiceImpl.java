@@ -1,7 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
@@ -18,6 +16,7 @@ import com.lucky.common.ai.spi.AiUsageSink;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.system.api.UserService;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

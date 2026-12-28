@@ -1,7 +1,5 @@
 package com.lucky.ai.controller;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiOverviewBo;
 import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
@@ -9,6 +7,7 @@ import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 import com.lucky.ai.service.IAiOverviewService;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.web.core.BaseController;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;

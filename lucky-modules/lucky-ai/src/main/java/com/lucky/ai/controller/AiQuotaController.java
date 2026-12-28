@@ -1,7 +1,5 @@
 package com.lucky.ai.controller;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
@@ -15,6 +13,7 @@ import com.lucky.common.log.enums.BusinessType;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.common.redis.annotation.RepeatSubmit;
 import com.lucky.common.web.core.BaseController;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;

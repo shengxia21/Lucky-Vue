@@ -1,7 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.config.AiEvalExecutorConfig;
 import com.lucky.ai.domain.AiEvalDataset;
@@ -23,6 +21,7 @@ import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.task.TaskExecutor;

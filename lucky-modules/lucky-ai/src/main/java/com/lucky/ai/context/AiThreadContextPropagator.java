@@ -1,10 +1,9 @@
 package com.lucky.ai.context;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.common.ai.runtime.ChatExecution;
 import com.lucky.common.ai.runtime.ChatExecutionHolder;
 import com.lucky.common.ai.spi.AiCallContextPropagator;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import org.springframework.stereotype.Component;
 
 /**

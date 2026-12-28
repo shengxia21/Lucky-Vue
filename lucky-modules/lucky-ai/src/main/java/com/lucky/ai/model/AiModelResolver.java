@@ -3,8 +3,6 @@ package com.lucky.ai.model;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.ai.support.TextParsers;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiModelRoute;
 import com.lucky.ai.domain.AiProvider;
@@ -18,6 +16,7 @@ import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

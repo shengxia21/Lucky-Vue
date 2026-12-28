@@ -2,8 +2,6 @@ package com.lucky.ai.agent.assemble;
 
 import com.lucky.ai.agent.support.ToolDefinitions;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.ai.agent.execute.GuardedToolExecutor;
 import com.lucky.ai.agent.execute.ToolExecutorFactory;
@@ -18,6 +16,7 @@ import com.lucky.common.agent.tool.ToolSpecBuilder;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.satoken.utils.LoginHelper;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.RequiredArgsConstructor;

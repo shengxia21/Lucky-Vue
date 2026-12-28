@@ -1,7 +1,5 @@
 package com.lucky.ai.mcp;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.agent.execute.GuardedToolExecutor;
 import com.lucky.ai.domain.AiMcpServer;
 import com.lucky.ai.enums.ToolRiskLevel;
@@ -12,6 +10,7 @@ import com.lucky.common.agent.mcp.McpServerDefinition;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.mcp.McpToolExecutor;
 import dev.langchain4j.mcp.client.McpClient;

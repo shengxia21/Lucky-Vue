@@ -1,11 +1,10 @@
 package com.lucky.ai.quota;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.spi.AiCallGuard;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

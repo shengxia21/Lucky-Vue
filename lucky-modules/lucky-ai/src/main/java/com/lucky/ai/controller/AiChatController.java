@@ -3,14 +3,13 @@ package com.lucky.ai.controller;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import com.lucky.common.web.core.BaseController;
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiChatBo;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.core.utils.ServletUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

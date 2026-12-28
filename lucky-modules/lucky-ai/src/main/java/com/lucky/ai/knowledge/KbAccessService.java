@@ -4,11 +4,10 @@ import com.lucky.ai.grant.ResourceGrantChecker;
 
 import com.lucky.ai.context.KbVisibilityScope;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

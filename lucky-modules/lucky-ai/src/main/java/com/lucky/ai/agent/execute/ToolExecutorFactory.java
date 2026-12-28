@@ -1,7 +1,5 @@
 package com.lucky.ai.agent.execute;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.agent.support.ToolDefinitions;
 import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.ai.domain.AiTool;
@@ -10,6 +8,7 @@ import com.lucky.common.agent.execute.HttpToolExecutor;
 import com.lucky.common.agent.execute.HttpToolGuard;
 import com.lucky.common.agent.execute.LocalToolExecutor;
 import com.lucky.common.agent.tool.ToolDefinition;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.service.tool.ToolExecutor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationContext;

@@ -1,7 +1,5 @@
 package com.lucky.ai.service.impl;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiEvalCase;
 import com.lucky.ai.domain.bo.AiEvalCaseBo;
@@ -11,6 +9,7 @@ import com.lucky.ai.service.IAiEvalCaseService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.utils.MapstructUtils;
 import com.lucky.common.mybatis.core.page.PageQuery;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

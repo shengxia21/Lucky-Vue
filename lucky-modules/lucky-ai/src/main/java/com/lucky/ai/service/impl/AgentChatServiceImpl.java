@@ -1,8 +1,6 @@
 package com.lucky.ai.service.impl;
 
 import com.lucky.ai.support.AiRetrievalConstants;
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.config.AiChatExecutorConfig;
@@ -23,6 +21,7 @@ import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import dev.langchain4j.service.TokenStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;

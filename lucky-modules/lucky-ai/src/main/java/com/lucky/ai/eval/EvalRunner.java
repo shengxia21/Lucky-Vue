@@ -1,7 +1,5 @@
 package com.lucky.ai.eval;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.lucky.ai.context.AiExecutionScope;
 import com.lucky.ai.domain.AiEvalCase;
@@ -18,6 +16,7 @@ import com.lucky.ai.support.AuditFields;
 import com.lucky.ai.support.TextParsers;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

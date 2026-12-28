@@ -2,13 +2,12 @@ package com.lucky.ai.grant;
 
 import com.lucky.ai.context.AiUserContext;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.domain.AiResourceGrant;
 import com.lucky.ai.enums.GrantSubjectType;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiResourceGrantMapper;
 import com.lucky.common.core.exception.ServiceException;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

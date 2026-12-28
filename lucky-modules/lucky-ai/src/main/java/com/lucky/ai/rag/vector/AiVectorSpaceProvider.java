@@ -1,13 +1,12 @@
 package com.lucky.ai.rag.vector;
 
-import com.lucky.ai.config.ConditionalOnAiEnabled;
-
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.vector.config.VectorProperties;
 import com.lucky.common.vector.spi.VectorSpaceProvider;
+import com.lucky.ai.config.ConditionalOnAiEnabled;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
