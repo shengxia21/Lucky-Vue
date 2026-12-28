@@ -56,7 +56,15 @@ public class McpClientManager {
     private final Map<Long, String> serverCodes = new ConcurrentHashMap<>();
 
     /**
+     * 服务ID 到服务定义的短缓存：每次工具调用都查库没有意义，配置变更经缓存失效广播清理
+     */
+    private final Map<Long, McpServerDefinition> definitions = new ConcurrentHashMap<>();
+
+    /**
      * 装配指定 MCP 服务下的全部工具
+     * <p>
+     * 不同服务可能提供同名工具，后装配的直接覆盖会让调用被路由到意料之外的服务；
+     * 这里按工具名去重，保留先装配的服务并记录告警。
      *
      * @param serverIds MCP 服务ID列表
      */
@@ -65,10 +73,17 @@ public class McpClientManager {
             return Map.of();
         }
         Map<ToolSpecification, ToolExecutor> result = new LinkedHashMap<>();
+        Map<String, Long> toolOwners = new LinkedHashMap<>();
         for (Long serverId : serverIds) {
             try {
                 McpClient client = getClient(serverId);
                 for (ToolSpecification spec : client.listTools()) {
+                    Long owner = toolOwners.putIfAbsent(spec.name(), serverId);
+                    if (owner != null) {
+                        log.warn("MCP 工具重名，保留先装配的服务 tool={} keptServerId={} skippedServerId={}",
+                            spec.name(), owner, serverId);
+                        continue;
+                    }
                     ToolExecutor guarded = new GuardedToolExecutor(
                         spec.name(),
                         StringUtils.isBlank(spec.description()) ? spec.name() : spec.description(),
@@ -106,6 +121,7 @@ public class McpClientManager {
      * 没有记录说明从未建立过连接，无需处理。
      */
     public void invalidate(Long serverId) {
+        definitions.remove(serverId);
         String serverCode = serverCodes.remove(serverId);
         if (serverCode != null) {
             connectionPool.invalidate(serverCode);
@@ -113,20 +129,27 @@ public class McpClientManager {
     }
 
     /**
-     * 读取服务定义，停用或不存在时直接拒绝建连
+     * 读取服务定义（带短缓存），停用或不存在时直接拒绝建连
      */
     private McpServerDefinition definition(Long serverId) {
+        McpServerDefinition cached = definitions.get(serverId);
+        if (cached != null) {
+            return cached;
+        }
         AiMcpServer server = serverMapper.selectById(serverId);
         if (server == null || !SystemConstants.NORMAL.equals(server.getStatus())) {
+            definitions.remove(serverId);
             throw new ServiceException("MCP 服务不存在或已停用：" + serverId);
         }
         serverCodes.put(serverId, server.getServerCode());
-        return new McpServerDefinition(
+        McpServerDefinition definition = new McpServerDefinition(
             server.getServerCode(),
             server.getTransport(),
             server.getEndpoint(),
             server.getHeaders()
         );
+        definitions.put(serverId, definition);
+        return definition;
     }
 
 }

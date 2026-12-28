@@ -29,44 +29,44 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class McpServerToolExecutor implements ToolExecutor {
 
-    private final ToolDefinition tool;
+    private final String toolCode;
+
+    private final Long serverId;
+
+    private final String toolName;
 
     private final McpClientManager mcpClientManager;
 
+    /**
+     * 构造期解析一次调用配置：配置非法或缺少 serverId 时在装配阶段就暴露，不必等模型调用才发现
+     */
     public McpServerToolExecutor(ToolDefinition tool, McpClientManager mcpClientManager) {
-        this.tool = tool;
+        JSONObject config;
+        try {
+            config = JSONUtil.parseObj(StringUtils.isBlank(tool.config()) ? "{}" : tool.config());
+        } catch (Exception e) {
+            throw new ServiceException("工具配置格式非法：" + tool.code());
+        }
+        Long configuredServerId = config.getLong(ToolConfigKeys.SERVER_ID);
+        if (configuredServerId == null) {
+            throw new ServiceException("MCP 工具未配置 serverId：" + tool.code());
+        }
+        String configuredToolName = config.getStr(ToolConfigKeys.TOOL_NAME);
+        this.toolCode = tool.code();
+        this.serverId = configuredServerId;
+        this.toolName = StringUtils.isBlank(configuredToolName) ? tool.code() : configuredToolName;
         this.mcpClientManager = mcpClientManager;
     }
 
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
-        JSONObject config = parseConfig();
-        Long serverId = config.getLong(ToolConfigKeys.SERVER_ID);
-        if (serverId == null) {
-            throw new ServiceException("MCP 工具未配置 serverId：" + tool.code());
-        }
-        String toolName = config.getStr(ToolConfigKeys.TOOL_NAME);
-        if (StringUtils.isBlank(toolName)) {
-            toolName = tool.code();
-        }
         try {
             return new McpToolExecutor(mcpClientManager.getClient(serverId), toolName).execute(request, memoryId);
         } catch (Exception e) {
             log.warn("MCP 工具调用失败 tool={} serverId={} toolName={} reason={}",
-                tool.code(), serverId, toolName, e.getMessage());
+                toolCode, serverId, toolName, e.getMessage());
             // 不再加「工具执行失败」前缀，外层审批/审计执行器会统一包装
             throw new ServiceException(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
-        }
-    }
-
-    /**
-     * 解析调用配置，配置非法时直接报错，避免静默失败
-     */
-    private JSONObject parseConfig() {
-        try {
-            return JSONUtil.parseObj(StringUtils.isBlank(tool.config()) ? "{}" : tool.config());
-        } catch (Exception e) {
-            throw new ServiceException("工具配置格式非法：" + tool.code());
         }
     }
 
