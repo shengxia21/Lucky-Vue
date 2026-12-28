@@ -96,13 +96,27 @@ public class EvalRunner {
                 }
                 long startAt = System.currentTimeMillis();
                 EvalAnswer answer;
+                EvalScore score;
                 // 评测期间屏蔽人工审批，避免往审批中心堆积无人处理的单据
                 try (AiExecutionScope ignored = AiExecutionScope.openEval()) {
                     answer = targetInvoker.invoke(dataset, evalCase.getQuestion());
+                    long latency = System.currentTimeMillis() - startAt;
+                    score = evalScorer.score(evalCase, answer);
+                    saveResult(runId, evalCase, answer, score, latency, docNameCache);
+                    totalLatency += latency;
+                } catch (Exception e) {
+                    // 单条用例失败不影响整批：写入一条失败明细后继续跑下一条，已完成用例的统计不被覆盖
+                    log.warn("评测用例执行失败，记为失败明细并继续 runId={} caseId={}", runId, evalCase.getCaseId(), e);
+                    answer = EvalAnswer.failed(e.getMessage() == null ? "用例执行失败" : e.getMessage());
+                    score = new EvalScore(false, BigDecimal.ZERO, List.of(), List.of(), List.of(), List.of());
+                    long latency = System.currentTimeMillis() - startAt;
+                    totalLatency += latency;
+                    try {
+                        saveResult(runId, evalCase, answer, score, latency, docNameCache);
+                    } catch (Exception saveError) {
+                        log.error("评测失败明细写入失败 runId={} caseId={}", runId, evalCase.getCaseId(), saveError);
+                    }
                 }
-                long latency = System.currentTimeMillis() - startAt;
-                EvalScore score = evalScorer.score(evalCase, answer);
-                saveResult(runId, evalCase, answer, score, latency, docNameCache);
                 executed++;
                 if (score.passed()) {
                     passCount++;
@@ -113,7 +127,6 @@ public class EvalRunner {
                         docHitCount++;
                     }
                 }
-                totalLatency += latency;
                 totalTokens += answer.totalTokens();
                 totalCost = totalCost.add(answer.cost() == null ? BigDecimal.ZERO : answer.cost());
             }

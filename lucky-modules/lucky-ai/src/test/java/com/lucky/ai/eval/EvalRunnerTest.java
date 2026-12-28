@@ -25,6 +25,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -182,6 +183,56 @@ class EvalRunnerTest {
         assertThat(run.getStatus()).isEqualTo(EvalRunStatus.FAILED.getCode());
         assertThat(run.getErrorMsg()).contains("数据集不存在");
         assertThat(registry.isActive(RUN_ID)).isFalse();
+    }
+
+    @Test
+    @DisplayName("单条用例异常：写入失败明细后继续执行后续用例，批次仍完成且统计不归零")
+    void continuesAfterSingleCaseFailure() {
+        AiEvalCase broken = evalCase(1L);
+        broken.setQuestion("坏问题");
+        AiEvalCase normal = evalCase(2L);
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(dataset());
+        when(caseMapper.selectEnabledByDatasetId(DATASET_ID)).thenReturn(List.of(broken, normal));
+        when(targetInvoker.invoke(any(), eq("坏问题"))).thenThrow(new IllegalStateException("目标调用异常"));
+        when(targetInvoker.invoke(any(), eq("订单到哪了"))).thenReturn(answer("订单已发货"));
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getStatus()).isEqualTo(EvalRunStatus.FINISHED.getCode());
+        assertThat(run.getTotalCount()).isEqualTo(2);
+        assertThat(run.getPassCount()).isEqualTo(1);
+        assertThat(run.getFailCount()).isEqualTo(1);
+        assertThat(run.getPassRate()).isEqualByComparingTo("50.00");
+        ArgumentCaptor<AiEvalResult> resultCaptor = ArgumentCaptor.forClass(AiEvalResult.class);
+        verify(resultMapper, times(2)).insert(resultCaptor.capture());
+        assertThat(resultCaptor.getAllValues().get(0).getPassed()).isEqualTo("0");
+        assertThat(resultCaptor.getAllValues().get(0).getErrorMsg()).contains("目标调用异常");
+        assertThat(resultCaptor.getAllValues().get(1).getPassed()).isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("单条明细落库异常：回退写失败明细并继续，后续用例正常入库")
+    void continuesWhenResultInsertFailsForOneCase() {
+        when(runMapper.selectById(RUN_ID)).thenReturn(runningRun());
+        when(datasetMapper.selectById(DATASET_ID)).thenReturn(dataset());
+        when(caseMapper.selectEnabledByDatasetId(DATASET_ID)).thenReturn(List.of(evalCase(1L), evalCase(2L)));
+        when(targetInvoker.invoke(any(), anyString())).thenReturn(answer("订单已发货"));
+        // 第一条用例正常落库时抛错，回退写失败明细与第二条用例落库恢复正常
+        when(resultMapper.insert(any(AiEvalResult.class)))
+            .thenThrow(new RuntimeException("数据库写入异常"))
+            .thenReturn(1)
+            .thenReturn(1);
+
+        runner.execute(RUN_ID);
+
+        AiEvalRun run = captureUpdatedRun();
+        assertThat(run.getStatus()).isEqualTo(EvalRunStatus.FINISHED.getCode());
+        assertThat(run.getTotalCount()).isEqualTo(2);
+        assertThat(run.getPassCount()).isEqualTo(1);
+        assertThat(run.getFailCount()).isEqualTo(1);
+        verify(resultMapper, times(3)).insert(any(AiEvalResult.class));
     }
 
     private AiEvalRun captureUpdatedRun() {
