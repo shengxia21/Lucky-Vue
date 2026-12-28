@@ -1,6 +1,6 @@
 package com.lucky.ai.agent.execute;
 
-import com.lucky.ai.agent.support.ToolDefinitions;
+import com.lucky.ai.agent.assemble.ToolDefinitions;
 import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.ai.domain.AiTool;
 import com.lucky.ai.enums.ToolType;

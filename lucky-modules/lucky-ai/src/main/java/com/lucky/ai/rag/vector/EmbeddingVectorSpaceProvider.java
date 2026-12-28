@@ -27,7 +27,7 @@ import java.util.List;
 @ConditionalOnAiEnabled
 @Component
 @RequiredArgsConstructor
-public class AiVectorSpaceProvider implements VectorSpaceProvider {
+public class EmbeddingVectorSpaceProvider implements VectorSpaceProvider {
 
     private final AiModelMapper modelMapper;
     private final VectorProperties vectorProperties;
