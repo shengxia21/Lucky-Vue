@@ -1,8 +1,8 @@
 package com.lucky.common.ai.runtime;
 
+import com.lucky.common.ai.exception.AiCallRejectedException;
 import com.lucky.common.ai.exception.AiException;
 import com.lucky.common.ai.model.ModelConfig;
-import com.lucky.common.core.exception.ServiceException;
 import dev.langchain4j.model.ModelProvider;
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatRequestOptions;
@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 降级只在「尚未输出任何内容」时发生：已经吐过 token、思考过程或工具调用后再切换模型会造成输出错乱，
  * 此时直接把异常交给调用方。
  * <p>
- * 调用前校验（配额等）抛出的 {@link ServiceException} 不触发降级：配额不足时换模型重试同样会被拒绝，
+ * 调用前校验（配额等）抛出的 {@link AiCallRejectedException} 不触发降级：配额不足时换模型重试同样会被拒绝，
  * 还要求每个备用模型都重复校验一次，直接失败更快也更清晰。
  *
  * @author lucky
@@ -217,7 +217,7 @@ public class FailoverStreamingChatModel implements StreamingChatModel {
             handler.onError(error);
             return;
         }
-        if (error instanceof ServiceException) {
+        if (error instanceof AiCallRejectedException) {
             // 配额等调用前校验失败：换模型也会被拒绝，直接失败
             handler.onError(error);
             return;

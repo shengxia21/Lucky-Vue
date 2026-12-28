@@ -1,5 +1,6 @@
 package com.lucky.common.ai.runtime;
 
+import com.lucky.common.ai.exception.AiCallRejectedException;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
@@ -61,7 +62,7 @@ class MeteredStreamingChatModelTest {
     @Test
     @DisplayName("配额校验不通过时不发起模型调用，异常交由 onError 上抛")
     void stopsBeforeDelegateWhenGuardRejects() {
-        ServiceException denied = new ServiceException("Token 配额已用完（用户 / 主体 9）");
+        AiCallRejectedException denied = new AiCallRejectedException("Token 配额已用完（用户 / 主体 9）");
         StreamingChatModel delegate = mock(StreamingChatModel.class);
         StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
         AiCallContextHolder.set(AiCallContext.of("trace-1", "chat", 9L, 3L));
@@ -91,6 +92,25 @@ class MeteredStreamingChatModelTest {
         assertThat(seen.get().scene()).isEqualTo(AiCallContext.DEFAULT_SCENE);
         assertThat(seen.get().traceId()).isNotBlank();
         verify(delegate).doChat(any(), any());
+    }
+
+    @Test
+    @DisplayName("守卫抛出其他异常：统一包装为校验拒绝异常，降级链可识别")
+    void wrapsUnknownGuardExceptionAsRejection() {
+        StreamingChatModel delegate = mock(StreamingChatModel.class);
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        MeteredStreamingChatModel model = new MeteredStreamingChatModel(delegate, CONFIG, gatewayOf(context -> {
+            throw new IllegalStateException("风控组件异常");
+        }));
+
+        model.doChat(request(), handler);
+
+        ArgumentCaptor<Throwable> captor = ArgumentCaptor.forClass(Throwable.class);
+        verify(handler).onError(captor.capture());
+        assertThat(captor.getValue()).isInstanceOf(AiCallRejectedException.class)
+            .hasMessageContaining("风控组件异常")
+            .hasCauseInstanceOf(IllegalStateException.class);
+        verify(delegate, never()).doChat(any(), any());
     }
 
     @Test

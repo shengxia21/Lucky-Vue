@@ -1,5 +1,6 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.common.ai.exception.AiCallRejectedException;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiQuota;
 import com.lucky.ai.domain.bo.AiQuotaBo;
@@ -234,9 +235,9 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
             // 本次调用已预扣成功的配额要回滚，避免占用额度
             quotaUsageStore.release(traceId);
             if (result.tokenQuotaExhausted()) {
-                throw new ServiceException("Token 配额已用完（" + describe(quota) + "），请联系管理员调整额度");
+                throw new AiCallRejectedException("Token 配额已用完（" + describe(quota) + "），请联系管理员调整额度");
             }
-            throw new ServiceException("费用配额已用完（" + describe(quota) + "），请联系管理员调整额度");
+            throw new AiCallRejectedException("费用配额已用完（" + describe(quota) + "），请联系管理员调整额度");
         }
     }
 
@@ -353,11 +354,11 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         for (AiQuota quota : quotas) {
             if (quota.getTokenLimit() != null && quota.getTokenLimit() > 0
                 && quota.getUsedTokens() != null && quota.getUsedTokens() >= quota.getTokenLimit()) {
-                throw new ServiceException("Token 配额已用完（" + describe(quota) + "），请联系管理员调整额度");
+                throw new AiCallRejectedException("Token 配额已用完（" + describe(quota) + "），请联系管理员调整额度");
             }
             if (quota.getCostLimit() != null && quota.getCostLimit().signum() > 0
                 && quota.getUsedCost() != null && quota.getUsedCost().compareTo(quota.getCostLimit()) >= 0) {
-                throw new ServiceException("费用配额已用完（" + describe(quota) + "），请联系管理员调整额度");
+                throw new AiCallRejectedException("费用配额已用完（" + describe(quota) + "），请联系管理员调整额度");
             }
         }
     }

@@ -17,7 +17,7 @@ import java.io.Serial;
 @EqualsAndHashCode(callSuper = true)
 @NoArgsConstructor
 @AllArgsConstructor
-public final class ServiceException extends RuntimeException {
+public class ServiceException extends RuntimeException {
 
     @Serial
     private static final long serialVersionUID = 1L;

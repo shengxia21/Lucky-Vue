@@ -1,5 +1,6 @@
 package com.lucky.common.ai.runtime;
 
+import com.lucky.common.ai.exception.AiCallRejectedException;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import dev.langchain4j.data.message.AiMessage;
@@ -109,7 +110,7 @@ class FailoverStreamingChatModelTest {
     @DisplayName("调用前校验拒绝（配额等）：不触发降级，直接返回业务异常")
     void doesNotFallbackOnGuardRejection() {
         StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
-        ServiceException denied = new ServiceException("Token 配额已用完");
+        AiCallRejectedException denied = new AiCallRejectedException("Token 配额已用完");
         AtomicBoolean backupCalled = new AtomicBoolean(false);
         StreamingChatModel backup = new StreamingChatModel() {
             @Override
@@ -125,6 +126,19 @@ class FailoverStreamingChatModelTest {
         assertThat(backupCalled).isFalse();
         verify(handler).onError(denied);
         verify(handler, never()).onCompleteResponse(any());
+    }
+
+    @Test
+    @DisplayName("普通业务异常不属于校验拒绝：未输出内容时仍尝试降级")
+    void stillFallsBackOnOrdinaryBusinessException() {
+        StreamingChatResponseHandler handler = mock(StreamingChatResponseHandler.class);
+        FailoverStreamingChatModel model = new FailoverStreamingChatModel(List.of(PRIMARY, BACKUP),
+            List.of(failing(new ServiceException("上游临时异常")), emitting("from-backup")));
+
+        model.chat(request(), handler);
+
+        verify(handler).onCompleteResponse(any(ChatResponse.class));
+        verify(handler, never()).onError(any());
     }
 
     @Test

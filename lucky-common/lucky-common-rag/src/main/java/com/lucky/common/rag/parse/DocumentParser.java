@@ -68,7 +68,7 @@ public class DocumentParser {
             stripper.setSortByPosition(true);
             return stripper.getText(document);
         } catch (Exception e) {
-            throw new ServiceException("PDF 解析失败：" + e.getMessage());
+            throw new ServiceException("PDF 解析失败：" + e.getMessage(), e);
         }
     }
 
@@ -86,7 +86,7 @@ public class DocumentParser {
             }
             return builder.toString();
         } catch (Exception e) {
-            throw new ServiceException("Word 解析失败：" + e.getMessage());
+            throw new ServiceException("Word 解析失败：" + e.getMessage(), e);
         }
     }
 

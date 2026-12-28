@@ -1,5 +1,6 @@
 package com.lucky.common.ai.runtime;
 
+import com.lucky.common.ai.exception.AiCallRejectedException;
 import com.lucky.common.ai.exception.AiException;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
@@ -119,7 +120,7 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
             lease = gateway.checkGuard(callContext);
         } catch (Exception e) {
             log.warn("智能体调用前校验未通过 model={} reason={}", config.modelKey(), e.getMessage());
-            handler.onError(e);
+            handler.onError(asRejected(e));
             return;
         }
         // 取消时立即释放租约：即使上游模型迟迟不回调，配额预扣也不会一直挂到过期
@@ -208,6 +209,17 @@ public class MeteredStreamingChatModel implements StreamingChatModel {
             lease.finish(false);
             throw e;
         }
+    }
+
+    /**
+     * 把守卫抛出的异常统一包装成调用前校验拒绝异常，供降级链准确识别
+     */
+    private AiCallRejectedException asRejected(Exception error) {
+        if (error instanceof AiCallRejectedException rejected) {
+            return rejected;
+        }
+        String message = error.getMessage() == null ? "调用前校验未通过" : error.getMessage();
+        return new AiCallRejectedException(message, error);
     }
 
     /**

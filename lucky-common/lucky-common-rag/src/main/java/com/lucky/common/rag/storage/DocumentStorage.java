@@ -45,7 +45,7 @@ public class DocumentStorage {
             return target.toString();
         } catch (IOException e) {
             log.error("文档保存失败 docId={}", docId, e);
-            throw new ServiceException("文档保存失败：" + e.getMessage());
+            throw new ServiceException("文档保存失败：" + e.getMessage(), e);
         }
     }
 
@@ -63,7 +63,7 @@ public class DocumentStorage {
         try {
             return Files.readAllBytes(target);
         } catch (IOException e) {
-            throw new ServiceException("文档读取失败：" + e.getMessage());
+            throw new ServiceException("文档读取失败：" + e.getMessage(), e);
         }
     }
 
