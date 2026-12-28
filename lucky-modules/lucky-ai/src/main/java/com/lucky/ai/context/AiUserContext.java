@@ -6,6 +6,10 @@ import com.lucky.common.satoken.utils.LoginHelper;
 import com.lucky.system.api.domain.RoleDTO;
 import com.lucky.system.api.model.LoginUser;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -145,19 +149,35 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
     }
 
     /**
-     * 权限指纹：超管固定 root，其余按权限与角色集合排序后取哈希
+     * 权限指纹：超管固定 root，其余按权限与角色集合排序后取 SHA-256
      * <p>
      * 角色也必须进指纹：智能体装配时会解析模型，而模型授权是按角色判定的。
      * 只算权限的话，两个权限相同、角色不同的用户会共用同一份装配结果，
      * 后一个人就能用到前一个人被授权、自己没被授权的模型。
+     * <p>
+     * 不能压成 32 位 hashCode：这条指纹是装配缓存的权限隔离键，碰撞意味着跨用户复用工具集与模型链。
      */
     public String permissionSignature() {
         if (superAdmin) {
             return "root";
         }
-        String joined = permissions.stream().sorted().collect(Collectors.joining(","))
-            + "|" + roleIds.stream().sorted().map(String::valueOf).collect(Collectors.joining(","));
-        return Integer.toHexString(joined.hashCode());
+        // 权限按「长度:内容」拼接，避免权限文本含分隔符时两组不同集合拼出同一个字符串
+        StringBuilder joined = new StringBuilder();
+        permissions.stream().sorted()
+            .forEach(permission -> joined.append(permission.length()).append(':').append(permission).append(','));
+        joined.append('|');
+        roleIds.stream().sorted().forEach(roleId -> joined.append(roleId).append(','));
+        return sha256(joined.toString());
+    }
+
+    private static String sha256(String text) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            // SHA-256 是 JDK 必备算法，不会走到这里；兜底返回原文，宁可键变长也不降级为短哈希
+            return text;
+        }
     }
 
 }

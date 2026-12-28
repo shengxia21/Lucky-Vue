@@ -32,7 +32,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -181,16 +185,27 @@ public class AgentRuntime {
      * <p>
      * 工具按用户权限过滤，因此权限指纹必须参与键：否则先装配的人会把
      * 自己的可见工具集缓存下来，后续用户直接复用，造成越权。
+     * 提示词用 SHA-256 摘要参与键，避免 32 位 hashCode 碰撞导致不同配置共用装配结果。
      */
     private String cacheKey(AiAgent agent) {
         return agent.getAgentId() + ":"
-            + nullSafe(agent.getSystemPrompt()).hashCode() + ":"
+            + digest(nullSafe(agent.getSystemPrompt())) + ":"
             + nullSafe(agent.getModelId()) + ":"
             + nullSafe(agent.getToolIds()) + ":"
             + nullSafe(agent.getMcpServerIds()) + ":"
             + nullSafe(agent.getKbIds()) + ":"
             + nullSafe(agent.getMaxSteps()) + ":"
             + AiUserContext.currentSignature();
+    }
+
+    private String digest(String text) {
+        try {
+            MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(messageDigest.digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            // SHA-256 是 JDK 必备算法，不会走到这里；兜底返回原文，宁可键变长也不降级为短哈希
+            return text;
+        }
     }
 
     private String nullSafe(Object value) {
