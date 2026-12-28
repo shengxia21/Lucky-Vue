@@ -19,11 +19,13 @@ import org.mockito.Mock;
 import org.mockito.MockedConstruction;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -34,6 +36,7 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mockConstruction;
@@ -146,6 +149,37 @@ class RagServiceTest {
         verify(aiGateway).chat(anyList(), anyList(), contextCaptor.capture());
         assertThat(contextCaptor.getValue().scene()).isEqualTo("eval:rag");
         assertThat(answer.answer()).isEqualTo("答案");
+    }
+
+    @Test
+    @DisplayName("RAG：生成失败且异常没有 message 时仍下发 error 事件并结束连接")
+    void streamErrorWithoutMessageStillSendsErrorEvent() throws Exception {
+        givenRetrieved();
+        ArgumentCaptor<SseEmitter.SseEventBuilder> events = ArgumentCaptor.forClass(SseEmitter.SseEventBuilder.class);
+        try (MockedConstruction<SseEmitter> mocked = mockConstruction(SseEmitter.class)) {
+            doStream(inv -> {
+                Consumer<Throwable> onError = inv.getArgument(5);
+                onError.accept(new IllegalStateException((String) null));
+            });
+
+            SseEmitter emitter = ragService.stream(ragRequest());
+            verify(emitter, atLeastOnce()).send(events.capture());
+            assertThat(events.getAllValues()).anyMatch(builder -> eventContains(builder, "error", "执行失败"));
+            verify(emitter).complete();
+        }
+    }
+
+    private static boolean eventContains(SseEmitter.SseEventBuilder builder, String eventName, String message) {
+        List<Object> parts = builder.build().stream()
+            .map(ResponseBodyEmitter.DataWithMediaType::getData)
+            .toList();
+        boolean hasEvent = parts.stream()
+            .filter(CharSequence.class::isInstance)
+            .map(Object::toString)
+            .anyMatch(text -> text.contains("event:" + eventName));
+        boolean hasMessage = parts.stream()
+            .anyMatch(part -> part instanceof Map<?, ?> map && message.equals(map.get("message")));
+        return hasEvent && hasMessage;
     }
 
     private void givenRetrieved() {

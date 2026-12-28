@@ -34,6 +34,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -74,7 +75,7 @@ public class AiChatServiceImpl implements IAiChatService {
                 ? List.of(requireUsableModel(request.getModelId()))
                 : modelResolver.resolveChain(request.getScene());
         } catch (Exception e) {
-            sendEvent(emitter, SseEvents.ERROR, Map.of("message", e.getMessage()), null);
+            sendError(emitter, e, null);
             emitter.complete();
             return emitter;
         }
@@ -109,7 +110,7 @@ public class AiChatServiceImpl implements IAiChatService {
                         return;
                     }
                     log.warn("对话失败 traceId={}", traceId, error);
-                    sendEvent(emitter, SseEvents.ERROR, Map.of("message", error.getMessage()), execution);
+                    sendError(emitter, error, execution);
                     emitter.complete();
                 },
                 execution);
@@ -234,6 +235,23 @@ public class AiChatServiceImpl implements IAiChatService {
     }
 
     /**
+     * 推送错误事件
+     * <p>
+     * 异常的 message 可能为空（如部分网络异常），而 {@code Map.of} 不接受 null 值，
+     * 直接塞进去会抛 NPE 并被推送失败分支吞掉，前端将永远等不到 error 事件、只能停在思考中。
+     */
+    private void sendError(SseEmitter emitter, Throwable error, ChatExecution execution) {
+        sendEvent(emitter, SseEvents.ERROR, Map.of("message", errorMessage(error)), execution);
+    }
+
+    private String errorMessage(Throwable error) {
+        if (error == null || error.getMessage() == null || error.getMessage().isBlank()) {
+            return "执行失败";
+        }
+        return error.getMessage();
+    }
+
+    /**
      * 推送 SSE 事件
      * <p>
      * 写失败基本只有一种原因：客户端已经断开。因此把推送失败当作断开信号，立即请求取消执行，
@@ -245,7 +263,11 @@ public class AiChatServiceImpl implements IAiChatService {
         try {
             emitter.send(SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON));
         } catch (Exception e) {
-            log.debug("SSE 推送失败，客户端可能已断开：{}", name);
+            if (e instanceof IOException) {
+                log.debug("SSE 推送失败，客户端可能已断开：{} reason={}", name, e.getMessage());
+            } else {
+                log.warn("SSE 推送失败，事件载荷可能无法序列化：{} reason={}", name, e.getMessage());
+            }
             if (execution != null) {
                 execution.cancel();
             }
