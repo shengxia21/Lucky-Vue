@@ -14,7 +14,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum GrantSubjectType {
+public enum GrantSubjectType implements DictEnum {
 
     /**
      * 角色
@@ -31,30 +31,12 @@ public enum GrantSubjectType {
     private final String label;
 
     public static GrantSubjectType of(String code) {
-        if (code == null || code.isBlank()) {
-            throw new ServiceException("授权对象类型不能为空");
-        }
-        GrantSubjectType type = ofNullable(code);
-        if (type == null) {
-            throw new ServiceException("授权对象类型取值非法：" + code);
-        }
-        return type;
+        return EnumUtils.of(GrantSubjectType.class, code, "授权对象类型");
     }
 
     public static GrantSubjectType ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (GrantSubjectType type : values()) {
-            if (type.code.equals(code)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(GrantSubjectType.class, code);
     }
 
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

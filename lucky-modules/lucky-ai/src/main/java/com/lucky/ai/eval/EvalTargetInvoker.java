@@ -1,5 +1,6 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
@@ -50,8 +51,6 @@ import java.util.concurrent.atomic.AtomicReference;
 @RequiredArgsConstructor
 public class EvalTargetInvoker {
 
-    private static final int DEFAULT_TOP_K = 5;
-
     /**
      * 超时取消后等待流真正收尾的宽限时间（秒）
      */
@@ -92,7 +91,7 @@ public class EvalTargetInvoker {
         RagAskBo request = new RagAskBo();
         request.setQuestion(question);
         request.setKbId(dataset.getKbId());
-        request.setTopK(DEFAULT_TOP_K);
+        request.setTopK(AiRetrievalConstants.DEFAULT_TOP_K);
         request.setScene(scene);
         // 上下文由评测侧生成，traceId 才能按用例归集用量与调用日志
         AiCallContext context = callContext(scene);

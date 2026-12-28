@@ -14,7 +14,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum EvalTargetType {
+public enum EvalTargetType implements DictEnum {
 
     /**
      * 知识库问答，考察检索与生成
@@ -36,30 +36,12 @@ public enum EvalTargetType {
     private final String label;
 
     public static EvalTargetType of(String code) {
-        if (code == null || code.isBlank()) {
-            throw new ServiceException("评测目标不能为空");
-        }
-        EvalTargetType type = ofNullable(code);
-        if (type == null) {
-            throw new ServiceException("评测目标取值非法：" + code);
-        }
-        return type;
+        return EnumUtils.of(EvalTargetType.class, code, "评测目标");
     }
 
     public static EvalTargetType ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (EvalTargetType type : values()) {
-            if (type.code.equals(code)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(EvalTargetType.class, code);
     }
 
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

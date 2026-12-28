@@ -14,7 +14,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum ToolRiskLevel {
+public enum ToolRiskLevel implements DictEnum {
 
     /**
      * 只读查询，直接执行
@@ -36,26 +36,11 @@ public enum ToolRiskLevel {
     private final String label;
 
     public static ToolRiskLevel of(String code) {
-        if (code == null || code.isBlank()) {
-            throw new ServiceException("工具风险等级不能为空");
-        }
-        ToolRiskLevel level = ofNullable(code);
-        if (level == null) {
-            throw new ServiceException("工具风险等级取值非法：" + code);
-        }
-        return level;
+        return EnumUtils.of(ToolRiskLevel.class, code, "工具风险等级");
     }
 
     public static ToolRiskLevel ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (ToolRiskLevel level : values()) {
-            if (level.code.equals(code)) {
-                return level;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(ToolRiskLevel.class, code);
     }
 
     /**

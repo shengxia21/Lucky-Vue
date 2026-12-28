@@ -15,7 +15,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum ToolType {
+public enum ToolType implements DictEnum {
 
     /**
      * 通过 HTTP 调用外部接口
@@ -46,25 +46,8 @@ public enum ToolType {
      * @return 工具接入方式，未知时返回 null
      */
     public static ToolType ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (ToolType type : values()) {
-            if (type.code.equals(code)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(ToolType.class, code);
     }
 
-    /**
-     * 判断给定取值是否属于当前类型
-     *
-     * @param code 字典取值
-     * @return 是否匹配
-     */
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

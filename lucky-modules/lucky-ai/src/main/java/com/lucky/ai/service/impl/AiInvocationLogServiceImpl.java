@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
+import com.lucky.ai.domain.vo.AiInvocationStatisticsVo;
 import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.cache.ModelPriceCache;
@@ -41,8 +42,6 @@ import java.util.stream.Collectors;
 @Service
 public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUsageSink {
 
-    private static final int ERROR_MSG_MAX_LENGTH = 1000;
-
     private final AiInvocationLogMapper logMapper;
     private final ModelPriceCache modelPriceCache;
     private final UserService userService;
@@ -65,7 +64,7 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
             entity.setCost(modelPriceCache.cost(usage.modelId(), usage.promptTokens(), usage.completionTokens()));
             entity.setLatencyMs(usage.latencyMs());
             entity.setStatus(AiInvocationStatus.of(usage.success()).getCode());
-            entity.setErrorMsg(AuditFields.truncate(usage.errorMsg(), ERROR_MSG_MAX_LENGTH, ""));
+            entity.setErrorMsg(AuditFields.truncate(usage.errorMsg(), AuditFields.ERROR_MSG_MAX_LENGTH, ""));
             entity.setCreateTime(LocalDateTime.now());
             logMapper.insert(entity);
         } catch (Exception e) {
@@ -81,7 +80,7 @@ public class AiInvocationLogServiceImpl implements IAiInvocationLogService, AiUs
     }
 
     @Override
-    public Map<String, Object> statistics(AiInvocationLogBo bo) {
+    public AiInvocationStatisticsVo statistics(AiInvocationLogBo bo) {
         return logMapper.selectStatistics(bo);
     }
 

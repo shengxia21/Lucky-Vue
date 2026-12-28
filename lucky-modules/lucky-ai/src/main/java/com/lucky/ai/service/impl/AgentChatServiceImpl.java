@@ -1,5 +1,6 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
@@ -53,8 +54,6 @@ import java.util.concurrent.RejectedExecutionException;
 @Service
 public class AgentChatServiceImpl implements IAgentChatService {
 
-    private static final long SSE_TIMEOUT_MS = 10 * 60 * 1000L;
-
     /**
      * 并发额度用尽时返回给前端的提示
      */
@@ -80,7 +79,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
         AiAgent agent = resolveAgent(request);
         // 登录态只在请求线程有效，先抓取快照再提交异步任务
         AiUserContext userContext = AiUserContext.capture();
-        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        SseEmitter emitter = new SseEmitter(AiRetrievalConstants.AGENT_SSE_TIMEOUT_MILLIS);
         String traceId = IdUtil.fastSimpleUUID();
         ChatExecution execution = new ChatExecution();
         // 连接断开或超时都要终止执行：否则用户已经关掉页面，服务端还在继续要 token、调工具

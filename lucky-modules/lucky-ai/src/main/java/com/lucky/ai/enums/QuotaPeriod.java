@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  */
 @Getter
 @AllArgsConstructor
-public enum QuotaPeriod {
+public enum QuotaPeriod implements DictEnum {
 
     /**
      * 每日零点重置
@@ -51,19 +51,8 @@ public enum QuotaPeriod {
     public abstract LocalDateTime nextResetTime(LocalDateTime now);
 
     public static QuotaPeriod ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (QuotaPeriod period : values()) {
-            if (period.code.equals(code)) {
-                return period;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(QuotaPeriod.class, code);
     }
 
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

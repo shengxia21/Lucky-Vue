@@ -13,7 +13,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum EvalRunStatus {
+public enum EvalRunStatus implements DictEnum {
 
     /**
      * 运行中
@@ -44,19 +44,8 @@ public enum EvalRunStatus {
     private final String label;
 
     public static EvalRunStatus ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (EvalRunStatus status : values()) {
-            if (status.code.equals(code)) {
-                return status;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(EvalRunStatus.class, code);
     }
 
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

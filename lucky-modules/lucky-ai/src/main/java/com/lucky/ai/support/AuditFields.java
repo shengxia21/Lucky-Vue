@@ -11,6 +11,16 @@ package com.lucky.ai.support;
  */
 public final class AuditFields {
 
+    /**
+     * 调用日志、文档解析等错误信息字段的列宽
+     */
+    public static final int ERROR_MSG_MAX_LENGTH = 1000;
+
+    /**
+     * 工具调用记录里工具名称的列宽
+     */
+    public static final int TOOL_NAME_MAX_LENGTH = 128;
+
     private AuditFields() {
     }
 

@@ -59,6 +59,11 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
 
     private static final int CACHE_LIMIT = 500;
 
+    /**
+     * 全局配额回填展示的主体名称
+     */
+    private static final String GLOBAL_SUBJECT_NAME = "全局";
+
     private final AiQuotaMapper quotaMapper;
     private final ModelPriceCache modelPriceCache;
     private final DeptService deptService;
@@ -416,7 +421,7 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
                 continue;
             }
             if (QuotaSubjectType.GLOBAL.is(vo.getSubjectType())) {
-                vo.setSubjectName("全局");
+                vo.setSubjectName(GLOBAL_SUBJECT_NAME);
             } else if (QuotaSubjectType.DEPT.is(vo.getSubjectType())) {
                 vo.setSubjectName(deptNames.get(vo.getSubjectId()));
             } else if (QuotaSubjectType.USER.is(vo.getSubjectType())) {

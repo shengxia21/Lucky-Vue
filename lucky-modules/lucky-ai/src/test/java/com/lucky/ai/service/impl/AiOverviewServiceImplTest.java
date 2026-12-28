@@ -2,6 +2,7 @@ package com.lucky.ai.service.impl;
 
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.bo.AiOverviewBo;
+import com.lucky.ai.domain.vo.AiInvocationStatisticsVo;
 import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
 import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 import com.lucky.ai.mapper.AiAgentMapper;
@@ -71,8 +72,7 @@ class AiOverviewServiceImplTest {
     @Test
     @DisplayName("概览默认生产口径：统计、趋势、分布与排行全部排除评测流量，展示生产配额")
     void dashboardDefaultsToProductionTraffic() {
-        when(logMapper.selectStatistics(any())).thenReturn(Map.of("total", 10, "successCount", 9,
-            "totalTokens", 100, "totalCost", new BigDecimal("1.2"), "avgLatency", 50.0));
+        when(logMapper.selectStatistics(any())).thenReturn(stats(10L, 9L, 100L, new BigDecimal("1.2"), 50L));
         when(logMapper.selectTrendByRange(any(), any(), eq(false), eq("prod"))).thenReturn(List.of());
         when(logMapper.selectSceneDistribution(any(), any(), eq("prod"))).thenReturn(List.of(Map.of(
             "scene", "chat", "total_calls", 3, "total_tokens", 20, "total_cost", BigDecimal.ONE)));
@@ -99,8 +99,7 @@ class AiOverviewServiceImplTest {
     @Test
     @DisplayName("概览评测口径：仅统计评测流量，场景标签带“评测·”前缀，不展示生产配额")
     void dashboardCanViewEvalTrafficSeparately() {
-        when(logMapper.selectStatistics(any())).thenReturn(Map.of("total", 2, "successCount", 2,
-            "totalTokens", 30, "totalCost", new BigDecimal("0.5"), "avgLatency", 100.0));
+        when(logMapper.selectStatistics(any())).thenReturn(stats(2L, 2L, 30L, new BigDecimal("0.5"), 100L));
         when(logMapper.selectTrendByRange(any(), any(), eq(false), eq("eval"))).thenReturn(List.of());
         when(logMapper.selectSceneDistribution(any(), any(), eq("eval"))).thenReturn(List.of(Map.of(
             "scene", "eval:rag", "total_calls", 2, "total_tokens", 30, "total_cost", new BigDecimal("0.5"))));
@@ -124,7 +123,7 @@ class AiOverviewServiceImplTest {
     @Test
     @DisplayName("概览全部口径：统计包含评测与生产，仍展示生产配额")
     void dashboardSupportsAllTraffic() {
-        when(logMapper.selectStatistics(any())).thenReturn(Map.of());
+        when(logMapper.selectStatistics(any())).thenReturn(stats(0L, 0L, 0L, BigDecimal.ZERO, 0L));
         when(logMapper.selectTrendByRange(any(), any(), eq(false), eq("all"))).thenReturn(List.of());
         when(logMapper.selectSceneDistribution(any(), any(), eq("all"))).thenReturn(List.of());
         when(logMapper.selectModelDistribution(any(), any(), eq("all"))).thenReturn(List.of());
@@ -143,8 +142,7 @@ class AiOverviewServiceImplTest {
     @DisplayName("首页摘要默认生产口径，评测口径下返回空配额并只统计评测流量")
     void summarySupportsTrafficDimension() {
         givenCapability();
-        when(logMapper.selectStatistics(any())).thenReturn(Map.of("total", 5, "successCount", 5,
-            "totalTokens", 50, "totalCost", BigDecimal.TEN));
+        when(logMapper.selectStatistics(any())).thenReturn(stats(5L, 5L, 50L, BigDecimal.TEN, 0L));
         when(logMapper.selectTrendByRange(any(), any(), eq(false), eq("eval"))).thenReturn(List.of());
 
         AiOverviewSummaryVo summary = overviewService.summary("eval");
@@ -163,7 +161,7 @@ class AiOverviewServiceImplTest {
     @DisplayName("首页摘要无参调用按生产口径统计并展示生产配额")
     void summaryDefaultsToProduction() {
         givenCapability();
-        when(logMapper.selectStatistics(any())).thenReturn(Map.of());
+        when(logMapper.selectStatistics(any())).thenReturn(stats(0L, 0L, 0L, BigDecimal.ZERO, 0L));
         when(logMapper.selectTrendByRange(any(), any(), eq(false), eq("prod"))).thenReturn(List.of());
         when(quotaMapper.selectGlobalQuotaList(any())).thenReturn(List.of());
 
@@ -172,6 +170,18 @@ class AiOverviewServiceImplTest {
         assertThat(summary.getSource()).isEqualTo("prod");
         verify(logMapper).selectTrendByRange(any(), any(), eq(false), eq("prod"));
         verify(quotaMapper).selectGlobalQuotaList(any());
+    }
+
+    private AiInvocationStatisticsVo stats(Long total, Long successCount, Long totalTokens,
+                                           BigDecimal totalCost, Long avgLatency) {
+        AiInvocationStatisticsVo vo = new AiInvocationStatisticsVo();
+        vo.setTotal(total);
+        vo.setSuccessCount(successCount);
+        vo.setFailCount(total - successCount);
+        vo.setTotalTokens(totalTokens);
+        vo.setTotalCost(totalCost);
+        vo.setAvgLatency(avgLatency);
+        return vo;
     }
 
     private void givenCapability() {

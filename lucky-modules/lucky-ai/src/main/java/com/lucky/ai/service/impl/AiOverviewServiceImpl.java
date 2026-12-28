@@ -12,11 +12,13 @@ import com.lucky.ai.domain.bo.AiOverviewBo;
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
 import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
+import com.lucky.ai.domain.vo.AiInvocationStatisticsVo;
 import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 import com.lucky.ai.enums.AiApprovalStatus;
 import com.lucky.ai.enums.DocParseStatus;
 import com.lucky.ai.enums.QuotaPeriod;
 import com.lucky.ai.enums.QuotaSubjectType;
+import com.lucky.ai.enums.TrafficSource;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
@@ -68,6 +70,26 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
 
     private static final int FAILURE_REASON_LIMIT = 8;
 
+    /**
+     * 模型未取到标识时的展示前缀
+     */
+    private static final String MODEL_KEY_PREFIX = "模型 #";
+
+    /**
+     * 未知模型展示文案
+     */
+    private static final String UNKNOWN_MODEL_LABEL = "未知模型";
+
+    /**
+     * 未知状态或空场景的兜底展示文案
+     */
+    private static final String UNKNOWN_LABEL = "未知";
+
+    /**
+     * 场景为空的兜底展示文案
+     */
+    private static final String UNMARKED_SCENE_LABEL = "未标记";
+
     private final AiInvocationLogMapper logMapper;
     private final AiQuotaMapper quotaMapper;
     private final AiToolInvocationMapper toolInvocationMapper;
@@ -86,23 +108,25 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
 
     @Override
     public AiOverviewSummaryVo summary(String source) {
-        String traffic = resolveSource(source);
+        TrafficSource trafficSource = resolveSource(source);
+        String traffic = trafficSource.getCode();
         LocalDateTime end = LocalDateTime.now();
         LocalDateTime begin = end.toLocalDate().minusDays(DEFAULT_DAYS - 1L).atStartOfDay();
-        Map<String, Object> statistics = statistics(begin, end, traffic);
+        AiInvocationStatisticsVo statistics = statistics(begin, end, traffic);
 
         AiOverviewSummaryVo summary = new AiOverviewSummaryVo();
         summary.setSource(traffic);
-        long calls = longOf(statistics.get("total"));
+        long calls = longOf(statistics.getTotal());
         summary.setCalls(calls);
-        summary.setSuccessRate(percent(longOf(statistics.get("successCount")), calls));
-        summary.setTokens(longOf(statistics.get("totalTokens")));
-        summary.setCost(decimalOf(statistics.get("totalCost")));
+        summary.setSuccessRate(percent(longOf(statistics.getSuccessCount()), calls));
+        summary.setTokens(longOf(statistics.getTotalTokens()));
+        summary.setCost(decimalOf(statistics.getTotalCost()));
         summary.setTrend(toSummaryTrend(logMapper.selectTrendByRange(begin, end, false, traffic)));
         summary.setPendingApprovals(toolInvocationMapper.selectPendingCount());
         summary.setFailedDocuments(documentMapper.selectFailedCount());
         // 评测流量不占用生产配额，评测口径下不展示生产配额仪表
-        summary.setQuota("eval".equals(traffic) ? null : toSummaryQuota(selectGlobalQuota(QuotaPeriod.MONTHLY)));
+        summary.setQuota(trafficSource == TrafficSource.EVAL
+            ? null : toSummaryQuota(selectGlobalQuota(QuotaPeriod.MONTHLY)));
         summary.setCapability(buildCapability());
         return summary;
     }
@@ -113,19 +137,20 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
         LocalDateTime begin = range[0];
         LocalDateTime end = range[1];
         boolean hourly = resolveHourly(query, begin, end);
-        String traffic = resolveSource(query == null ? null : query.getSource());
+        TrafficSource trafficSource = resolveSource(query == null ? null : query.getSource());
+        String traffic = trafficSource.getCode();
 
         AiOverviewDashboardVo dashboard = new AiOverviewDashboardVo();
         dashboard.setSource(traffic);
-        Map<String, Object> statistics = statistics(begin, end, traffic);
-        long calls = longOf(statistics.get("total"));
+        AiInvocationStatisticsVo statistics = statistics(begin, end, traffic);
+        long calls = longOf(statistics.getTotal());
 
         AiOverviewDashboardVo.Metric metrics = new AiOverviewDashboardVo.Metric();
         metrics.setCalls(calls);
-        metrics.setSuccessRate(percent(longOf(statistics.get("successCount")), calls));
-        metrics.setTokens(longOf(statistics.get("totalTokens")));
-        metrics.setCost(decimalOf(statistics.get("totalCost")));
-        metrics.setAvgLatency(longOf(statistics.get("avgLatency")));
+        metrics.setSuccessRate(percent(longOf(statistics.getSuccessCount()), calls));
+        metrics.setTokens(longOf(statistics.getTotalTokens()));
+        metrics.setCost(decimalOf(statistics.getTotalCost()));
+        metrics.setAvgLatency(longOf(statistics.getAvgLatency()));
         dashboard.setMetrics(metrics);
 
         dashboard.setTrend(toDashboardTrend(logMapper.selectTrendByRange(begin, end, hourly, traffic)));
@@ -134,7 +159,7 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
         dashboard.setApprovalStatus(toApprovalDistributions(toolInvocationMapper.selectStatusDistribution(begin, end)));
         dashboard.setDocParseStatus(toDocumentStatuses(documentMapper.selectParseStatusDistribution()));
         // 评测流量不走配额，评测口径下不展示生产配额
-        dashboard.setQuotas("eval".equals(traffic) ? List.of() : toQuotas(selectGlobalQuotaList()));
+        dashboard.setQuotas(trafficSource == TrafficSource.EVAL ? List.of() : toQuotas(selectGlobalQuotaList()));
         dashboard.setEvalTrend(toEvalTrend(evalRunMapper.selectDailyQualityTrend(begin, end)));
         dashboard.setUserRanking(toRanking(logMapper.selectUserRanking(begin, end, RANKING_LIMIT, traffic)));
         dashboard.setFailureReasons(toFailureReasons(
@@ -148,7 +173,7 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
     /**
      * 当前数据范围内的调用汇总，口径与调用日志页一致
      */
-    private Map<String, Object> statistics(LocalDateTime begin, LocalDateTime end, String source) {
+    private AiInvocationStatisticsVo statistics(LocalDateTime begin, LocalDateTime end, String source) {
         AiInvocationLogBo bo = new AiInvocationLogBo();
         bo.getParams().put("beginTime", begin);
         bo.getParams().put("endTime", end);
@@ -159,15 +184,8 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
     /**
      * 归一化流量口径：默认生产流量，排除评测调用；支持只查看评测或全部
      */
-    private String resolveSource(String source) {
-        if (source == null || source.isBlank()) {
-            return "prod";
-        }
-        String normalized = source.trim().toLowerCase();
-        if ("eval".equals(normalized) || "all".equals(normalized)) {
-            return normalized;
-        }
-        return "prod";
+    private TrafficSource resolveSource(String source) {
+        return TrafficSource.resolve(source);
     }
 
     /**
@@ -248,10 +266,10 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
             AiOverviewDashboardVo.Distribution item = new AiOverviewDashboardVo.Distribution();
             String key = sceneKey ? textOf(row.get("scene")) : textOf(row.get("model_key"));
             if (!sceneKey && key.isBlank()) {
-                key = "模型 #" + textOf(row.get("model_id"));
+                key = MODEL_KEY_PREFIX + textOf(row.get("model_id"));
             }
             item.setKey(key);
-            item.setLabel(sceneKey ? sceneLabel(key) : key.isBlank() ? "未知模型" : key);
+            item.setLabel(sceneKey ? sceneLabel(key) : key.isBlank() ? UNKNOWN_MODEL_LABEL : key);
             item.setCount(longOf(row.get("total_calls")));
             item.setTokens(longOf(row.get("total_tokens")));
             item.setCost(decimalOf(row.get("total_cost")));
@@ -404,26 +422,29 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
         if (AiScenes.isEval(scene)) {
             return "评测·" + sceneLabel(AiScenes.routeScene(scene));
         }
-        return switch (scene == null ? "" : scene) {
-            case "chat" -> "通用对话";
-            case "rag" -> "知识库问答";
-            case "test" -> "连通测试";
-            default -> StringUtils.isBlank(scene) ? "未标记" : scene;
+        if (StringUtils.isBlank(scene)) {
+            return UNMARKED_SCENE_LABEL;
+        }
+        return switch (scene) {
+            case AiScenes.CHAT -> "通用对话";
+            case AiScenes.RAG -> "知识库问答";
+            case AiScenes.TEST -> "连通测试";
+            default -> scene;
         };
     }
 
     private String approvalLabel(String status) {
         AiApprovalStatus approvalStatus = AiApprovalStatus.ofNullable(status);
-        return approvalStatus == null ? StringUtils.isBlank(status) ? "未知" : status : approvalStatus.getLabel();
+        return approvalStatus == null ? unknownLabel(status) : approvalStatus.getLabel();
     }
 
     private String documentLabel(String status) {
-        for (DocParseStatus parseStatus : DocParseStatus.values()) {
-            if (parseStatus.getCode().equals(status)) {
-                return parseStatus.getLabel();
-            }
-        }
-        return StringUtils.isBlank(status) ? "未知" : status;
+        DocParseStatus parseStatus = DocParseStatus.ofNullable(status);
+        return parseStatus == null ? unknownLabel(status) : parseStatus.getLabel();
+    }
+
+    private String unknownLabel(String status) {
+        return StringUtils.isBlank(status) ? UNKNOWN_LABEL : status;
     }
 
     private int percent(long part, long total) {

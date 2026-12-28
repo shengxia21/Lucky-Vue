@@ -47,7 +47,10 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class DocumentIndexService {
 
-    private static final int ERROR_MSG_MAX_LENGTH = 1000;
+    /**
+     * 同一文档索引任务的分布式锁前缀，按文档ID加锁互斥
+     */
+    private static final String INDEX_LOCK_PREFIX = "ai:doc:index:";
 
     private final AiDocumentMapper documentMapper;
     private final AiKnowledgeBaseMapper knowledgeBaseMapper;
@@ -87,7 +90,7 @@ public class DocumentIndexService {
      * @param docId 文档ID
      */
     public void index(Long docId) {
-        RLock lock = redissonClient.getLock("ai:doc:index:" + docId);
+        RLock lock = redissonClient.getLock(INDEX_LOCK_PREFIX + docId);
         boolean locked;
         try {
             locked = lock.tryLock(0, TimeUnit.SECONDS);
@@ -175,7 +178,7 @@ public class DocumentIndexService {
                             Integer chunkCount, Integer charCount) {
         document.setParseStatus(status.getCode());
         if (errorMsg != null && !errorMsg.isBlank()) {
-            document.setErrorMsg(AuditFields.truncate(errorMsg, ERROR_MSG_MAX_LENGTH, ""));
+            document.setErrorMsg(AuditFields.truncate(errorMsg, AuditFields.ERROR_MSG_MAX_LENGTH, ""));
         } else if (status == DocParseStatus.FAILED) {
             // 异常没有 message 时也要给出可读原因，避免列表里只显示「失败」而无法排查
             document.setErrorMsg("解析失败，未返回具体原因");

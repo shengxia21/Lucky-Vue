@@ -33,6 +33,16 @@ import java.util.Set;
 public class RagRetriever {
 
     /**
+     * 召回放大倍数：向量与关键词各召回更多候选后再融合，提高最终 TopK 的多样性
+     */
+    private static final int RECALL_MULTIPLIER = 4;
+
+    /**
+     * 召回候选下限，避免小 topK 时候选过少导致融合无意义
+     */
+    private static final int MIN_RECALL_SIZE = 20;
+
+    /**
      * RRF 平滑参数，取经验值
      */
     private static final int RRF_K = 60;
@@ -63,7 +73,7 @@ public class RagRetriever {
         }
 
         List<String> keywords = KeywordExtractor.extract(query);
-        int recallSize = Math.max(topK * 4, 20);
+        int recallSize = Math.max(topK * RECALL_MULTIPLIER, MIN_RECALL_SIZE);
         // 多个 scope 对应不同的向量空间，排名必须先在各自空间内计算再合并，
         // 直接把各 scope 的召回结果拼成一个列表再用同一下标计分会让后续 scope 的排名被稀释
         Map<Long, RagChunk> merged = new LinkedHashMap<>();

@@ -32,16 +32,6 @@ import java.util.Map;
 @Slf4j
 public class GuardedToolExecutor implements ToolExecutor {
 
-    /**
-     * 对应 ai_tool_invocation.tool_name 的列宽
-     */
-    private static final int TOOL_NAME_MAX_LENGTH = 128;
-
-    /**
-     * 对应 ai_tool_invocation.error_msg 的列宽
-     */
-    private static final int ERROR_MSG_MAX_LENGTH = 1000;
-
     private final String toolCode;
 
     private final String toolName;
@@ -132,7 +122,7 @@ public class GuardedToolExecutor implements ToolExecutor {
             invocation.setAgentCode(context.agentCode());
         }
         invocation.setToolCode(toolCode);
-        invocation.setToolName(AuditFields.truncateToColumn(toolName, TOOL_NAME_MAX_LENGTH));
+        invocation.setToolName(AuditFields.truncateToColumn(toolName, AuditFields.TOOL_NAME_MAX_LENGTH));
         invocation.setArguments(request.arguments());
         invocation.setRiskLevel(riskLevel.getCode());
         invocation.setStatus(AiApprovalStatus.PENDING.getCode());
@@ -176,12 +166,12 @@ public class GuardedToolExecutor implements ToolExecutor {
                 invocation.setAgentCode(context.agentCode());
             }
             invocation.setToolCode(toolCode);
-            invocation.setToolName(AuditFields.truncateToColumn(toolName, TOOL_NAME_MAX_LENGTH));
+            invocation.setToolName(AuditFields.truncateToColumn(toolName, AuditFields.TOOL_NAME_MAX_LENGTH));
             invocation.setArguments(request.arguments());
             invocation.setResult(result == null ? null : truncate(result));
             invocation.setRiskLevel(riskLevel.getCode());
             invocation.setStatus(status.getCode());
-            invocation.setErrorMsg(AuditFields.truncateToColumn(errorMsg, ERROR_MSG_MAX_LENGTH));
+            invocation.setErrorMsg(AuditFields.truncateToColumn(errorMsg, AuditFields.ERROR_MSG_MAX_LENGTH));
             invocation.setCreateTime(LocalDateTime.now());
             fillRequester(invocation);
             invocationMapper.insert(invocation);

@@ -13,7 +13,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum DocParseStatus {
+public enum DocParseStatus implements DictEnum {
 
     /**
      * 待解析
@@ -38,5 +38,15 @@ public enum DocParseStatus {
     private final String code;
 
     private final String label;
+
+    /**
+     * 按编码解析解析状态，未知编码返回 null 交由调用方决策
+     *
+     * @param code 字典取值
+     * @return 解析状态，未知时返回 null
+     */
+    public static DocParseStatus ofNullable(String code) {
+        return EnumUtils.ofNullable(DocParseStatus.class, code);
+    }
 
 }

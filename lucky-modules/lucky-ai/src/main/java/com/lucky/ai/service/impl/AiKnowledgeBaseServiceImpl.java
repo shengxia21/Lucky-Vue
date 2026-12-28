@@ -1,5 +1,6 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -96,9 +97,9 @@ public class AiKnowledgeBaseServiceImpl implements IAiKnowledgeBaseService {
         AiModel model = requireEmbeddingModel(bo.getEmbeddingModelId());
         AiKnowledgeBase entity = MapstructUtils.convert(bo, AiKnowledgeBase.class);
         entity.setDimension(model.getDimension());
-        entity.setChunkSize(defaultIfNull(bo.getChunkSize(), 500));
-        entity.setChunkOverlap(defaultIfNull(bo.getChunkOverlap(), 80));
-        entity.setTopK(defaultIfNull(bo.getTopK(), 5));
+        entity.setChunkSize(defaultIfNull(bo.getChunkSize(), AiRetrievalConstants.DEFAULT_CHUNK_SIZE));
+        entity.setChunkOverlap(defaultIfNull(bo.getChunkOverlap(), AiRetrievalConstants.DEFAULT_CHUNK_OVERLAP));
+        entity.setTopK(defaultIfNull(bo.getTopK(), AiRetrievalConstants.DEFAULT_TOP_K));
         entity.setScopeType(KbScopeType.of(bo.getScopeType()).getCode());
         return knowledgeBaseMapper.insert(entity) > 0;
     }

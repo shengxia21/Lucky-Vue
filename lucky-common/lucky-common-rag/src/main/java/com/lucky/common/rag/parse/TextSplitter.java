@@ -17,6 +17,16 @@ import java.util.List;
 public class TextSplitter {
 
     /**
+     * 分片大小下限，避免过小分片导致召回碎片化
+     */
+    private static final int MIN_CHUNK_SIZE = 100;
+
+    /**
+     * 重叠长度最多取分片大小的一半，避免步进过小导致分片无法推进
+     */
+    private static final int MAX_OVERLAP_DIVISOR = 2;
+
+    /**
      * 分片
      *
      * @param text      原始文本
@@ -29,8 +39,8 @@ public class TextSplitter {
         if (text == null || text.isBlank()) {
             return chunks;
         }
-        int size = Math.max(chunkSize, 100);
-        int step = Math.max(0, Math.min(overlap, size / 2));
+        int size = Math.max(chunkSize, MIN_CHUNK_SIZE);
+        int step = Math.max(0, Math.min(overlap, size / MAX_OVERLAP_DIVISOR));
         int length = text.length();
         int start = 0;
 

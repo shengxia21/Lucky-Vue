@@ -1,5 +1,6 @@
 package com.lucky.ai.service.impl;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
@@ -49,8 +50,6 @@ import java.util.Map;
 @Service
 public class AiChatServiceImpl implements IAiChatService {
 
-    private static final long SSE_TIMEOUT_MS = 5 * 60 * 1000L;
-
     /**
      * 向量模型探活文本，取短句，避免触发厂商长度限制
      */
@@ -63,7 +62,7 @@ public class AiChatServiceImpl implements IAiChatService {
 
     @Override
     public SseEmitter stream(AiChatBo request) {
-        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        SseEmitter emitter = new SseEmitter(AiRetrievalConstants.SSE_TIMEOUT_MILLIS);
         String traceId = IdUtil.fastSimpleUUID();
         // 登录态只在请求线程内有效，必须在这里取出后随上下文带入回调线程
         AiCallContext context = callContext(traceId, request.getScene());

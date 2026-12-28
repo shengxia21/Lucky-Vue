@@ -5,6 +5,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
+import com.lucky.ai.domain.vo.AiInvocationStatisticsVo;
 import com.lucky.ai.service.IAiInvocationLogService;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.domain.R;
@@ -43,7 +44,7 @@ public class AiInvocationLogController {
      */
     @SaCheckPermission("ai:log:list")
     @GetMapping("/statistics")
-    public R<java.util.Map<String, Object>> statistics(AiInvocationLogBo bo) {
+    public R<AiInvocationStatisticsVo> statistics(AiInvocationLogBo bo) {
         return R.ok(logService.statistics(bo));
     }
 

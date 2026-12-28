@@ -43,6 +43,8 @@ public class PgVectorStore implements VectorStore {
 
     /**
      * 关键词召回最多使用的关键词数量，避免拼出过大的 OR 条件
+     * <p>
+     * 与关键词抽取器的数量上限保持一致，存储层只做防御性截断，避免调用方绕过抽取器直接传入过多关键词。
      */
     private static final int MAX_KEYWORD_TERMS = 10;
 

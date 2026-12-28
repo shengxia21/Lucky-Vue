@@ -15,7 +15,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum ResourceGrantType {
+public enum ResourceGrantType implements DictEnum {
 
     /**
      * 模型
@@ -37,30 +37,12 @@ public enum ResourceGrantType {
     private final String label;
 
     public static ResourceGrantType of(String code) {
-        if (code == null || code.isBlank()) {
-            throw new ServiceException("资源类型不能为空");
-        }
-        ResourceGrantType type = ofNullable(code);
-        if (type == null) {
-            throw new ServiceException("资源类型取值非法：" + code);
-        }
-        return type;
+        return EnumUtils.of(ResourceGrantType.class, code, "资源类型");
     }
 
     public static ResourceGrantType ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (ResourceGrantType type : values()) {
-            if (type.code.equals(code)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(ResourceGrantType.class, code);
     }
 
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

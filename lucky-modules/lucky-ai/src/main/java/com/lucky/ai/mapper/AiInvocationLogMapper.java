@@ -7,7 +7,9 @@ import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
+import com.lucky.ai.domain.vo.AiInvocationStatisticsVo;
 import com.lucky.ai.enums.AiInvocationStatus;
+import com.lucky.ai.enums.TrafficSource;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.mybatis.annotation.DataColumn;
 import com.lucky.common.mybatis.annotation.DataPermission;
@@ -17,7 +19,6 @@ import com.lucky.common.mybatis.core.query.QueryBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,6 +28,21 @@ import java.util.Map;
  * @author lucky
  */
 public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, AiInvocationLogVo> {
+
+    /**
+     * 用户调用排行最多返回条数
+     */
+    int MAX_RANKING_LIMIT = 50;
+
+    /**
+     * 失败原因排行最多返回条数
+     */
+    int MAX_FAILURE_REASON_LIMIT = 20;
+
+    /**
+     * 失败原因聚合前的截断长度，避免自由文本分组过碎
+     */
+    int FAILURE_REASON_MAX_LENGTH = 120;
 
     /**
      * 分页查询调用日志
@@ -62,7 +78,7 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         @DataColumn(key = "deptName", value = "dept_id"),
         @DataColumn(key = "userName", value = "user_id")
     })
-    default Map<String, Object> selectStatistics(AiInvocationLogBo bo) {
+    default AiInvocationStatisticsVo selectStatistics(AiInvocationLogBo bo) {
         List<Map<String, Object>> rows = this.selectMaps(buildConditions(bo)
             .selectCountAll("total")
             .selectSum(AiInvocationLog::getTotalTokens, "total_tokens")
@@ -76,13 +92,13 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
             .eq(AiInvocationLog::getStatus, AiInvocationStatus.SUCCESS.getCode())
             .build());
 
-        Map<String, Object> statistics = new HashMap<>(5);
-        statistics.put("total", total);
-        statistics.put("successCount", success);
-        statistics.put("failCount", Math.max(0, total - success));
-        statistics.put("totalTokens", longOf(row.get("total_tokens")));
-        statistics.put("totalCost", BigDecimal.ZERO.add(decimalOf(row.get("total_cost"))));
-        statistics.put("avgLatency", Math.round(doubleOf(row.get("avg_latency"))));
+        AiInvocationStatisticsVo statistics = new AiInvocationStatisticsVo();
+        statistics.setTotal(total);
+        statistics.setSuccessCount(success);
+        statistics.setFailCount(Math.max(0, total - success));
+        statistics.setTotalTokens(longOf(row.get("total_tokens")));
+        statistics.setTotalCost(BigDecimal.ZERO.add(decimalOf(row.get("total_cost"))));
+        statistics.setAvgLatency(Math.round(doubleOf(row.get("avg_latency"))));
         return statistics;
     }
 
@@ -111,7 +127,8 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
         QueryWrapper<AiInvocationLog> wrapper = new QueryWrapper<>();
         wrapper.select(bucket + " AS bucket",
                 "COUNT(*) AS total_calls",
-                "COALESCE(SUM(CASE WHEN status = '0' THEN 1 ELSE 0 END), 0) AS success_calls",
+                "COALESCE(SUM(CASE WHEN status = '" + AiInvocationStatus.SUCCESS.getCode()
+                    + "' THEN 1 ELSE 0 END), 0) AS success_calls",
                 "COALESCE(SUM(total_tokens), 0) AS total_tokens",
                 "COALESCE(SUM(cost), 0) AS total_cost")
             .between("create_time", begin, end);
@@ -185,7 +202,7 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
     })
     default List<Map<String, Object>> selectUserRanking(LocalDateTime begin, LocalDateTime end, int limit,
                                                        String source) {
-        int safeLimit = Math.max(1, Math.min(limit, 50));
+        int safeLimit = Math.max(1, Math.min(limit, MAX_RANKING_LIMIT));
         return this.selectMaps(applyLambdaSource(QueryBuilder.lambda(AiInvocationLog.class)
             .select(AiInvocationLog::getUserId)
             .selectCountAll("total_calls")
@@ -216,9 +233,9 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
     })
     default List<Map<String, Object>> selectFailureReasons(LocalDateTime begin, LocalDateTime end, int limit,
                                                            String source) {
-        int safeLimit = Math.max(1, Math.min(limit, 20));
+        int safeLimit = Math.max(1, Math.min(limit, MAX_FAILURE_REASON_LIMIT));
         QueryWrapper<AiInvocationLog> wrapper = new QueryWrapper<>();
-        wrapper.select("COALESCE(NULLIF(LEFT(error_msg, 120), ''), '未记录原因') AS reason",
+        wrapper.select("COALESCE(NULLIF(LEFT(error_msg, " + FAILURE_REASON_MAX_LENGTH + "), ''), '未记录原因') AS reason",
                 "COUNT(*) AS total")
             .eq("status", AiInvocationStatus.FAILURE.getCode())
             .between("create_time", begin, end);
@@ -297,19 +314,19 @@ public interface AiInvocationLogMapper extends BaseMapperPlus<AiInvocationLog, A
      */
     private LambdaQueryBuilder<AiInvocationLog> applyLambdaSource(LambdaQueryBuilder<AiInvocationLog> builder,
                                                                   String source) {
-        if ("eval".equals(source)) {
+        if (TrafficSource.EVAL.getCode().equals(source)) {
             return builder.apply("scene LIKE {0}", AiScenes.EVAL_PREFIX + "%");
         }
-        if ("prod".equals(source)) {
+        if (TrafficSource.PROD.getCode().equals(source)) {
             return builder.apply("(scene IS NULL OR scene NOT LIKE {0})", AiScenes.EVAL_PREFIX + "%");
         }
         return builder;
     }
 
     private void applyWrapperSource(QueryWrapper<AiInvocationLog> wrapper, String source) {
-        if ("eval".equals(source)) {
+        if (TrafficSource.EVAL.getCode().equals(source)) {
             wrapper.apply("scene LIKE {0}", AiScenes.EVAL_PREFIX + "%");
-        } else if ("prod".equals(source)) {
+        } else if (TrafficSource.PROD.getCode().equals(source)) {
             wrapper.apply("(scene IS NULL OR scene NOT LIKE {0})", AiScenes.EVAL_PREFIX + "%");
         }
     }

@@ -16,7 +16,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum McpTransportType {
+public enum McpTransportType implements DictEnum {
 
     /**
      * Streamable HTTP，连接远程 MCP 服务

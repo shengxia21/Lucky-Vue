@@ -14,7 +14,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum KbScopeType {
+public enum KbScopeType implements DictEnum {
 
     /**
      * 全员可见

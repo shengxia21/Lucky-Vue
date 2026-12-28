@@ -16,7 +16,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum AiModelType {
+public enum AiModelType implements DictEnum {
 
     /**
      * 对话模型
@@ -49,14 +49,7 @@ public enum AiModelType {
      * @return 模型类型
      */
     public static AiModelType of(String code) {
-        if (code == null || code.isBlank()) {
-            throw new ServiceException("模型类型不能为空");
-        }
-        AiModelType type = ofNullable(code);
-        if (type == null) {
-            throw new ServiceException("模型类型取值非法：" + code);
-        }
-        return type;
+        return EnumUtils.of(AiModelType.class, code, "模型类型");
     }
 
     /**
@@ -69,25 +62,8 @@ public enum AiModelType {
      * @return 模型类型，未知时返回 null
      */
     public static AiModelType ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (AiModelType type : values()) {
-            if (type.code.equals(code)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(AiModelType.class, code);
     }
 
-    /**
-     * 判断给定取值是否属于当前类型
-     *
-     * @param code 字典取值
-     * @return 是否匹配
-     */
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

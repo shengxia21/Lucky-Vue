@@ -36,7 +36,6 @@ import java.util.List;
 public class EmbeddingService implements EmbeddingProvider {
 
     private static final int BATCH_SIZE = 10;
-    private static final String SCENE = "rag-embedding";
 
     private final AiModelResolver modelResolver;
     private final AiGateway aiGateway;
@@ -82,7 +81,7 @@ public class EmbeddingService implements EmbeddingProvider {
             return AiCallContext.of(current.traceId(), embeddingScene(current.scene()),
                 current.userId(), current.deptId());
         }
-        return AiCallContext.of(IdUtil.fastSimpleUUID(), SCENE);
+        return AiCallContext.of(IdUtil.fastSimpleUUID(), AiScenes.RAG_EMBEDDING);
     }
 
     /**
@@ -90,7 +89,7 @@ public class EmbeddingService implements EmbeddingProvider {
      * 否则评测检索的向量化调用会被当成生产流量计入配额与生产概览统计。
      */
     private String embeddingScene(String upstreamScene) {
-        return AiScenes.isEval(upstreamScene) ? AiScenes.evalScene(SCENE) : SCENE;
+        return AiScenes.isEval(upstreamScene) ? AiScenes.evalScene(AiScenes.RAG_EMBEDDING) : AiScenes.RAG_EMBEDDING;
     }
 
 }

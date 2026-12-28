@@ -1,5 +1,7 @@
 package com.lucky.ai.eval;
 
+import com.lucky.ai.support.AuditFields;
+
 /**
  * 评测相关限制
  * <p>
@@ -42,7 +44,7 @@ public final class EvalLimits {
     /**
      * 错误信息入库的最大长度
      */
-    public static final int ERROR_MAX_LENGTH = 1000;
+    public static final int ERROR_MAX_LENGTH = AuditFields.ERROR_MSG_MAX_LENGTH;
 
     /**
      * 智能体单条用例的超时时间（秒）

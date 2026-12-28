@@ -1,5 +1,6 @@
 package com.lucky.ai.rag;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
@@ -43,10 +44,6 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class RagService {
-
-    private static final long SSE_TIMEOUT_MS = 5 * 60 * 1000L;
-    private static final int MAX_CONTEXT_CHARS = 6000;
-    private static final int DEFAULT_TOP_K = 5;
 
     private static final String SYSTEM_PROMPT = """
         你是一名企业知识库助手。请严格依据用户提供的【参考资料】回答问题。
@@ -101,7 +98,7 @@ public class RagService {
      * 先推送 references 事件（引用分片），再推送 message 事件（增量内容）。
      */
     public SseEmitter stream(RagAskBo request) {
-        SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
+        SseEmitter emitter = new SseEmitter(AiRetrievalConstants.SSE_TIMEOUT_MILLIS);
         String traceId = IdUtil.fastSimpleUUID();
         AiCallContext callContext = callContext(traceId, request.getScene());
         ChatExecution execution = new ChatExecution();
@@ -184,7 +181,7 @@ public class RagService {
         if (StringUtils.isBlank(query)) {
             throw new ServiceException("检索内容不能为空");
         }
-        int size = topK == null || topK <= 0 ? DEFAULT_TOP_K : Math.min(topK, 20);
+        int size = resolveTopK(topK);
         // 检索测试也会触发向量化，绑定上下文才能把用量记到当前用户名下
         AiUserContext user = AiUserContext.capture();
         try (AiExecutionScope ignored = AiExecutionScope.open(AiCallContext.of(
@@ -210,9 +207,9 @@ public class RagService {
 
     private int resolveTopK(Integer topK) {
         if (topK == null || topK <= 0) {
-            return DEFAULT_TOP_K;
+            return AiRetrievalConstants.DEFAULT_TOP_K;
         }
-        return Math.min(topK, 20);
+        return Math.min(topK, AiRetrievalConstants.MAX_TOP_K);
     }
 
     private List<ModelConfig> resolveChain(String scene) {
@@ -245,7 +242,7 @@ public class RagService {
             RetrievedChunk chunk = chunks.get(i);
             String block = "[" + (i + 1) + "] 来源：《" + chunk.docName() + "》第 " + (chunk.chunkIndex() + 1) + " 段\n"
                 + chunk.content() + "\n\n";
-            if (used + block.length() > MAX_CONTEXT_CHARS) {
+            if (used + block.length() > AiRetrievalConstants.MAX_CONTEXT_CHARS) {
                 break;
             }
             builder.append(block);

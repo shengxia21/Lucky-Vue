@@ -35,6 +35,11 @@ public final class AiScenes {
      */
     public static final String EVAL_PREFIX = "eval:";
 
+    /**
+     * 检索向量化场景：归属问答链路的一部分，不单独配置路由
+     */
+    public static final String RAG_EMBEDDING = "rag-embedding";
+
     private AiScenes() {
     }
 

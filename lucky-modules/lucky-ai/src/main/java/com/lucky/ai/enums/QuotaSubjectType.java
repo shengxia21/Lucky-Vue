@@ -13,7 +13,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum QuotaSubjectType {
+public enum QuotaSubjectType implements DictEnum {
 
     /**
      * 整个平台共用额度
@@ -35,19 +35,8 @@ public enum QuotaSubjectType {
     private final String label;
 
     public static QuotaSubjectType ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (QuotaSubjectType type : values()) {
-            if (type.code.equals(code)) {
-                return type;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(QuotaSubjectType.class, code);
     }
 
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
 }

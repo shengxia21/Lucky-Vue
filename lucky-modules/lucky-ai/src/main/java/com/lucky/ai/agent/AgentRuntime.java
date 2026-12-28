@@ -1,5 +1,6 @@
 package com.lucky.ai.agent;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.lucky.ai.agent.assemble.StaticToolProvider;
@@ -59,7 +60,6 @@ public class AgentRuntime {
 
     private static final int CACHE_LIMIT = 100;
     private static final int DEFAULT_MAX_STEPS = 5;
-    private static final int RETRIEVE_TOP_K = 5;
 
     /**
      * 装配缓存有效期（毫秒）：配置变更会广播失效，这里兜底广播丢失后旧装配不会长期驻留
@@ -228,7 +228,7 @@ public class AgentRuntime {
 
         @Override
         public List<Content> retrieve(Query query) {
-            List<RetrievedChunk> chunks = retriever.retrieve(query.text(), RETRIEVE_TOP_K, kbIds);
+            List<RetrievedChunk> chunks = retriever.retrieve(query.text(), AiRetrievalConstants.DEFAULT_TOP_K, kbIds);
             return chunks.stream().map(chunk -> Content.from(chunk.content())).toList();
         }
 

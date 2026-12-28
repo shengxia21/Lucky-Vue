@@ -16,7 +16,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum AiApprovalStatus {
+public enum AiApprovalStatus implements DictEnum {
 
     /**
      * 待审批，高风险调用生成审批单后的初始状态
@@ -57,26 +57,9 @@ public enum AiApprovalStatus {
      * @return 审批状态，未知时返回 null
      */
     public static AiApprovalStatus ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (AiApprovalStatus status : values()) {
-            if (status.code.equals(code)) {
-                return status;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(AiApprovalStatus.class, code);
     }
 
-    /**
-     * 判断给定取值是否属于当前状态
-     *
-     * @param code 字典取值
-     * @return 是否匹配
-     */
-    public boolean is(String code) {
-        return this.code.equals(code);
-    }
 
     /**
      * 是否为终态，终态不允许再次审批

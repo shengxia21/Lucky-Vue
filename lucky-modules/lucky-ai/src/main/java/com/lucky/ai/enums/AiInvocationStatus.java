@@ -14,7 +14,7 @@ import lombok.Getter;
  */
 @Getter
 @AllArgsConstructor
-public enum AiInvocationStatus {
+public enum AiInvocationStatus implements DictEnum {
 
     /**
      * 调用成功
@@ -47,15 +47,7 @@ public enum AiInvocationStatus {
      * @return 调用状态，未知时返回 null
      */
     public static AiInvocationStatus ofNullable(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        for (AiInvocationStatus status : values()) {
-            if (status.code.equals(code)) {
-                return status;
-            }
-        }
-        return null;
+        return EnumUtils.ofNullable(AiInvocationStatus.class, code);
     }
 
 }
