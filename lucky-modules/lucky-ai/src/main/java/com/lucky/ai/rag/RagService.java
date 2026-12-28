@@ -5,12 +5,12 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
-import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
-import com.lucky.ai.support.AiModelResolver;
-import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
@@ -65,7 +65,7 @@ public class RagService {
     /**
      * 同步问答
      */
-    public RagAnswer ask(RagRequest request) {
+    public RagAnswer ask(RagAskBo request) {
         return ask(request, callContext(IdUtil.fastSimpleUUID(), request.getScene()));
     }
 
@@ -78,7 +78,7 @@ public class RagService {
      * @param request     问答请求
      * @param callContext 调用上下文
      */
-    public RagAnswer ask(RagRequest request, AiCallContext callContext) {
+    public RagAnswer ask(RagAskBo request, AiCallContext callContext) {
         List<RetrievedChunk> chunks;
         AiCallContextHolder.set(callContext);
         try {
@@ -103,7 +103,7 @@ public class RagService {
      * <p>
      * 先推送 references 事件（引用分片），再推送 message 事件（增量内容）。
      */
-    public SseEmitter stream(RagRequest request) {
+    public SseEmitter stream(RagAskBo request) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
         AiCallContext callContext = callContext(traceId, request.getScene());

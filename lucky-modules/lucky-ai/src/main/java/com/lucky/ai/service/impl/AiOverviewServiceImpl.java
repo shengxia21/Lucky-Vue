@@ -8,11 +8,11 @@ import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.domain.AiProvider;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
-import com.lucky.ai.domain.query.AiOverviewQuery;
+import com.lucky.ai.domain.bo.AiOverviewBo;
 import com.lucky.ai.domain.bo.AiQuotaBo;
 import com.lucky.ai.domain.vo.AiQuotaVo;
-import com.lucky.ai.domain.vo.overview.AiOverviewDashboardVo;
-import com.lucky.ai.domain.vo.overview.AiOverviewSummaryVo;
+import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
+import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 import com.lucky.ai.enums.AiApprovalStatus;
 import com.lucky.ai.enums.DocParseStatus;
 import com.lucky.ai.enums.QuotaPeriod;
@@ -108,7 +108,7 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
     }
 
     @Override
-    public AiOverviewDashboardVo dashboard(AiOverviewQuery query) {
+    public AiOverviewDashboardVo dashboard(AiOverviewBo query) {
         LocalDateTime[] range = resolveRange(query);
         LocalDateTime begin = range[0];
         LocalDateTime end = range[1];
@@ -173,7 +173,7 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
     /**
      * 解析前端传入的时间范围：缺省取近 7 天，起止颠倒时回退到近 7 天，最大跨度限制 90 天
      */
-    private LocalDateTime[] resolveRange(AiOverviewQuery query) {
+    private LocalDateTime[] resolveRange(AiOverviewBo query) {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime end = parseDateTime(query == null ? null : query.getEndTime(), now);
         LocalDateTime defaultBegin = end.toLocalDate().minusDays(DEFAULT_DAYS - 1L).atStartOfDay();
@@ -191,7 +191,7 @@ public class AiOverviewServiceImpl implements IAiOverviewService {
     /**
      * 决定趋势按小时还是按天分桶：显式指定优先，否则 48 小时内按小时
      */
-    private boolean resolveHourly(AiOverviewQuery query, LocalDateTime begin, LocalDateTime end) {
+    private boolean resolveHourly(AiOverviewBo query, LocalDateTime begin, LocalDateTime end) {
         String granularity = query == null ? null : query.getGranularity();
         if ("hour".equalsIgnoreCase(granularity)) {
             return true;

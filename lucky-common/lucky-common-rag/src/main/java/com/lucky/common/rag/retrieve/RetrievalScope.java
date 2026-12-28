@@ -1,6 +1,6 @@
 package com.lucky.common.rag.retrieve;
 
-import com.lucky.common.vector.VectorSpace;
+import com.lucky.common.vector.model.VectorSpace;
 
 import java.util.List;
 

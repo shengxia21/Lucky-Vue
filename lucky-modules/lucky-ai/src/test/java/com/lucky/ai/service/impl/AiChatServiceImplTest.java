@@ -1,11 +1,11 @@
 package com.lucky.ai.service.impl;
 
 import com.lucky.ai.domain.AiModel;
-import com.lucky.ai.domain.dto.AiChatMessage;
-import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.bo.AiChatMessageBo;
+import com.lucky.ai.domain.bo.AiChatBo;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.mapper.AiModelMapper;
-import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.ChatResult;
 import com.lucky.common.ai.model.EmbeddingResult;
@@ -179,11 +179,11 @@ class AiChatServiceImplTest {
         }).when(aiGateway).stream(anyList(), anyList(), any(), any(), any(), any(), any());
     }
 
-    private static AiChatRequest chatRequest() {
-        AiChatMessage message = new AiChatMessage();
+    private static AiChatBo chatRequest() {
+        AiChatMessageBo message = new AiChatMessageBo();
         message.setRole("user");
         message.setContent("你好");
-        AiChatRequest request = new AiChatRequest();
+        AiChatBo request = new AiChatBo();
         request.setMessages(List.of(message));
         return request;
     }

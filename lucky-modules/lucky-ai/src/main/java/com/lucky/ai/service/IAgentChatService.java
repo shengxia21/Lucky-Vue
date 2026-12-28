@@ -1,6 +1,6 @@
 package com.lucky.ai.service;
 
-import com.lucky.ai.domain.dto.AgentChatRequest;
+import com.lucky.ai.domain.bo.AgentChatBo;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
@@ -17,6 +17,6 @@ public interface IAgentChatService {
      *
      * @param request 对话请求
      */
-    SseEmitter chat(AgentChatRequest request);
+    SseEmitter chat(AgentChatBo request);
 
 }

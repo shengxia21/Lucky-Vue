@@ -14,7 +14,7 @@ import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiModelRouteMapper;
 import com.lucky.ai.mapper.AiProviderMapper;
 import com.lucky.ai.service.IAiModelService;
-import com.lucky.ai.support.ResourceGrantChecker;
+import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;

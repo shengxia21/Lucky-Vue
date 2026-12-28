@@ -3,7 +3,6 @@ package com.lucky.ai.eval;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
-import com.lucky.ai.constant.EvalLimits;
 import com.lucky.ai.domain.AiEvalCase;
 import com.lucky.ai.domain.AiEvalDataset;
 import com.lucky.ai.domain.AiEvalResult;
@@ -14,7 +13,7 @@ import com.lucky.ai.mapper.AiEvalDatasetMapper;
 import com.lucky.ai.mapper.AiEvalResultMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
 import com.lucky.ai.mapper.AiDocumentMapper;
-import com.lucky.ai.support.EvalExecutionMarker;
+import com.lucky.ai.context.EvalExecutionMarker;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import lombok.RequiredArgsConstructor;

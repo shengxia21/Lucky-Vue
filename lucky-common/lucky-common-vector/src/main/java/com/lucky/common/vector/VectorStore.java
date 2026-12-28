@@ -1,5 +1,9 @@
 package com.lucky.common.vector;
 
+import com.lucky.common.vector.model.ChunkHit;
+import com.lucky.common.vector.model.ChunkVector;
+import com.lucky.common.vector.model.VectorSpace;
+
 import java.util.List;
 
 /**

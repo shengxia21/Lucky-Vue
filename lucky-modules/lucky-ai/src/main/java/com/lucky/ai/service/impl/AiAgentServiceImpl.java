@@ -10,7 +10,7 @@ import com.lucky.ai.domain.vo.AiAgentVo;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.service.IAiAgentService;
-import com.lucky.ai.support.ResourceGrantChecker;
+import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.MapstructUtils;

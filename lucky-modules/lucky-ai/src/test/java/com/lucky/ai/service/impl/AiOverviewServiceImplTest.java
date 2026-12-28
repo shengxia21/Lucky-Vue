@@ -1,9 +1,9 @@
 package com.lucky.ai.service.impl;
 
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
-import com.lucky.ai.domain.query.AiOverviewQuery;
-import com.lucky.ai.domain.vo.overview.AiOverviewDashboardVo;
-import com.lucky.ai.domain.vo.overview.AiOverviewSummaryVo;
+import com.lucky.ai.domain.bo.AiOverviewBo;
+import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
+import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiEvalRunMapper;
@@ -181,8 +181,8 @@ class AiOverviewServiceImplTest {
         when(agentMapper.selectCount(any())).thenReturn(0L);
     }
 
-    private AiOverviewQuery query(String source) {
-        AiOverviewQuery query = new AiOverviewQuery();
+    private AiOverviewBo query(String source) {
+        AiOverviewBo query = new AiOverviewBo();
         query.setBeginTime("2026-01-01 00:00:00");
         query.setEndTime("2026-01-02 00:00:00");
         query.setGranularity("day");

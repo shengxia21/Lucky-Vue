@@ -1,7 +1,9 @@
 package com.lucky.common.rag.retrieve;
 
-import com.lucky.common.vector.ChunkHit;
-import com.lucky.common.vector.VectorSpace;
+import com.lucky.common.rag.spi.EmbeddingProvider;
+
+import com.lucky.common.vector.model.ChunkHit;
+import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.vector.VectorStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

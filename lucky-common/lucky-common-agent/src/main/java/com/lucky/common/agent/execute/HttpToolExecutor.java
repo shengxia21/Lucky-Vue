@@ -2,10 +2,10 @@ package com.lucky.common.agent.execute;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
-import com.lucky.common.agent.tool.ToolConfigKeys;
+import com.lucky.common.agent.constant.ToolConfigKeys;
 import com.lucky.common.agent.tool.ToolDefinition;
-import com.lucky.common.agent.tool.ToolResultLimits;
-import com.lucky.common.agent.tool.ToolTimeouts;
+import com.lucky.common.agent.constant.ToolResultLimits;
+import com.lucky.common.agent.constant.ToolTimeouts;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;

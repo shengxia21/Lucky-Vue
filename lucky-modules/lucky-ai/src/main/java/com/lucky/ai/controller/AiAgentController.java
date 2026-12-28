@@ -4,7 +4,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import com.lucky.ai.domain.bo.AiAgentBo;
-import com.lucky.ai.domain.dto.AgentChatRequest;
+import com.lucky.ai.domain.bo.AgentChatBo;
 import com.lucky.ai.domain.vo.AiAgentVo;
 import com.lucky.ai.service.IAgentChatService;
 import com.lucky.ai.service.IAiAgentService;
@@ -124,7 +124,7 @@ public class AiAgentController extends BaseController {
      */
     @SaCheckPermission("ai:agent:chat")
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter chat(@Valid @RequestBody AgentChatRequest request, HttpServletResponse response) {
+    public SseEmitter chat(@Valid @RequestBody AgentChatBo request, HttpServletResponse response) {
         ServletUtils.prepareSseResponse(response);
         return agentChatService.chat(request);
     }

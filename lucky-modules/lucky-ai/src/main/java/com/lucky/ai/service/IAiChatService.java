@@ -1,6 +1,6 @@
 package com.lucky.ai.service;
 
-import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.bo.AiChatBo;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -17,7 +17,7 @@ public interface IAiChatService {
      * @param request 对话请求
      * @return SSE 连接
      */
-    SseEmitter stream(AiChatRequest request);
+    SseEmitter stream(AiChatBo request);
 
     /**
      * 同步对话，用于模型连通性测试

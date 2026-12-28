@@ -2,8 +2,8 @@ package com.lucky.ai.agent.execute;
 
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
-import com.lucky.ai.agent.mcp.McpClientManager;
-import com.lucky.common.agent.tool.ToolConfigKeys;
+import com.lucky.ai.mcp.McpClientManager;
+import com.lucky.common.agent.constant.ToolConfigKeys;
 import com.lucky.common.agent.tool.ToolDefinition;
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.core.utils.StringUtils;

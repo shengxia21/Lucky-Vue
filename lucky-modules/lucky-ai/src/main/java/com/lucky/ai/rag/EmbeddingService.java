@@ -4,13 +4,13 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
-import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
-import com.lucky.common.rag.retrieve.EmbeddingProvider;
+import com.lucky.common.rag.spi.EmbeddingProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

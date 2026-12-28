@@ -1,8 +1,8 @@
 package com.lucky.ai.service;
 
-import com.lucky.ai.domain.query.AiOverviewQuery;
-import com.lucky.ai.domain.vo.overview.AiOverviewDashboardVo;
-import com.lucky.ai.domain.vo.overview.AiOverviewSummaryVo;
+import com.lucky.ai.domain.bo.AiOverviewBo;
+import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
+import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 
 /**
  * AI 运营概览服务
@@ -34,6 +34,6 @@ public interface IAiOverviewService {
      * @param query 时间范围、分桶粒度与流量口径
      * @return 概览页各区块数据
      */
-    AiOverviewDashboardVo dashboard(AiOverviewQuery query);
+    AiOverviewDashboardVo dashboard(AiOverviewBo query);
 
 }

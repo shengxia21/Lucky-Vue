@@ -8,7 +8,7 @@ import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
 import com.lucky.ai.enums.AiInvocationStatus;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
-import com.lucky.ai.quota.ModelPriceCache;
+import com.lucky.ai.cache.ModelPriceCache;
 import com.lucky.ai.service.IAiInvocationLogService;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.ai.spi.AiUsageSink;

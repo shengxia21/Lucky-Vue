@@ -1,9 +1,9 @@
 package com.lucky.common.vector.pgvector;
 
-import com.lucky.common.vector.ChunkHit;
-import com.lucky.common.vector.ChunkVector;
-import com.lucky.common.vector.VectorSpace;
-import com.lucky.common.vector.config.VectorJdbcAccessor;
+import com.lucky.common.vector.model.ChunkHit;
+import com.lucky.common.vector.model.ChunkVector;
+import com.lucky.common.vector.model.VectorSpace;
+import com.lucky.common.vector.jdbc.VectorJdbcAccessor;
 import com.lucky.common.vector.config.VectorProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

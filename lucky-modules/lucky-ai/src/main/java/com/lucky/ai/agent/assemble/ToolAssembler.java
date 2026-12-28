@@ -1,5 +1,7 @@
 package com.lucky.ai.agent.assemble;
 
+import com.lucky.ai.agent.support.ToolDefinitions;
+
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.stp.StpUtil;
@@ -10,7 +12,7 @@ import com.lucky.ai.enums.ToolRiskLevel;
 import com.lucky.ai.enums.ToolType;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
 import com.lucky.ai.mapper.AiToolMapper;
-import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.agent.tool.ToolDefinition;
 import com.lucky.common.agent.tool.ToolSpecBuilder;
 import com.lucky.common.core.exception.ServiceException;

@@ -1,13 +1,13 @@
 package com.lucky.ai.eval;
 
 import com.lucky.ai.domain.AiEvalDataset;
-import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.rag.RagService;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
-import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
@@ -82,7 +82,7 @@ class EvalTargetInvokerTest {
     @Test
     @DisplayName("RAG 评测：请求保持业务场景用于路由，调用上下文标记 eval: 场景")
     void ragEvalMarksEvalScene() {
-        when(ragService.ask(any(RagRequest.class), any(AiCallContext.class))).thenReturn(new RagAnswer("答案",
+        when(ragService.ask(any(RagAskBo.class), any(AiCallContext.class))).thenReturn(new RagAnswer("答案",
             List.of(new RetrievedChunk(1L, 2L, "产品手册", 3L, "操作说明.md", 0, "内容", 0.9, 0.8, 0.5))));
         when(logMapper.sumTokensByTraceId(anyString())).thenReturn(20L);
         when(logMapper.sumCostByTraceId(anyString())).thenReturn(new BigDecimal("0.003"));
@@ -91,7 +91,7 @@ class EvalTargetInvokerTest {
 
         assertThat(answer.answer()).isEqualTo("答案");
         assertThat(answer.totalTokens()).isEqualTo(20);
-        ArgumentCaptor<RagRequest> requestCaptor = ArgumentCaptor.forClass(RagRequest.class);
+        ArgumentCaptor<RagAskBo> requestCaptor = ArgumentCaptor.forClass(RagAskBo.class);
         ArgumentCaptor<AiCallContext> contextCaptor = ArgumentCaptor.forClass(AiCallContext.class);
         verify(ragService).ask(requestCaptor.capture(), contextCaptor.capture());
         assertThat(requestCaptor.getValue().getScene()).isEqualTo("rag");

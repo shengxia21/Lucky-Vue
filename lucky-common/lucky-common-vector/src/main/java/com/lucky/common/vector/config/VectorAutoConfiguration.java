@@ -1,5 +1,9 @@
 package com.lucky.common.vector.config;
 
+import com.lucky.common.vector.init.VectorSchemaInitializer;
+import com.lucky.common.vector.jdbc.VectorJdbcAccessor;
+import com.lucky.common.vector.spi.VectorSpaceProvider;
+
 import com.lucky.common.vector.VectorStore;
 import com.lucky.common.vector.pgvector.PgVectorStore;
 import com.zaxxer.hikari.HikariConfig;

@@ -4,7 +4,7 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lucky.ai.cache.AiCacheInvalidator;
-import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.ai.domain.AiMcpServer;
 import com.lucky.ai.domain.bo.AiMcpServerBo;
 import com.lucky.ai.domain.vo.AiMcpServerVo;

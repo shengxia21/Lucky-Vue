@@ -10,7 +10,7 @@ import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.mapper.AiResourceGrantMapper;
-import com.lucky.ai.support.ResourceGrantChecker;
+import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.core.exception.ServiceException;
 import org.junit.jupiter.api.DisplayName;

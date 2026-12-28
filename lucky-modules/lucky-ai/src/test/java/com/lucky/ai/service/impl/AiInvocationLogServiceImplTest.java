@@ -5,7 +5,7 @@ import com.lucky.ai.domain.AiInvocationLog;
 import com.lucky.ai.domain.bo.AiInvocationLogBo;
 import com.lucky.ai.domain.vo.AiInvocationLogVo;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
-import com.lucky.ai.quota.ModelPriceCache;
+import com.lucky.ai.cache.ModelPriceCache;
 import com.lucky.common.ai.model.AiUsage;
 import com.lucky.common.mybatis.core.page.PageQuery;
 import com.lucky.system.api.UserService;

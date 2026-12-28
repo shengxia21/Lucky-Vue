@@ -4,20 +4,19 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
-import com.lucky.ai.agent.support.ToolExecutionContext;
+import com.lucky.ai.context.ToolExecutionContext;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.domain.AiEvalDataset;
-import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.enums.EvalTargetType;
 import com.lucky.ai.api.AiScenes;
-import com.lucky.ai.constant.EvalLimits;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.rag.RagService;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
-import com.lucky.ai.support.AiModelResolver;
-import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
@@ -84,7 +83,7 @@ public class EvalTargetInvoker {
 
     private EvalAnswer invokeRag(AiEvalDataset dataset, String question) {
         String scene = StringUtils.isBlank(dataset.getScene()) ? AiScenes.RAG : dataset.getScene();
-        RagRequest request = new RagRequest();
+        RagAskBo request = new RagAskBo();
         request.setQuestion(question);
         request.setKbId(dataset.getKbId());
         request.setTopK(DEFAULT_TOP_K);

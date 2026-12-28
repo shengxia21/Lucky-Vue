@@ -1,6 +1,6 @@
 package com.lucky.ai.rag;
 
-import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;

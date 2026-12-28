@@ -1,8 +1,7 @@
 package com.lucky.ai.cache;
 
 import com.lucky.ai.agent.AgentRuntime;
-import com.lucky.ai.agent.mcp.McpClientManager;
-import com.lucky.ai.quota.ModelPriceCache;
+import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

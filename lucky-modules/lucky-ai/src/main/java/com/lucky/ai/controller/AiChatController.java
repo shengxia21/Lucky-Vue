@@ -3,7 +3,7 @@ package com.lucky.ai.controller;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.bo.AiChatBo;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.core.domain.R;
@@ -40,7 +40,7 @@ public class AiChatController {
      * 事件类型：message（增量内容）、done（结束）、error（失败）。
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@Valid @RequestBody AiChatRequest request, HttpServletResponse response) {
+    public SseEmitter stream(@Valid @RequestBody AiChatBo request, HttpServletResponse response) {
         ServletUtils.prepareSseResponse(response);
         return chatService.stream(request);
     }

@@ -1,10 +1,10 @@
 package com.lucky.ai.agent.execute;
 
-import com.lucky.ai.agent.support.ToolExecutionContext;
+import com.lucky.ai.context.ToolExecutionContext;
 import com.lucky.ai.domain.AiToolInvocation;
 import com.lucky.ai.enums.ToolRiskLevel;
 import com.lucky.ai.mapper.AiToolInvocationMapper;
-import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.context.AiUserContext;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import org.junit.jupiter.api.AfterEach;

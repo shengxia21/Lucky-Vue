@@ -5,17 +5,17 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.common.ai.runtime.ChatExecution;
-import com.lucky.ai.agent.support.ToolExecutionContext;
+import com.lucky.ai.context.ToolExecutionContext;
 import com.lucky.ai.config.AiChatExecutorConfig;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.AiAgent;
-import com.lucky.ai.domain.dto.AgentChatRequest;
+import com.lucky.ai.domain.bo.AgentChatBo;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.service.IAgentChatService;
-import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.enums.ResourceGrantType;
-import com.lucky.ai.support.ResourceGrantChecker;
+import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.AiCallContextHolder;
 import com.lucky.common.core.constant.SystemConstants;
@@ -76,7 +76,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
     }
 
     @Override
-    public SseEmitter chat(AgentChatRequest request) {
+    public SseEmitter chat(AgentChatBo request) {
         AiAgent agent = resolveAgent(request);
         // 登录态只在请求线程有效，先抓取快照再提交异步任务
         AiUserContext userContext = AiUserContext.capture();
@@ -184,7 +184,7 @@ public class AgentChatServiceImpl implements IAgentChatService {
         return payload;
     }
 
-    private AiAgent resolveAgent(AgentChatRequest request) {
+    private AiAgent resolveAgent(AgentChatBo request) {
         AiAgent agent = null;
         if (request.getAgentId() != null) {
             agent = agentMapper.selectById(request.getAgentId());

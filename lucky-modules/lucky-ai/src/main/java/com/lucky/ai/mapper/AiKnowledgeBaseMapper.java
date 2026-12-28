@@ -6,7 +6,7 @@ import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
 import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
 import com.lucky.ai.enums.KbScopeType;
-import com.lucky.ai.support.KbVisibilityScope;
+import com.lucky.ai.context.KbVisibilityScope;
 import com.lucky.common.core.constant.SystemConstants;
 import com.lucky.common.mybatis.core.mapper.BaseMapperPlus;
 import com.lucky.common.mybatis.core.query.LambdaQueryBuilder;

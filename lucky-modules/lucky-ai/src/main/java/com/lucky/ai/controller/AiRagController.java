@@ -2,7 +2,7 @@ package com.lucky.ai.controller;
 
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
-import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.RagService;
 import com.lucky.common.core.domain.R;
@@ -36,7 +36,7 @@ public class AiRagController {
      * 同步问答，返回答案与引用
      */
     @PostMapping("/ask")
-    public R<RagAnswer> ask(@Valid @RequestBody RagRequest request) {
+    public R<RagAnswer> ask(@Valid @RequestBody RagAskBo request) {
         return R.ok(ragService.ask(request));
     }
 
@@ -46,7 +46,7 @@ public class AiRagController {
      * 事件类型：references（引用分片）、message（增量内容）、done、error。
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@Valid @RequestBody RagRequest request, HttpServletResponse response) {
+    public SseEmitter stream(@Valid @RequestBody RagAskBo request, HttpServletResponse response) {
         ServletUtils.prepareSseResponse(response);
         return ragService.stream(request);
     }

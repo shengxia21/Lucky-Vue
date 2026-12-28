@@ -4,15 +4,15 @@ import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import com.lucky.ai.agent.assemble.StaticToolProvider;
 import com.lucky.ai.agent.assemble.ToolAssembler;
-import com.lucky.ai.agent.mcp.McpClientManager;
+import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.common.ai.runtime.FailoverStreamingChatModel;
 import com.lucky.common.ai.runtime.MeteredStreamingChatModel;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.domain.AiAgent;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
-import com.lucky.ai.support.AiModelResolver;
-import com.lucky.ai.support.AiUserContext;
+import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.ModelConfig;

@@ -1,10 +1,10 @@
 package com.lucky.ai.rag;
 
-import com.lucky.ai.domain.dto.RagRequest;
+import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
 import com.lucky.ai.rag.retrieve.RetrievedChunk;
-import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.ai.model.ChatResult;
@@ -161,8 +161,8 @@ class RagServiceTest {
         }).when(aiGateway).stream(anyList(), anyList(), any(), any(), any(), any(), any());
     }
 
-    private static RagRequest ragRequest() {
-        RagRequest request = new RagRequest();
+    private static RagAskBo ragRequest() {
+        RagAskBo request = new RagAskBo();
         request.setQuestion("退款怎么申请");
         return request;
     }

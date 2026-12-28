@@ -1,11 +1,11 @@
 package com.lucky.common.vector.pgvector;
 
 import com.lucky.common.core.exception.ServiceException;
-import com.lucky.common.vector.ChunkHit;
-import com.lucky.common.vector.ChunkVector;
-import com.lucky.common.vector.VectorSpace;
+import com.lucky.common.vector.model.ChunkHit;
+import com.lucky.common.vector.model.ChunkVector;
+import com.lucky.common.vector.model.VectorSpace;
 import com.lucky.common.vector.VectorStore;
-import com.lucky.common.vector.config.VectorJdbcAccessor;
+import com.lucky.common.vector.jdbc.VectorJdbcAccessor;
 import com.lucky.common.vector.config.VectorProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;

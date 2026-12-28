@@ -3,9 +3,9 @@ package com.lucky.ai.controller;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 
 import cn.dev33.satoken.annotation.SaCheckPermission;
-import com.lucky.ai.domain.query.AiOverviewQuery;
-import com.lucky.ai.domain.vo.overview.AiOverviewDashboardVo;
-import com.lucky.ai.domain.vo.overview.AiOverviewSummaryVo;
+import com.lucky.ai.domain.bo.AiOverviewBo;
+import com.lucky.ai.domain.vo.AiOverviewDashboardVo;
+import com.lucky.ai.domain.vo.AiOverviewSummaryVo;
 import com.lucky.ai.service.IAiOverviewService;
 import com.lucky.common.core.domain.R;
 import com.lucky.common.web.core.BaseController;
@@ -46,7 +46,7 @@ public class AiOverviewController extends BaseController {
      */
     @SaCheckPermission("ai:overview:list")
     @GetMapping("/dashboard")
-    public R<AiOverviewDashboardVo> dashboard(AiOverviewQuery query) {
+    public R<AiOverviewDashboardVo> dashboard(AiOverviewBo query) {
         return R.ok(overviewService.dashboard(query));
     }
 

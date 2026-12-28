@@ -1,7 +1,7 @@
 package com.lucky.ai.agent;
 
 import com.lucky.ai.domain.AiAgent;
-import com.lucky.ai.support.AiModelResolver;
+import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.model.ModelConfig;
 import com.lucky.common.core.exception.ServiceException;
 import org.junit.jupiter.api.DisplayName;

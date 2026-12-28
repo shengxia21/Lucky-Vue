@@ -3,7 +3,7 @@ package com.lucky.ai.rag.retrieve;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
-import com.lucky.ai.support.KbAccessService;
+import com.lucky.ai.knowledge.KbAccessService;
 import com.lucky.common.rag.retrieve.RagChunk;
 import com.lucky.common.rag.retrieve.RagRetriever;
 import com.lucky.common.rag.retrieve.RetrievalScope;

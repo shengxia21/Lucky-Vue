@@ -6,14 +6,14 @@ import cn.hutool.core.util.IdUtil;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.AiModel;
-import com.lucky.ai.domain.dto.AiChatMessage;
-import com.lucky.ai.domain.dto.AiChatRequest;
+import com.lucky.ai.domain.bo.AiChatMessageBo;
+import com.lucky.ai.domain.bo.AiChatBo;
 import com.lucky.ai.domain.vo.AiModelTestVo;
 import com.lucky.ai.enums.AiModelType;
 import com.lucky.ai.enums.ResourceGrantType;
 import com.lucky.ai.mapper.AiModelMapper;
-import com.lucky.ai.support.AiModelResolver;
-import com.lucky.ai.support.ResourceGrantChecker;
+import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.ai.service.IAiChatService;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;
@@ -62,7 +62,7 @@ public class AiChatServiceImpl implements IAiChatService {
     private final ResourceGrantChecker resourceGrantChecker;
 
     @Override
-    public SseEmitter stream(AiChatRequest request) {
+    public SseEmitter stream(AiChatBo request) {
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         String traceId = IdUtil.fastSimpleUUID();
         // 登录态只在请求线程内有效，必须在这里取出后随上下文带入回调线程
@@ -219,9 +219,9 @@ public class AiChatServiceImpl implements IAiChatService {
         return config;
     }
 
-    private List<ChatMessage> toMessages(List<AiChatMessage> source) {
+    private List<ChatMessage> toMessages(List<AiChatMessageBo> source) {
         List<ChatMessage> messages = new ArrayList<>(source.size());
-        for (AiChatMessage item : source) {
+        for (AiChatMessageBo item : source) {
             String role = item.getRole() == null ? "user" : item.getRole().toLowerCase();
             String content = item.getContent() == null ? "" : item.getContent();
             switch (role) {

@@ -1,9 +1,8 @@
 package com.lucky.common.rag.config;
 
-import com.lucky.common.rag.RagProperties;
 import com.lucky.common.rag.parse.DocumentParser;
 import com.lucky.common.rag.parse.TextSplitter;
-import com.lucky.common.rag.retrieve.EmbeddingProvider;
+import com.lucky.common.rag.spi.EmbeddingProvider;
 import com.lucky.common.rag.retrieve.RagRetriever;
 import com.lucky.common.rag.storage.DocumentStorage;
 import com.lucky.common.vector.VectorStore;

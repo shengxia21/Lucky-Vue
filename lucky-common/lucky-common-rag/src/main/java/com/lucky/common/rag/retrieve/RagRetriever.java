@@ -1,7 +1,9 @@
 package com.lucky.common.rag.retrieve;
 
+import com.lucky.common.rag.spi.EmbeddingProvider;
+
 import com.lucky.common.core.exception.ServiceException;
-import com.lucky.common.vector.ChunkHit;
+import com.lucky.common.vector.model.ChunkHit;
 import com.lucky.common.vector.VectorStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
