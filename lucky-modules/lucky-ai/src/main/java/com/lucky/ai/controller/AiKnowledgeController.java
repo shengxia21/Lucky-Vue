@@ -6,7 +6,7 @@ import com.lucky.ai.domain.bo.AiKnowledgeBaseBo;
 import com.lucky.ai.domain.vo.AiDocumentVo;
 import com.lucky.ai.domain.vo.AiKnowledgeBaseVo;
 import com.lucky.ai.rag.RagService;
-import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.domain.vo.RetrievedChunk;
 import com.lucky.ai.service.IAiDocumentService;
 import com.lucky.ai.service.IAiKnowledgeBaseService;
 import com.lucky.common.core.domain.PageResult;

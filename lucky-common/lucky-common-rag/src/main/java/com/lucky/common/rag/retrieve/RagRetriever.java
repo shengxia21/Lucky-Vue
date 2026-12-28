@@ -4,7 +4,7 @@ import com.lucky.common.rag.spi.EmbeddingProvider;
 
 import com.lucky.common.core.exception.ServiceException;
 import com.lucky.common.vector.model.ChunkHit;
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.vector.spi.VectorStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 

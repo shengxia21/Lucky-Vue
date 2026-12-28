@@ -1,4 +1,4 @@
-package com.lucky.ai.agent.execute;
+package com.lucky.ai.tool;
 
 import com.lucky.ai.context.ToolExecutionContext;
 import com.lucky.common.ai.event.ToolEventTypes;

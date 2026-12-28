@@ -5,7 +5,8 @@ import com.lucky.common.rag.parse.TextSplitter;
 import com.lucky.common.rag.spi.EmbeddingProvider;
 import com.lucky.common.rag.retrieve.RagRetriever;
 import com.lucky.common.rag.storage.DocumentStorage;
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.rag.storage.local.LocalDocumentStorage;
+import com.lucky.common.vector.spi.VectorStore;
 import com.lucky.common.vector.config.VectorAutoConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -42,9 +43,9 @@ public class RagAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean
+    @ConditionalOnMissingBean(DocumentStorage.class)
     public DocumentStorage documentStorage(RagProperties properties) {
-        return new DocumentStorage(properties.getUploadDir());
+        return new LocalDocumentStorage(properties.getUploadDir());
     }
 
     @Bean

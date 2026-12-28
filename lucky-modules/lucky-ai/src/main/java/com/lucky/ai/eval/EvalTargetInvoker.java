@@ -14,7 +14,7 @@ import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.mapper.AiAgentMapper;
 import com.lucky.ai.mapper.AiInvocationLogMapper;
 import com.lucky.ai.rag.RagService;
-import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.domain.vo.RetrievedChunk;
 import com.lucky.ai.model.AiModelResolver;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.ai.gateway.AiGateway;

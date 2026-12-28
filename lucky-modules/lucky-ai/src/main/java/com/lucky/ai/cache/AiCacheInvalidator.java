@@ -3,6 +3,7 @@ package com.lucky.ai.cache;
 import com.lucky.ai.agent.AgentRuntime;
 import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.ai.model.AiModelResolver;
+import com.lucky.ai.model.ModelPriceCache;
 import com.lucky.common.ai.factory.ChatModelFactory;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 import jakarta.annotation.PostConstruct;

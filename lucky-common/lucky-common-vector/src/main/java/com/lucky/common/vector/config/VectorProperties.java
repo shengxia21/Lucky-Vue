@@ -1,6 +1,6 @@
 package com.lucky.common.vector.config;
 
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.vector.spi.VectorStore;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

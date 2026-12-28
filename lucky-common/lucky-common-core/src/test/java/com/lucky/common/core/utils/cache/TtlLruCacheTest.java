@@ -1,4 +1,4 @@
-package com.lucky.ai.cache;
+package com.lucky.common.core.utils.cache;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

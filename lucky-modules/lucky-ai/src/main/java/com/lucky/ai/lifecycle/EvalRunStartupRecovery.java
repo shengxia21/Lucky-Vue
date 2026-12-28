@@ -1,4 +1,4 @@
-package com.lucky.ai.eval;
+package com.lucky.ai.lifecycle;
 
 import com.lucky.ai.service.IAiEvalRunService;
 import com.lucky.ai.config.ConditionalOnAiEnabled;

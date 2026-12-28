@@ -5,7 +5,7 @@ import com.lucky.ai.api.AiAssistService;
 import com.lucky.ai.api.AiScenes;
 import com.lucky.ai.api.domain.AiAssistCommand;
 import com.lucky.ai.api.domain.AiAssistResult;
-import com.lucky.ai.api.domain.AiAssistStreamListener;
+import com.lucky.ai.api.AiAssistStreamListener;
 import com.lucky.ai.model.AiModelResolver;
 import com.lucky.common.ai.gateway.AiGateway;
 import com.lucky.common.ai.model.AiCallContext;

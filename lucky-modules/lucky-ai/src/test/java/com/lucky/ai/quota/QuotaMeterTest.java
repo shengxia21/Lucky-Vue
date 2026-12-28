@@ -1,5 +1,6 @@
 package com.lucky.ai.quota;
 
+import com.lucky.ai.domain.model.QuotaUsage;
 import com.lucky.ai.service.IAiQuotaService;
 import com.lucky.common.ai.model.AiUsage;
 import org.junit.jupiter.api.DisplayName;

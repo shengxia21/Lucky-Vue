@@ -15,7 +15,7 @@ import com.lucky.ai.mapper.AiToolMapper;
 import com.lucky.ai.service.IAiToolInvocationService;
 import com.lucky.ai.support.AuditFields;
 import com.lucky.ai.support.RowFillers;
-import com.lucky.ai.cache.TtlLruCache;
+import com.lucky.common.core.utils.cache.TtlLruCache;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.ai.grant.ResourceGrantChecker;
 import com.lucky.common.core.domain.PageResult;

@@ -1,4 +1,4 @@
-package com.lucky.common.vector;
+package com.lucky.common.vector.spi;
 
 import com.lucky.common.vector.model.ChunkHit;
 import com.lucky.common.vector.model.ChunkVector;

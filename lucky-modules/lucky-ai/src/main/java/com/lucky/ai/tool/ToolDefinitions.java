@@ -1,4 +1,4 @@
-package com.lucky.ai.agent.assemble;
+package com.lucky.ai.tool;
 
 import com.lucky.ai.domain.AiTool;
 import com.lucky.common.agent.tool.ToolDefinition;

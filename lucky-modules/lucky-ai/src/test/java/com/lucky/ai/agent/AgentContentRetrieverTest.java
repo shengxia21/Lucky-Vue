@@ -1,7 +1,7 @@
 package com.lucky.ai.agent;
 
 import com.lucky.ai.rag.retrieve.HybridRetriever;
-import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.domain.vo.RetrievedChunk;
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.query.Query;
 import org.junit.jupiter.api.DisplayName;

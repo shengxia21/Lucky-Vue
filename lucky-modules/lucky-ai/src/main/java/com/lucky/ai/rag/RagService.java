@@ -7,7 +7,7 @@ import com.lucky.common.ai.event.SseEvents;
 import com.lucky.ai.domain.bo.RagAskBo;
 import com.lucky.ai.domain.vo.RagAnswer;
 import com.lucky.ai.rag.retrieve.HybridRetriever;
-import com.lucky.ai.rag.retrieve.RetrievedChunk;
+import com.lucky.ai.domain.vo.RetrievedChunk;
 import com.lucky.ai.model.AiModelResolver;
 import com.lucky.ai.support.SseEventSender;
 import com.lucky.ai.context.AiExecutionScope;

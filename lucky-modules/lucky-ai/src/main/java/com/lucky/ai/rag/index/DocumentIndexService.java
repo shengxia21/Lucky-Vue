@@ -16,7 +16,7 @@ import com.lucky.common.rag.parse.TextSplitter;
 import com.lucky.common.rag.storage.DocumentStorage;
 import com.lucky.common.vector.model.ChunkVector;
 import com.lucky.common.vector.model.VectorSpace;
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.vector.spi.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.core.exception.ServiceException;

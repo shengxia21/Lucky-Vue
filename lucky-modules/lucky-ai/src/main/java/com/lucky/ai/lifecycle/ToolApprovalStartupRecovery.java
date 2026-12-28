@@ -1,4 +1,4 @@
-package com.lucky.ai.agent.execute;
+package com.lucky.ai.lifecycle;
 
 import com.lucky.ai.config.ConditionalOnAiEnabled;
 import com.lucky.ai.service.IAiToolInvocationService;

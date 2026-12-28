@@ -1,6 +1,7 @@
 package com.lucky.ai.rag.retrieve;
 
 import com.lucky.ai.domain.AiKnowledgeBase;
+import com.lucky.ai.domain.vo.RetrievedChunk;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.knowledge.KbAccessService;

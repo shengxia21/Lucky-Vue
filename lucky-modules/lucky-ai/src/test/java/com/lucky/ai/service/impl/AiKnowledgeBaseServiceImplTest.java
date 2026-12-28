@@ -7,7 +7,7 @@ import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.common.rag.storage.DocumentStorage;
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.vector.spi.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
 import com.lucky.common.vector.model.VectorSpace;
 import org.junit.jupiter.api.DisplayName;

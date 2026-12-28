@@ -2,7 +2,6 @@ package com.lucky.ai.api;
 
 import com.lucky.ai.api.domain.AiAssistCommand;
 import com.lucky.ai.api.domain.AiAssistResult;
-import com.lucky.ai.api.domain.AiAssistStreamListener;
 
 /**
  * AI 助手服务

@@ -17,7 +17,7 @@ import com.lucky.ai.support.KbSupport;
 import com.lucky.ai.context.AiUserContext;
 import com.lucky.common.rag.parse.DocumentParser;
 import com.lucky.common.vector.model.VectorSpace;
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.vector.spi.VectorStore;
 import com.lucky.common.vector.config.VectorProperties;
 import com.lucky.common.ai.model.AiCallContext;
 import com.lucky.common.core.domain.PageResult;

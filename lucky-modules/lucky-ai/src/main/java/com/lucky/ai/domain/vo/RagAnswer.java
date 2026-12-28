@@ -1,7 +1,5 @@
 package com.lucky.ai.domain.vo;
 
-import com.lucky.ai.rag.retrieve.RetrievedChunk;
-
 import java.util.List;
 
 /**

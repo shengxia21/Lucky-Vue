@@ -1,6 +1,6 @@
 package com.lucky.ai.mcp;
 
-import com.lucky.ai.agent.execute.GuardedToolExecutor;
+import com.lucky.ai.tool.GuardedToolExecutor;
 import com.lucky.ai.domain.AiMcpServer;
 import com.lucky.ai.mapper.AiMcpServerMapper;
 import com.lucky.ai.mapper.AiToolInvocationMapper;

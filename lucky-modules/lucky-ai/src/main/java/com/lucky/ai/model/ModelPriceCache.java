@@ -1,8 +1,9 @@
-package com.lucky.ai.cache;
+package com.lucky.ai.model;
 
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.mapper.AiModelMapper;
 import com.lucky.ai.config.ConditionalOnAiEnabled;
+import com.lucky.common.core.utils.cache.TtlLruCache;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

@@ -1,4 +1,4 @@
-package com.lucky.ai.agent.execute;
+package com.lucky.ai.mcp;
 
 import com.lucky.ai.mcp.McpClientManager;
 import com.lucky.common.agent.tool.ToolDefinition;

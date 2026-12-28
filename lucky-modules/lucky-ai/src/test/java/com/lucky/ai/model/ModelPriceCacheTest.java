@@ -1,4 +1,4 @@
-package com.lucky.ai.cache;
+package com.lucky.ai.model;
 
 import com.lucky.ai.domain.AiModel;
 import com.lucky.ai.mapper.AiModelMapper;

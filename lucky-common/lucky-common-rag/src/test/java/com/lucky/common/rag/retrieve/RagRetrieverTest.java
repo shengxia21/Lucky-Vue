@@ -4,7 +4,7 @@ import com.lucky.common.rag.spi.EmbeddingProvider;
 
 import com.lucky.common.vector.model.ChunkHit;
 import com.lucky.common.vector.model.VectorSpace;
-import com.lucky.common.vector.VectorStore;
+import com.lucky.common.vector.spi.VectorStore;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

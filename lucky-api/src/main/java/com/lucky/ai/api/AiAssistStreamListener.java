@@ -1,4 +1,4 @@
-package com.lucky.ai.api.domain;
+package com.lucky.ai.api;
 
 /**
  * AI 助手流式回调

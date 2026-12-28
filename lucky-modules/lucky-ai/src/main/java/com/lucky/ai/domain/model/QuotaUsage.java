@@ -1,4 +1,4 @@
-package com.lucky.ai.quota;
+package com.lucky.ai.domain.model;
 
 import com.lucky.common.ai.model.AiUsage;
 

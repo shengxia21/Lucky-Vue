@@ -1,4 +1,4 @@
-package com.lucky.ai.rag.retrieve;
+package com.lucky.ai.domain.vo;
 
 /**
  * 检索到的分片
