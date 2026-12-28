@@ -38,6 +38,18 @@ class EvalTaskRegistryTest {
     }
 
     @Test
+    @DisplayName("重复登记不覆盖已置位的取消标志")
+    void reRegisterKeepsPendingCancel() {
+        registry.register(4L);
+        registry.cancel(4L);
+
+        registry.register(4L);
+
+        assertThat(registry.isActive(4L)).isTrue();
+        assertThat(registry.isCancelled(4L)).isTrue();
+    }
+
+    @Test
     @DisplayName("摘牌后不再视为运行中，取消标志随之丢弃")
     void unregisterClearsState() {
         registry.register(3L);

@@ -29,11 +29,17 @@ public class EvalTaskRegistry {
 
     /**
      * 登记一个即将执行的批次
+     * <p>
+     * 同一批次重复登记时不覆盖既有取消标志：否则排队期间收到的取消信号会被新标志抹掉，
+     * 用户以为已取消、执行线程却继续跑完整批。
      *
      * @param runId 批次ID
      */
     public void register(Long runId) {
-        tasks.put(runId, new AtomicBoolean(false));
+        AtomicBoolean existing = tasks.putIfAbsent(runId, new AtomicBoolean(false));
+        if (existing != null) {
+            log.warn("评测批次已登记，保留既有取消标志 runId={} cancelled={}", runId, existing.get());
+        }
     }
 
     /**
