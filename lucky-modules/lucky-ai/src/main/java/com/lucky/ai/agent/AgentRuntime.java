@@ -118,7 +118,8 @@ public class AgentRuntime {
 
         var builder = AiServices.builder(AgentAssistant.class)
             .streamingChatModel(model)
-            // 参数生成错误回传给模型，让它自行修正后重试；工具执行异常默认不再把内部细节抛给模型
+            // 参数生成错误回传给模型，让它自行修正后重试；工具执行异常由 GuardedToolExecutor
+            // 捕获并以「工具执行失败」文本返回给模型，对话不中断
             .toolArgumentsErrorHandler(ToolArgumentsErrorHandler.sendExceptionMessageToLlm())
             .toolExecutionErrorHandler(ToolExecutionErrorHandler.failInvocationUnlessVisibleToLlm())
             .maxSequentialToolsInvocations(

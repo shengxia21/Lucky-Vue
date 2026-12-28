@@ -78,17 +78,17 @@ public class AiOverviewDashboardVo implements Serializable {
     private List<FailureReason> failureReasons = new ArrayList<>();
 
     /**
-     * 当前数据范围内待审批数量
+     * 待审批数量（全量口径，不受时间范围与流量口径筛选影响）
      */
     private long pendingApprovals;
 
     /**
-     * 文档总数
+     * 文档总数（全量口径，与文档列表的解析状态分布一致）
      */
     private long documentCount;
 
     /**
-     * 分片总数
+     * 分片总数（全量口径，与文档列表的解析状态分布一致）
      */
     private long chunkCount;
 

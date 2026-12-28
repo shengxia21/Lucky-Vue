@@ -8,7 +8,7 @@ package com.lucky.ai.context;
  * 更糟的是这些用例必然因为「工具没执行」而失败，淹没了真正的质量问题。
  * <p>
  * 因此评测期间打上这个标记，工具执行器看到后直接返回「评测环境跳过」，不生成审批单。
- * 放在 support 包是因为 {@code agent} 与 {@code eval} 都要用，放任何一边都会形成包间循环依赖。
+ * 放在 context 包是因为 {@code agent} 与 {@code eval} 都要用，放任何一边都会形成包间循环依赖。
  *
  * @author lucky
  */

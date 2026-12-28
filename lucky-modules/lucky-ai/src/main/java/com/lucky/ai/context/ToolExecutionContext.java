@@ -10,8 +10,8 @@ import java.util.function.Consumer;
  * LangChain4j 的 {@code ToolExecutor} 只有 request 与 memoryId 两个入参，
  * 无法直接拿到 traceId、当前 Agent 与 SSE 通道，因此用 ThreadLocal 传递。
  * <p>
- * 仅在同步调用链中使用：Agent 对话是同步执行的，工具调用也发生在同一线程。
- * 若后续改为异步流式，需要换成显式的上下文透传。
+ * 同步调用链直接在当前线程读取；异步回调与工具执行由业务侧上下文传播器
+ * （{@link AiThreadContextPropagator}）随模型调用快照带过线程边界，回调前恢复、结束后还原。
  *
  * @author lucky
  */
