@@ -1,13 +1,22 @@
 package com.lucky.common.agent.execute;
 
+import com.lucky.common.agent.constant.ToolResultLimits;
 import com.lucky.common.agent.tool.ToolDefinition;
 import com.lucky.common.core.exception.ServiceException;
+import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -55,6 +64,85 @@ class HttpToolExecutorTest {
         assertThatThrownBy(() -> executor.execute(request("{}"), null))
             .isInstanceOf(ServiceException.class)
             .hasMessageContaining("未配置 HTTP 工具域名白名单");
+    }
+
+    @Test
+    @DisplayName("响应体超长：按上限流式截断并标记截断，不把整个响应读入内存")
+    void truncatesOversizedResponseWhileStreaming() throws Exception {
+        AtomicInteger received = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/large", exchange -> {
+            received.incrementAndGet();
+            try {
+                byte[] body = "x".repeat(50_000).getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write(body);
+                }
+            } catch (IOException e) {
+                // 客户端按上限读满后主动关闭连接，服务端写入中断属于预期
+            }
+        });
+        server.start();
+        try {
+            int port = server.getAddress().getPort();
+            ToolDefinition tool = tool("{\"url\":\"http://127.0.0.1:" + port + "/large\",\"method\":\"GET\"}");
+            HttpToolExecutor executor = new HttpToolExecutor(tool, permissiveGuard());
+
+            String result = executor.execute(request("{}"), null);
+
+            assertThat(result).hasSize(ToolResultLimits.EXECUTOR_MAX_LENGTH + "...(truncated)".length());
+            assertThat(result).endsWith("...(truncated)");
+            assertThat(received.get()).isEqualTo(1);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    @DisplayName("占位符与查询参数按 URI 组件编码，参数中的分隔符不会改变请求结构")
+    void encodesUriPlaceholdersAndQueryValues() throws Exception {
+        AtomicReference<String> rawPath = new AtomicReference<>();
+        AtomicReference<String> rawQuery = new AtomicReference<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/echo", exchange -> {
+            rawPath.set(exchange.getRequestURI().getRawPath());
+            rawQuery.set(exchange.getRequestURI().getRawQuery());
+            try {
+                byte[] body = "ok".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write(body);
+                }
+            } catch (IOException e) {
+                // 测试服务端写失败不影响断言
+            }
+        });
+        server.start();
+        try {
+            int port = server.getAddress().getPort();
+            ToolDefinition tool = tool("{\"url\":\"http://127.0.0.1:" + port + "/echo/${code}\",\"method\":\"GET\"}");
+            HttpToolExecutor executor = new HttpToolExecutor(tool, permissiveGuard());
+
+            String result = executor.execute(request("{\"code\":\"a&b=c#d\"}"), null);
+
+            assertThat(result).isEqualTo("ok");
+            assertThat(rawPath.get()).isEqualTo("/echo/a%26b%3Dc%23d");
+            assertThat(rawQuery.get()).isEqualTo("code=a%26b%3Dc%23d");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    /**
+     * 跳过真实 DNS 与私网拦截：本机回环地址会被真实校验拒绝，这里聚焦执行器的请求与截断行为
+     */
+    private static HttpToolGuard permissiveGuard() {
+        return new HttpToolGuard(List.of("127.0.0.1")) {
+            @Override
+            public void validateUrl(String url) {
+            }
+        };
     }
 
     private static ToolDefinition tool(String config) {

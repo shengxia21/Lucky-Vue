@@ -16,11 +16,18 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -100,9 +107,9 @@ public class HttpToolExecutor implements ToolExecutor {
         if (StringUtils.isBlank(rawUrl)) {
             throw new ServiceException("工具未配置调用地址：" + tool.code());
         }
-        String url = replace(rawUrl, args);
+        String url = replaceUrl(rawUrl, args);
         String methodName = StringUtils.isBlank(config.getStr(ToolConfigKeys.METHOD))
-            ? DEFAULT_METHOD : config.getStr(ToolConfigKeys.METHOD).toUpperCase();
+            ? DEFAULT_METHOD : config.getStr(ToolConfigKeys.METHOD).toUpperCase(Locale.ROOT);
         HttpMethod method = HttpMethod.valueOf(methodName);
         boolean bodyMethod = HttpMethod.POST.equals(method) || HttpMethod.PUT.equals(method)
             || HttpMethod.PATCH.equals(method);
@@ -110,9 +117,10 @@ public class HttpToolExecutor implements ToolExecutor {
         if (!bodyMethod && !args.isEmpty()) {
             UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
             for (Map.Entry<String, Object> entry : args.entrySet()) {
-                builder.queryParam(entry.getKey(), entry.getValue());
+                // 参数值按 URI 组件编码，避免 &、# 等字符改变查询串结构
+                builder.queryParam(entry.getKey(), encodeUriValue(entry.getValue()));
             }
-            url = builder.build().toUriString();
+            url = builder.build(true).toUriString();
         }
 
         JSONObject headers = config.getJSONObject(ToolConfigKeys.HEADERS);
@@ -127,21 +135,80 @@ public class HttpToolExecutor implements ToolExecutor {
         guard.validateUrl(url);
 
         try {
-            RestClient.RequestBodySpec spec = restClient.method(method).uri(url);
+            // 以已编码的 URI 发起请求，避免客户端把 %xx 二次编码或把参数里的 {} 当作模板变量
+            URI target = URI.create(url);
+            RestClient.RequestBodySpec spec = restClient.method(method).uri(target);
             for (Map.Entry<String, String> entry : resolvedHeaders.entrySet()) {
                 spec.header(entry.getKey(), entry.getValue());
             }
             if (bodyMethod) {
                 spec.contentType(MediaType.APPLICATION_JSON).body(args.toString());
             }
-            String body = spec.retrieve().body(String.class);
-            return truncate(body == null ? "" : body);
+            // 按上限流式读取响应：先整包读成字符串再截断，上游返回超大响应时会打爆堆内存
+            return spec.exchange((httpRequest, response) -> {
+                if (response.getStatusCode().isError()) {
+                    throw new IllegalStateException("HTTP " + response.getStatusCode().value()
+                        + (StringUtils.isBlank(response.getStatusText()) ? "" : " " + response.getStatusText()));
+                }
+                return readLimited(response.getBody(), ToolResultLimits.EXECUTOR_MAX_LENGTH);
+            });
         } catch (Exception e) {
             log.warn("HTTP 工具调用失败 tool={} url={} reason={}", tool.code(), url, e.getMessage());
             return "工具调用失败：" + e.getMessage();
         }
     }
 
+    /**
+     * 从响应流中按上限读取文本，超出部分直接丢弃，不再把整个响应读入内存
+     */
+    static String readLimited(InputStream body, int maxChars) throws IOException {
+        if (body == null) {
+            return "";
+        }
+        StringBuilder builder = new StringBuilder(Math.min(maxChars, 1024));
+        boolean truncated = false;
+        try (Reader reader = new InputStreamReader(body, StandardCharsets.UTF_8)) {
+            char[] buffer = new char[1024];
+            int read;
+            while ((read = reader.read(buffer)) != -1) {
+                int remaining = maxChars - builder.length();
+                if (remaining <= 0) {
+                    truncated = true;
+                    break;
+                }
+                if (read > remaining) {
+                    builder.append(buffer, 0, remaining);
+                    truncated = true;
+                    break;
+                }
+                builder.append(buffer, 0, read);
+            }
+        }
+        return truncated ? builder + "...(truncated)" : builder.toString();
+    }
+
+    /**
+     * URL 占位符替换：取值按 URI 组件编码，防止模型参数注入查询串分隔符或路径穿越
+     */
+    private String replaceUrl(String template, JSONObject args) {
+        if (template == null) {
+            return "";
+        }
+        String result = template;
+        for (String key : args.keySet()) {
+            Object value = args.get(key);
+            result = result.replace("${" + key + "}", encodeUriValue(value));
+        }
+        return result;
+    }
+
+    private String encodeUriValue(Object value) {
+        return value == null ? "" : UriUtils.encode(String.valueOf(value), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * 请求头占位符替换：请求头不做 URL 编码，取值合法性由 {@link HttpToolGuard#validateHeaders} 校验
+     */
     private String replace(String template, JSONObject args) {
         if (template == null) {
             return "";
@@ -152,11 +219,6 @@ public class HttpToolExecutor implements ToolExecutor {
             result = result.replace("${" + key + "}", value == null ? "" : String.valueOf(value));
         }
         return result;
-    }
-
-    private String truncate(String value) {
-        return value.length() <= ToolResultLimits.EXECUTOR_MAX_LENGTH
-            ? value : value.substring(0, ToolResultLimits.EXECUTOR_MAX_LENGTH) + "...(truncated)";
     }
 
 }
