@@ -134,6 +134,48 @@ class HttpToolExecutorTest {
         }
     }
 
+    @Test
+    @DisplayName("建连前二次校验：地址校验未通过时不发起实际连接")
+    void revalidatesUrlBeforeOpeningConnection() throws Exception {
+        AtomicInteger serverHits = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/ping", exchange -> {
+            serverHits.incrementAndGet();
+            try {
+                exchange.sendResponseHeaders(200, 2);
+                try (OutputStream out = exchange.getResponseBody()) {
+                    out.write("ok".getBytes(StandardCharsets.UTF_8));
+                }
+            } catch (IOException e) {
+                // 测试服务端写失败不影响断言
+            }
+        });
+        server.start();
+        try {
+            int port = server.getAddress().getPort();
+            AtomicInteger checks = new AtomicInteger();
+            HttpToolGuard guard = new HttpToolGuard(List.of("127.0.0.1")) {
+                @Override
+                public void validateUrl(String url) {
+                    // 第一次放行（请求前校验），第二次拒绝（建连前复检），模拟校验后 DNS 解析结果变化
+                    if (checks.incrementAndGet() >= 2) {
+                        throw new ServiceException("HTTP 工具地址不允许指向回环、私网或保留地址：127.0.0.1");
+                    }
+                }
+            };
+            ToolDefinition tool = tool("{\"url\":\"http://127.0.0.1:" + port + "/ping\",\"method\":\"GET\"}");
+            HttpToolExecutor executor = new HttpToolExecutor(tool, guard);
+
+            String result = executor.execute(request("{}"), null);
+
+            assertThat(checks.get()).isGreaterThanOrEqualTo(2);
+            assertThat(serverHits.get()).isZero();
+            assertThat(result).contains("工具调用失败").contains("回环");
+        } finally {
+            server.stop(0);
+        }
+    }
+
     /**
      * 跳过真实 DNS 与私网拦截：本机回环地址会被真实校验拒绝，这里聚焦执行器的请求与截断行为
      */

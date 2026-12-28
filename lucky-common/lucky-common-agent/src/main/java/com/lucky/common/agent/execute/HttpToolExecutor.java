@@ -23,12 +23,15 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.URI;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * HTTP 工具执行器
@@ -47,6 +50,11 @@ public class HttpToolExecutor implements ToolExecutor {
 
     private static final String DEFAULT_METHOD = "POST";
 
+    /**
+     * 按安全策略共享客户端：RestClient 构建开销不小且线程安全，同一套校验策略下没有必要每个执行器各建一个
+     */
+    private static final Map<HttpToolGuard, RestClient> CLIENT_CACHE = new ConcurrentHashMap<>();
+
     private final ToolDefinition tool;
 
     private final RestClient restClient;
@@ -63,7 +71,7 @@ public class HttpToolExecutor implements ToolExecutor {
     public HttpToolExecutor(ToolDefinition tool, HttpToolGuard guard) {
         this.tool = tool;
         this.guard = guard == null ? new HttpToolGuard(List.of()) : guard;
-        this.restClient = buildRestClient();
+        this.restClient = CLIENT_CACHE.computeIfAbsent(this.guard, HttpToolExecutor::buildRestClient);
     }
 
     /**
@@ -72,9 +80,18 @@ public class HttpToolExecutor implements ToolExecutor {
      * 默认的 RestClient.create() 没有超时，一旦上游不响应会永久阻塞，
      * 进而拖住整个智能体对话线程。
      * 同时关闭自动重定向：GET 默认会跟随 30x，可能被跳转到白名单之外或内网地址。
+     * <p>
+     * 打开连接前再执行一次地址校验，缩短「校验通过到真正建连」之间的时间窗，
+     * 降低 DNS 重绑定把请求指向内网或本机的风险。
      */
-    private static RestClient buildRestClient() {
+    private static RestClient buildRestClient(HttpToolGuard guard) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
+            @Override
+            protected HttpURLConnection openConnection(URL url, Proxy proxy) throws IOException {
+                guard.validateUrl(url.toString());
+                return super.openConnection(url, proxy);
+            }
+
             @Override
             protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws IOException {
                 super.prepareConnection(connection, httpMethod);
