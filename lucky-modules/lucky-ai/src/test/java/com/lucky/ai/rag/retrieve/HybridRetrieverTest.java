@@ -74,7 +74,7 @@ class HybridRetrieverTest {
         when(documentMapper.selectDocNameMap(Set.of(200L, 201L)))
             .thenReturn(Map.of(200L, "操作说明.md", 201L, "退款政策.md"));
 
-        List<RetrievedChunk> chunks = retriever().retrieve("怎么申请退款", 5, List.of(10L, 11L));
+        List<RetrievedChunk> chunks = retriever().retrieveIn("怎么申请退款", 5, List.of(10L, 11L));
 
         assertThat(scopesRef.get()).hasSize(1);
         RetrievalScope scope = scopesRef.get().get(0);
@@ -100,7 +100,7 @@ class HybridRetrieverTest {
                 return List.of();
             });
 
-        assertThat(retriever().retrieve("怎么申请退款", 5, List.of(10L, 11L))).isEmpty();
+        assertThat(retriever().retrieveIn("怎么申请退款", 5, List.of(10L, 11L))).isEmpty();
 
         assertThat(scopesRef.get()).hasSize(1);
         assertThat(scopesRef.get().get(0).kbIds()).containsExactly(10L);
@@ -120,8 +120,8 @@ class HybridRetrieverTest {
         when(ragRetriever.retrieve(eq("怎么申请退款"), eq(12), anyList())).thenReturn(List.of());
         when(ragRetriever.retrieve(eq("怎么申请退款"), eq(20), anyList())).thenReturn(List.of());
 
-        retriever().retrieve("怎么申请退款", 5, List.of(10L, 11L));
-        retriever().retrieve("怎么申请退款", 30, List.of(10L, 11L));
+        retriever().retrieveIn("怎么申请退款", 5, List.of(10L, 11L));
+        retriever().retrieveIn("怎么申请退款", 30, List.of(10L, 11L));
 
         verify(ragRetriever).retrieve(eq("怎么申请退款"), eq(12), anyList());
         verify(ragRetriever).retrieve(eq("怎么申请退款"), eq(20), anyList());
@@ -132,7 +132,7 @@ class HybridRetrieverTest {
     void returnsEmptyWhenNoKnowledgeBaseAccessible() {
         when(kbAccessService.visibleKnowledgeBases(List.of(10L, 11L))).thenReturn(List.of());
 
-        assertThat(retriever().retrieve("怎么申请退款", 5, List.of(10L, 11L))).isEmpty();
+        assertThat(retriever().retrieveIn("怎么申请退款", 5, List.of(10L, 11L))).isEmpty();
 
         verify(ragRetriever, never()).retrieve(eq("怎么申请退款"), eq(5), anyList());
     }
@@ -140,7 +140,7 @@ class HybridRetrieverTest {
     @Test
     @DisplayName("绑定列表为空时直接返回空结果")
     void returnsEmptyWhenNoBoundKnowledgeBase() {
-        assertThat(retriever().retrieve("怎么申请退款", 5, List.of())).isEmpty();
+        assertThat(retriever().retrieveIn("怎么申请退款", 5, List.of())).isEmpty();
 
         verifyNoInteractions(kbAccessService, ragRetriever);
     }

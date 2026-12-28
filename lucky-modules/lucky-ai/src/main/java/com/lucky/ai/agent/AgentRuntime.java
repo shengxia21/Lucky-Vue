@@ -228,7 +228,7 @@ public class AgentRuntime {
 
         @Override
         public List<Content> retrieve(Query query) {
-            List<RetrievedChunk> chunks = retriever.retrieve(query.text(), AiRetrievalConstants.DEFAULT_TOP_K, kbIds);
+            List<RetrievedChunk> chunks = retriever.retrieveIn(query.text(), AiRetrievalConstants.DEFAULT_TOP_K, kbIds);
             return chunks.stream().map(chunk -> Content.from(chunk.content())).toList();
         }
 

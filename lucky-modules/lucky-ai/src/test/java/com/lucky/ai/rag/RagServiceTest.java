@@ -136,7 +136,7 @@ class RagServiceTest {
     @Test
     @DisplayName("评测问答：带 eval: 前缀的场景按原业务场景解析路由，调用上下文保留评测标记")
     void evalAskResolvesRouteByOriginalScene() {
-        when(hybridRetriever.retrieve(eq("退款怎么申请"), eq(5), nullable(Long.class))).thenReturn(List.of(new RetrievedChunk(
+        when(hybridRetriever.retrieveVisible(eq("退款怎么申请"), eq(5), nullable(Long.class))).thenReturn(List.of(new RetrievedChunk(
             1L, 2L, "产品手册", 3L, "操作说明.md", 0, "退款需在七日内申请", 0.9, 0.8, 0.5)));
         when(modelResolver.resolveChain("rag")).thenReturn(List.of(config()));
         when(aiGateway.chat(anyList(), anyList(), any())).thenReturn(new ChatResult("答案", 10, 5, 100L, "STOP"));
@@ -183,7 +183,7 @@ class RagServiceTest {
     }
 
     private void givenRetrieved() {
-        when(hybridRetriever.retrieve(anyString(), anyInt(), nullable(Long.class))).thenReturn(List.of(new RetrievedChunk(
+        when(hybridRetriever.retrieveVisible(anyString(), anyInt(), nullable(Long.class))).thenReturn(List.of(new RetrievedChunk(
             1L, 2L, "产品手册", 3L, "操作说明.md", 0, "退款需在七日内申请", 0.9, 0.8, 0.5)));
         when(modelResolver.resolveChain(any())).thenReturn(List.of(config()));
     }

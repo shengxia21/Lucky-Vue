@@ -30,7 +30,7 @@ class AgentContentRetrieverTest {
     void passesAllBoundKnowledgeBasesToRetriever() {
         HybridRetriever retriever = mock(HybridRetriever.class);
         List<Long> kbIds = List.of(10L, 11L);
-        when(retriever.retrieve("怎么申请退款", 5, kbIds)).thenReturn(List.of(
+        when(retriever.retrieveIn("怎么申请退款", 5, kbIds)).thenReturn(List.of(
             new RetrievedChunk(100L, 10L, "产品手册", 200L, "操作说明.md", 0, "产品内容", 0.9, 0.8, 0.1),
             new RetrievedChunk(101L, 11L, "售后政策", 201L, "退款政策.md", 0, "售后内容", 0.8, 0.7, 0.1)));
         AgentRuntime.AgentContentRetriever contentRetriever =
@@ -38,7 +38,7 @@ class AgentContentRetrieverTest {
 
         List<Content> contents = contentRetriever.retrieve(Query.from("怎么申请退款"));
 
-        verify(retriever).retrieve(eq("怎么申请退款"), eq(5), eq(kbIds));
+        verify(retriever).retrieveIn(eq("怎么申请退款"), eq(5), eq(kbIds));
         assertThat(contents).hasSize(2);
     }
 

@@ -77,7 +77,7 @@ public class RagService {
     public RagAnswer ask(RagAskBo request, AiCallContext callContext) {
         List<RetrievedChunk> chunks;
         try (AiExecutionScope ignored = AiExecutionScope.open(callContext)) {
-            chunks = hybridRetriever.retrieve(
+            chunks = hybridRetriever.retrieveVisible(
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
         }
         if (chunks.isEmpty()) {
@@ -116,7 +116,7 @@ public class RagService {
         List<ModelConfig> chain;
         // 检索阶段的向量化与本次问答共用 traceId，并带上请求用户
         try (AiExecutionScope ignored = AiExecutionScope.open(callContext)) {
-            chunks = hybridRetriever.retrieve(
+            chunks = hybridRetriever.retrieveVisible(
                 request.getQuestion(), resolveTopK(request.getTopK()), request.getKbId());
             chain = resolveChain(request.getScene());
         } catch (Exception e) {
@@ -185,7 +185,7 @@ public class RagService {
         AiUserContext user = AiUserContext.capture();
         try (AiExecutionScope ignored = AiExecutionScope.open(AiCallContext.of(
             IdUtil.fastSimpleUUID(), AiScenes.RAG, user.userId(), user.deptId()))) {
-            return hybridRetriever.retrieve(query, size, kbId);
+            return hybridRetriever.retrieveVisible(query, size, kbId);
         }
     }
 

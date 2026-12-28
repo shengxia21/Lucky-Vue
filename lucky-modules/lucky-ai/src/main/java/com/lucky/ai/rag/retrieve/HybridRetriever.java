@@ -46,13 +46,16 @@ public class HybridRetriever {
     private final KbAccessService kbAccessService;
 
     /**
-     * 检索
+     * 按当前用户可见范围检索
+     * <p>
+     * 指定了知识库却不可见或未授权、或者没有任何可用知识库时直接抛出业务异常，向调用方说明原因；
+     * 智能体绑定多个知识库的场景请使用 {@link #retrieveIn(String, int, Collection)}。
      *
      * @param query 查询文本
      * @param topK  返回条数
      * @param kbId  指定知识库，为空时检索全部可见知识库
      */
-    public List<RetrievedChunk> retrieve(String query, int topK, Long kbId) {
+    public List<RetrievedChunk> retrieveVisible(String query, int topK, Long kbId) {
         List<AiKnowledgeBase> kbs = visibleKnowledgeBases(kbId);
         if (kbs.isEmpty()) {
             // 指定了知识库却召回不到，多半是被可见范围或资源授权挡了，
@@ -69,13 +72,13 @@ public class HybridRetriever {
      * 按指定知识库集合检索
      * <p>
      * 用于智能体绑定多个知识库的场景：所有指定知识库都参与检索，仍按当前用户可见范围与资源授权过滤；
-     * 绑定范围为空或全部不可访问时返回空结果，不中断智能体对话。
+     * 绑定范围为空或全部不可访问时返回空结果，不抛异常、不中断智能体对话。
      *
      * @param query 查询文本
      * @param topK  返回条数
      * @param kbIds 指定知识库ID集合
      */
-    public List<RetrievedChunk> retrieve(String query, int topK, Collection<Long> kbIds) {
+    public List<RetrievedChunk> retrieveIn(String query, int topK, Collection<Long> kbIds) {
         List<Long> ids = kbIds == null ? List.of() : kbIds.stream()
             .filter(Objects::nonNull)
             .distinct()
