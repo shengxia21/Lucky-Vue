@@ -52,6 +52,17 @@ class McpTransportFactoryTest {
     }
 
     @Test
+    @DisplayName("stdio 对象写法允许空的参数数组，空命令仍被拒绝")
+    void allowsEmptyArgsArrayInObjectCommand() {
+        McpTransportFactory factory = factory(List.of("node"), List.of());
+
+        assertThat(factory.create(stdio("{\"command\":\"node\",\"args\":[]}"))).isNotNull();
+        assertThatThrownBy(() -> factory.create(stdio("{\"command\":[],\"args\":[\"server.js\"]}")))
+            .isInstanceOf(ServiceException.class)
+            .hasMessageContaining("启动命令不能为空");
+    }
+
+    @Test
     @DisplayName("工作目录：未配置允许根路径时拒绝自定义目录，超出允许范围同样拒绝")
     void rejectsWorkingDirectoryOutsideAllowedRoots() {
         String base = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().toString();

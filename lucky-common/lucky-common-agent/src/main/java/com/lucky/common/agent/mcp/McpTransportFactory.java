@@ -282,7 +282,9 @@ public class McpTransportFactory {
     private List<String> parseArrayTokens(McpServerDefinition server, String value) {
         JSONArray array = ToolSupport.parseJsonArray(value,
             "MCP 服务启动命令格式非法，应为 JSON 数组：" + server.code());
-        return toTokens(server, array);
+        List<String> tokens = toTokens(server, array);
+        requireCommand(server, tokens);
+        return tokens;
     }
 
     /**
@@ -295,7 +297,9 @@ public class McpTransportFactory {
         List<String> tokens = new ArrayList<>();
         Object command = json.get(CMD_COMMAND);
         if (command instanceof JSONArray commandArray) {
-            tokens.addAll(toTokens(server, commandArray));
+            List<String> commandTokens = toTokens(server, commandArray);
+            requireCommand(server, commandTokens);
+            tokens.addAll(commandTokens);
         } else if (command != null) {
             tokens.add(String.valueOf(command));
         }
@@ -328,7 +332,6 @@ public class McpTransportFactory {
                 tokens.add(String.valueOf(item));
             }
         }
-        requireCommand(server, tokens);
         return tokens;
     }
 
