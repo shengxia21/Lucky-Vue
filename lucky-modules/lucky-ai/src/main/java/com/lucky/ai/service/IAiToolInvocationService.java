@@ -39,4 +39,14 @@ public interface IAiToolInvocationService {
      */
     Boolean reject(Long invocationId, String remark);
 
+    /**
+     * 回收审批通过后长时间未回写执行结果的记录
+     * <p>
+     * 审批通过后由进程同步执行工具并回写结果，进程崩溃或重启会让记录永久停在「已通过」；
+     * 超过宽限时间仍未回写的记录置为执行失败并写明原因，便于发起人重新发起。
+     *
+     * @return 回收数量
+     */
+    int recoverStaleApproved();
+
 }

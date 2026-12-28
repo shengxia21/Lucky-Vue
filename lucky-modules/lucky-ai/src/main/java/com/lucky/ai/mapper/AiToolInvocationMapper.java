@@ -177,6 +177,19 @@ public interface AiToolInvocationMapper extends BaseMapperPlus<AiToolInvocation,
     }
 
     /**
+     * 查询审批通过后超过指定时间仍未回写执行结果的调用记录
+     *
+     * @param before 审批时间早于该时刻的记录视为长时间未执行
+     * @return 待回收的记录
+     */
+    default List<AiToolInvocation> selectStaleApproved(LocalDateTime before) {
+        return this.selectList(QueryBuilder.lambda(AiToolInvocation.class)
+            .eq(AiToolInvocation::getStatus, AiApprovalStatus.APPROVED.getCode())
+            .lt(AiToolInvocation::getApproveTime, before)
+            .build());
+    }
+
+    /**
      * 查询调用记录里出现过的智能体ID，供审批中心按智能体授权收窄列表
      * <p>
      * 以调用记录而不是智能体表为准：已删除智能体的历史审批单同样留在表里，

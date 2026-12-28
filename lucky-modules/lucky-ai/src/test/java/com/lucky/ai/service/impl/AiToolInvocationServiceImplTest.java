@@ -322,6 +322,54 @@ class AiToolInvocationServiceImplTest {
         assertThat(rows).extracting(AiToolInvocationVo::getUserName).containsExactly("测试用户", null, null);
     }
 
+    @Test
+    @DisplayName("启动回收：审批通过后长时间未回写的记录置为执行失败")
+    void recoversStaleApprovedInvocations() {
+        AiToolInvocation first = pendingInvocation();
+        AiToolInvocation second = pendingInvocation();
+        second.setInvocationId(12L);
+        when(invocationMapper.selectStaleApproved(any())).thenReturn(List.of(first, second));
+        when(invocationMapper.finishExecution(eq(INVOCATION_ID), eq(AiApprovalStatus.FAILED.getCode()), isNull(), anyString()))
+            .thenReturn(1);
+        when(invocationMapper.finishExecution(eq(12L), eq(AiApprovalStatus.FAILED.getCode()), isNull(), anyString()))
+            .thenReturn(0);
+
+        assertThat(service().recoverStaleApproved()).isEqualTo(1);
+
+        verify(invocationMapper).finishExecution(eq(INVOCATION_ID), eq(AiApprovalStatus.FAILED.getCode()), isNull(), anyString());
+        verify(invocationMapper).finishExecution(eq(12L), eq(AiApprovalStatus.FAILED.getCode()), isNull(), anyString());
+    }
+
+    @Test
+    @DisplayName("启动回收：没有残留记录时不写库")
+    void skipsRecoveryWhenNoStaleApproved() {
+        when(invocationMapper.selectStaleApproved(any())).thenReturn(List.of());
+
+        assertThat(service().recoverStaleApproved()).isZero();
+
+        verify(invocationMapper, never()).finishExecution(any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("审批通过：执行结果回写未命中时仍按成功返回，但保留回写结果可排查")
+    void approveSucceedsEvenWhenResultWriteMisses() {
+        loginAs(USER_ID, ROLE_ID);
+        givenPendingInvocation();
+        when(grantMapper.selectEnabledByResourceIds(ResourceGrantType.AGENT, List.of(AGENT_ID)))
+            .thenReturn(List.of(grant(AGENT_ID, GrantSubjectType.ROLE, ROLE_ID)));
+        AiTool tool = new AiTool();
+        tool.setToolCode("refund_order");
+        when(toolMapper.selectByToolCode("refund_order")).thenReturn(tool);
+        when(toolExecutorFactory.create(tool)).thenReturn(executor);
+        when(invocationMapper.approveIfPending(eq(INVOCATION_ID), nullable(Long.class), any(), eq("同意"))).thenReturn(1);
+        when(executor.execute(any(), isNull())).thenReturn("{\"ok\":true}");
+        when(invocationMapper.finishExecution(eq(INVOCATION_ID), anyString(), anyString(), isNull())).thenReturn(0);
+
+        assertThat(service().approve(INVOCATION_ID, "同意")).isTrue();
+
+        verify(invocationMapper).finishExecution(INVOCATION_ID, AiApprovalStatus.EXECUTED.getCode(), "{\"ok\":true}", null);
+    }
+
     private AiToolInvocationVo invocationOf(Long createBy, Long createDept) {
         AiToolInvocationVo vo = new AiToolInvocationVo();
         vo.setCreateBy(createBy);

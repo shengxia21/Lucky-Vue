@@ -57,6 +57,18 @@ import java.util.stream.Collectors;
 @Service
 public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
 
+    /**
+     * 回收残留「已通过」记录的宽限时间（分钟）
+     * <p>
+     * 多实例部署时其它节点可能正在执行审批单，只有超过该时长仍未回写结果才判定为执行中断。
+     */
+    private static final long STALE_APPROVED_MINUTES = 10;
+
+    /**
+     * 回收残留记录时写入的原因
+     */
+    private static final String STALE_APPROVED_MSG = "执行已中断（进程重启或任务丢失），系统已自动回收，请重新发起";
+
     private final AiToolInvocationMapper invocationMapper;
     private final AiToolMapper toolMapper;
     private final ToolExecutorFactory toolExecutorFactory;
@@ -119,6 +131,27 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
             throw new ServiceException("该审批单已被处理，无法重复审批");
         }
         return true;
+    }
+
+    @Override
+    public int recoverStaleApproved() {
+        LocalDateTime before = LocalDateTime.now().minusMinutes(STALE_APPROVED_MINUTES);
+        List<AiToolInvocation> stale = invocationMapper.selectStaleApproved(before);
+        if (stale.isEmpty()) {
+            return 0;
+        }
+        int recovered = 0;
+        for (AiToolInvocation invocation : stale) {
+            int rows = invocationMapper.finishExecution(invocation.getInvocationId(),
+                AiApprovalStatus.FAILED.getCode(), null, STALE_APPROVED_MSG);
+            if (rows > 0) {
+                recovered++;
+            }
+        }
+        if (recovered > 0) {
+            log.warn("回收审批通过后长时间未执行的工具调用记录 {} 个", recovered);
+        }
+        return recovered;
     }
 
     /**
@@ -222,7 +255,12 @@ public class AiToolInvocationServiceImpl implements IAiToolInvocationService {
     private void markResult(Long invocationId, AiApprovalStatus status, String result, String errorMsg) {
         String trimmed = result != null && result.length() > ToolResultLimits.RECORD_MAX_LENGTH
             ? result.substring(0, ToolResultLimits.RECORD_MAX_LENGTH) + "..." : result;
-        invocationMapper.finishExecution(invocationId, status.getCode(), trimmed, errorMsg);
+        int rows = invocationMapper.finishExecution(invocationId, status.getCode(), trimmed, errorMsg);
+        if (rows == 0) {
+            // 回写只命中「已通过」中间态：影响行数为 0 说明状态已被并发改动或记录已不存在，结果没有落库，必须留痕
+            log.warn("工具执行结果回写未命中，审批单状态可能已变化 invocationId={} status={}",
+                invocationId, status.getCode());
+        }
     }
 
     /**
