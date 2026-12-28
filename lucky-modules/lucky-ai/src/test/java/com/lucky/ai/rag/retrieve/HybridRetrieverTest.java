@@ -109,6 +109,25 @@ class HybridRetrieverTest {
     }
 
     @Test
+    @DisplayName("召回条数：知识库配置的 topK 参与检索，多库取最大并限制在系统上限内")
+    void appliesKnowledgeBaseTopK() {
+        AiKnowledgeBase small = kb(10L, "产品手册", 1L, 1024);
+        small.setTopK(8);
+        AiKnowledgeBase large = kb(11L, "售后政策", 1L, 1024);
+        large.setTopK(12);
+        when(kbAccessService.visibleKnowledgeBases(List.of(10L, 11L))).thenReturn(List.of(small, large));
+        when(vectorProperties.getTable()).thenReturn("ai_chunk");
+        when(ragRetriever.retrieve(eq("怎么申请退款"), eq(12), anyList())).thenReturn(List.of());
+        when(ragRetriever.retrieve(eq("怎么申请退款"), eq(20), anyList())).thenReturn(List.of());
+
+        retriever().retrieve("怎么申请退款", 5, List.of(10L, 11L));
+        retriever().retrieve("怎么申请退款", 30, List.of(10L, 11L));
+
+        verify(ragRetriever).retrieve(eq("怎么申请退款"), eq(12), anyList());
+        verify(ragRetriever).retrieve(eq("怎么申请退款"), eq(20), anyList());
+    }
+
+    @Test
     @DisplayName("绑定的知识库全部不可访问时返回空结果，不中断智能体对话")
     void returnsEmptyWhenNoKnowledgeBaseAccessible() {
         when(kbAccessService.visibleKnowledgeBases(List.of(10L, 11L))).thenReturn(List.of());

@@ -141,7 +141,14 @@ public class ChatModelFactory {
         result = apiKeySetter.apply(result, config.apiKey());
         result = modelNameSetter.apply(result, config.modelKey());
         result = timeoutSetter.apply(result, resolveTimeout(config));
-        return logRequestsSetter.apply(result, config.logRequests());
+        return logRequestsSetter.apply(result, resolveLogRequests(config));
+    }
+
+    /**
+     * 请求日志开关：模型配置显式开启或全局配置开启时生效，与超时同样支持回退全局配置
+     */
+    private boolean resolveLogRequests(ModelConfig config) {
+        return config.logRequests() || properties.isLogRequests();
     }
 
     private Duration resolveTimeout(ModelConfig config) {

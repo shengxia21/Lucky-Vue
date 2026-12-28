@@ -1,5 +1,6 @@
 package com.lucky.ai.rag.retrieve;
 
+import com.lucky.ai.support.AiRetrievalConstants;
 import com.lucky.ai.domain.AiKnowledgeBase;
 import com.lucky.ai.mapper.AiDocumentMapper;
 import com.lucky.ai.mapper.AiKnowledgeBaseMapper;
@@ -90,6 +91,7 @@ public class HybridRetriever {
     }
 
     private List<RetrievedChunk> retrieveFrom(String query, int topK, List<AiKnowledgeBase> kbs) {
+        int effectiveTopK = resolveTopK(topK, kbs);
         // 一个向量模型对应一个向量空间，表内维度由模型声明，因此必须按模型分组检索
         Map<Long, List<AiKnowledgeBase>> modelGroups = kbs.stream()
             .filter(kb -> kb.getEmbeddingModelId() != null)
@@ -107,7 +109,23 @@ public class HybridRetriever {
             scopes.add(new RetrievalScope(entry.getKey(), space, groupKbIds));
         }
 
-        return enrich(ragRetriever.retrieve(query, topK, scopes));
+        return enrich(ragRetriever.retrieve(query, effectiveTopK, scopes));
+    }
+
+    /**
+     * 归一化召回条数：取请求值、知识库配置与默认值的较大者，多库取最大配置并限制在系统上限内
+     * <p>
+     * 知识库上配置的召回数量必须真正参与检索；调用方显式要求更多时以调用方为准，最终不超过上限。
+     */
+    private int resolveTopK(int requestedTopK, List<AiKnowledgeBase> kbs) {
+        int base = requestedTopK > 0 ? requestedTopK : AiRetrievalConstants.DEFAULT_TOP_K;
+        int kbTopK = kbs.stream()
+            .map(AiKnowledgeBase::getTopK)
+            .filter(Objects::nonNull)
+            .mapToInt(Integer::intValue)
+            .max()
+            .orElse(AiRetrievalConstants.DEFAULT_TOP_K);
+        return Math.min(Math.max(base, kbTopK), AiRetrievalConstants.MAX_TOP_K);
     }
 
     /**
