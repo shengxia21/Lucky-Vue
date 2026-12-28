@@ -1,5 +1,7 @@
 package com.lucky.ai.context;
 
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.RequestAttributes;
 import cn.dev33.satoken.stp.StpUtil;
 import com.lucky.common.core.utils.StringUtils;
 import com.lucky.common.satoken.utils.LoginHelper;
@@ -39,6 +41,11 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
     private static final ThreadLocal<AiUserContext> HOLDER = new ThreadLocal<>();
 
     /**
+     * 请求级快照属性名：同一次请求内多次抓取用户上下文时复用，避免重复读取 Sa-Token 权限与角色列表
+     */
+    private static final String REQUEST_CACHE_ATTRIBUTE = AiUserContext.class.getName() + ".REQUEST_SNAPSHOT";
+
+    /**
      * 在请求线程内抓取当前登录用户，非 Web 线程返回匿名上下文
      * <p>
      * 若当前线程已绑定快照（异步任务由请求线程提交并已 {@link #set} 过），直接复用，
@@ -51,18 +58,29 @@ public record AiUserContext(Long userId, Long deptId, boolean superAdmin, Set<St
         if (bound != null) {
             return bound;
         }
+        RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+        if (attributes != null) {
+            Object cached = attributes.getAttribute(REQUEST_CACHE_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+            if (cached instanceof AiUserContext context) {
+                return context;
+            }
+        }
         try {
             if (!LoginHelper.isLogin()) {
                 return anonymous();
             }
             List<String> permissionList = StpUtil.getPermissionList();
-            return new AiUserContext(
+            AiUserContext snapshot = new AiUserContext(
                 LoginHelper.getUserId(),
                 LoginHelper.getDeptId(),
                 LoginHelper.isSuperAdmin(),
                 permissionList == null ? Set.of() : Set.copyOf(permissionList),
                 extractRoleIds()
             );
+            if (attributes != null) {
+                attributes.setAttribute(REQUEST_CACHE_ATTRIBUTE, snapshot, RequestAttributes.SCOPE_REQUEST);
+            }
+            return snapshot;
         } catch (Exception e) {
             // 非 Web 线程或未登录，按最小权限处理
             return anonymous();

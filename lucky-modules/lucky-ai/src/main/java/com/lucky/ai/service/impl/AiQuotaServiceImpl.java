@@ -265,12 +265,18 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
         for (AiQuota quota : quotas) {
             try {
                 quotaMapper.accumulate(quota.getQuotaId(), totalTokens, cost);
-                if (StringUtils.isNotBlank(usage.traceId())) {
+            } catch (Exception e) {
+                log.error("配额用量累加失败，数据库用量与实时计数可能不一致 quotaId={}", quota.getQuotaId(), e);
+                continue;
+            }
+            if (StringUtils.isNotBlank(usage.traceId())) {
+                try {
                     // 成功调用：把调用前的预扣按「实际 - 预扣」结算，实时用量与数据库保持一致
                     quotaUsageStore.settle(usage.traceId(), quota, totalTokens, costMicros, ttlSeconds(quota));
+                } catch (Exception e) {
+                    log.warn("配额预扣结算失败，实时计数将在周期重置后恢复一致 traceId={} quotaId={}",
+                        usage.traceId(), quota.getQuotaId(), e);
                 }
-            } catch (Exception e) {
-                log.error("配额累加失败 quotaId={}", quota.getQuotaId(), e);
             }
         }
     }
@@ -299,6 +305,7 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
             .min(LocalDateTime::compareTo)
             .orElse(null);
         long cacheTtl = Math.max(1, quotaProperties.getCacheTtlSeconds());
+        // 用户×部门组合基数有限，超过上限直接整体清空：不为淘汰维护额外结构，清空后下次访问重新加载
         if (quotaCache.size() >= CACHE_LIMIT) {
             quotaCache.clear();
         }
@@ -342,7 +349,7 @@ public class AiQuotaServiceImpl implements IAiQuotaService {
      */
     private void evictQuotaCache(Long... quotaIds) {
         quotaCache.clear();
-        if (quotaIds == null || quotaUsageStore == null) {
+        if (quotaIds == null) {
             return;
         }
         for (Long quotaId : quotaIds) {

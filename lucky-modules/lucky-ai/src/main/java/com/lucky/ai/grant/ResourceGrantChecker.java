@@ -186,10 +186,10 @@ public class ResourceGrantChecker {
             return result;
         }
 
-        Map<String, List<AiResourceGrant>> cache = requestCache();
+        RequestGrantCache cache = requestCache();
         List<Long> missing = new ArrayList<>();
         for (Long id : ids) {
-            List<AiResourceGrant> cached = cache == null ? null : cache.get(cacheKey(type, id));
+            List<AiResourceGrant> cached = cache == null ? null : cache.get(type, id);
             if (cached != null) {
                 result.put(id, cached);
             } else {
@@ -208,32 +208,45 @@ public class ResourceGrantChecker {
             List<AiResourceGrant> grants = loaded.getOrDefault(id, List.of());
             result.put(id, grants);
             if (cache != null) {
-                cache.put(cacheKey(type, id), grants);
+                cache.put(type, id, grants);
             }
         }
         return result;
     }
 
     /**
-     * 取当前请求的判定缓存，非 Web 线程（异步任务）返回 null，退化为每次查库
+     * 取当前请求的判定缓存，非 Web 线程（异步任务）返回 null，退化为每次查库；
+     * 异步链路请优先使用批量判定方法一次性查询，避免逐条回源
      */
-    @SuppressWarnings("unchecked")
-    private Map<String, List<AiResourceGrant>> requestCache() {
+    private RequestGrantCache requestCache() {
         RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
         if (attributes == null) {
             return null;
         }
         Object cached = attributes.getAttribute(CACHE_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
-        if (cached instanceof Map<?, ?> map) {
-            return (Map<String, List<AiResourceGrant>>) map;
+        if (cached instanceof RequestGrantCache cache) {
+            return cache;
         }
-        Map<String, List<AiResourceGrant>> created = new HashMap<>();
+        RequestGrantCache created = new RequestGrantCache();
         attributes.setAttribute(CACHE_ATTRIBUTE, created, RequestAttributes.SCOPE_REQUEST);
         return created;
     }
 
-    private String cacheKey(ResourceGrantType type, Long resourceId) {
-        return type.getCode() + ":" + resourceId;
+    /**
+     * 请求级授权判定缓存，挂在 request scope 上，请求结束自动释放
+     */
+    private static final class RequestGrantCache {
+
+        private final Map<String, List<AiResourceGrant>> grants = new HashMap<>();
+
+        private List<AiResourceGrant> get(ResourceGrantType type, Long resourceId) {
+            return grants.get(type.getCode() + ":" + resourceId);
+        }
+
+        private void put(ResourceGrantType type, Long resourceId, List<AiResourceGrant> value) {
+            grants.put(type.getCode() + ":" + resourceId, value);
+        }
+
     }
 
 }
